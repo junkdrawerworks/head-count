@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <clipPath id="t"><rect width="64" height="64" rx="14"/></clipPath>
+  <g clip-path="url(#t)">
+    <rect width="64" height="64" fill="#b3a0cb"/>
+    <path d="M0 0h64v5.500H0z" fill="#f7f4fa"/><path d="M0 55h64v9H0z" fill="#d8432b"/><path d="M0 53h64v2.500H0z" fill="#f7f4fa"/>
+    <circle cx="32" cy="34" r="26" fill="#6f5a8c"/>
+    <circle cx="32" cy="32" r="26" fill="#dba93a"/>
+    <circle cx="32" cy="32" r="24.2" fill="#f1cd73"/>
+    <circle cx="32" cy="32" r="22.8" fill="#dba93a"/>
+    <circle cx="51.96" cy="40.27" r="1.7" fill="#8f6414"/><circle cx="40.27" cy="51.96" r="1.7" fill="#8f6414"/><circle cx="23.73" cy="51.96" r="1.7" fill="#8f6414"/><circle cx="12.04" cy="40.27" r="1.7" fill="#8f6414"/><circle cx="12.04" cy="23.73" r="1.7" fill="#8f6414"/><circle cx="23.73" cy="12.04" r="1.7" fill="#8f6414"/><circle cx="40.27" cy="12.04" r="1.7" fill="#8f6414"/><circle cx="51.96" cy="23.73" r="1.7" fill="#8f6414"/>
+    <circle cx="32" cy="32" r="17.6" fill="#8f6414"/>
+    <circle cx="32" cy="32.8" r="16.6" fill="#2b1b33"/>
+    <ellipse cx="25" cy="33" rx="5.8" ry="6.6" fill="#fbf3ea"/><ellipse cx="39" cy="33" rx="5.8" ry="6.6" fill="#fbf3ea"/>
+    <circle cx="27.5" cy="33.6" r="3.2" fill="#2b1b33"/><circle cx="40.9" cy="33.6" r="3.2" fill="#2b1b33"/>
+  </g>
+</svg>

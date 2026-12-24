@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
+import { ROOMS, ROOM_LIST } from '../js/ship.js';
+import { start, actsHere, give } from '../js/acts.js';
+import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.js';
+import { ENDINGS, GOALS, endingText, won } from '../js/goals.js';
+
+// Runs the clock on with you out of the way, fed and rested.
+const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
+const put = (G, room) => Object.assign(G.S.me, { room, at: null, d: ROOMS[room].d, x: ROOMS[room].cx, lane: .5, wp: [], busy: null, asleep: null });
+const last = G => (G.S.days.length - 1) * 1440;
+const fresh = (o = {}) => newGame({ seed: 3, voyage: 'weekend', goal: 'passage', ...o });
+
+test('54 people on the manifest, all with somewhere to sleep and a name of their own', () => {
+  for (let seed = 1; seed <= 60; seed++) for (const voyage of Object.keys(VOYAGES)) {
+    const G = newGame({ seed, voyage, goal: Object.keys(GOALS)[seed % 4] }), ps = Object.values(G.P);
+    assert.equal(ps.length, 54); assert.equal(new Set(ps.map(p => p.n)).size, 54);
+    for (const p of ps) if (!p.crew) assert.ok(ROOMS['c' + p.cabin] || ROOM_LIST.some(r => r.num === p.cabin), `${p.n} has no cabin`);
+    assert.ok(!ps.some(p => p.cabin === G.S.noshow.cabin), 'the empty cabin isn’t empty');
+  }
+});
+
+test('every room can be walked to, and only the locked ones stop you at the door', () => {
+  for (const r of ROOM_LIST) {
+    const G = fresh(); G.S.me.hidden = false; goTo(G, r.id);
+    for (let i = 0; i < 90 && G.S.me.wp.length; i++) { G.S.me.food = G.S.me.rest = 90; for (const id in G.S.npc) G.S.npc[id].sus = 0; tick(G, 1); G.scene = null; }
+    if (canEnter(G, r.id)) assert.equal(G.S.me.room, r.id, r.name); else assert.equal(G.S.me.at, r.id, `${r.name} should be locked`);
+  }
+});
+
+test('the same start and the same moves give the same voyage, and a save carries on where it left off', () => {
+  const run = save => {
+    let G = fresh({ goal: 'letter' });
+    for (let i = 0; i < 400; i++) { G.S.me.food = G.S.me.rest = 80; if (i % 25 === 0 && !G.scene) goTo(G, ROOM_LIST[(i * 7) % ROOM_LIST.length].id); tick(G, 3); if (G.scene) { const n = G.scene.opts[0].f(); G.scene = G.S.over ? null : n || null; } G.S.audit = false; if (save && i === 210) { G.scene = null; G = restore(JSON.parse(JSON.stringify(G.S))); } else if (i === 210) G.scene = null; }
+    delete G.S.auditNote; return JSON.stringify(G.S);
+  };
+  const a = run(false); assert.equal(run(false), a); assert.equal(run(true), a);
+});
+
+test('the purser gets surer as evidence comes in, and stops at a hundred', () => {
+  const G = fresh(); assert.equal(level(G.S), 0);
+  evidence(G, 30, 'a'); assert.ok(G.S.count > 0 && level(G.S) >= 1); for (let i = 0; i < 9; i++) evidence(G, 30, 'b' + i);
+  assert.equal(G.S.count, 100); assert.ok(G.S.ledger.length >= 10);
+});
+
+test('there’s a way to every ending', () => {
+  const got = new Set();
+  // Tries a thing on a run of different voyages until it comes off (most of these are a matter of odds).
+  const reach = (kind, fn) => { for (let seed = 1; seed < 40; seed++) { const G = fresh({ seed }); fn(G); if (G.S.over?.kind === kind) { got.add(kind); assert.ok(endingText(G).every(t => t && !/undefined/.test(t)), kind); return; } } assert.fail(`never got to “${ENDINGS[kind].n}”`); };
+  const ashore = (G, re, before = () => {}) => { skip(G, last(G) + 540); before(); put(G, 'lobby'); G.S.npc.gil.room = 'lobby'; G.S.npc.gil.what = 'gate'; const s = gangwayScene(G), o = s.opts.find(o => re.test(o.t)); assert.ok(o, `${re}: ${s.opts.map(o => o.t)}`); o.f(); };
+  const pal = G => Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid);
+  reach('card', G => ashore(G, /your key card/, () => { G.S.id = { n: G.S.noshow.n, cabin: G.S.noshow.cabin }; }));
+  reach('borrowed', G => { give(G, { k: 'card', n: 'Somebody’s key card', cabin: 301, who: pal(G) }); ashore(G, /you borrowed/); });
+  reach('family', G => { G.S.npc[pal(G)].ally = 1; ashore(G, /^Walk down with/); });
+  reach('bluff', G => ashore(G, /only be a minute/));
+  reach('porter', G => { skip(G, last(G) + 475); G.S.me.out = 'steward'; put(G, 'bag'); const a = actsHere(G).find(a => a.id === 'porter'); assert.ok(a); start(G, 'porter'); for (let i = 0; i < 12 && G.S.me.busy; i++) tick(G, 1); });
+  reach('trunk', G => { skip(G, last(G) - 120); put(G, 'bag'); assert.ok(actsHere(G).find(a => a.id === 'intrunk')); start(G, 'intrunk'); for (let i = 0; i < 12 && G.S.me.busy; i++) tick(G, 1); });
+  reach('lunch', G => { skip(G, last(G) + 700); put(G, 'lobby'); for (const id of ['gil', 'dragan', 'finch', 'bea']) G.S.npc[id].room = 'galley'; gangwayScene(G).opts[0].f(); });
+  reach('job', G => { skip(G, last(G) + 540); G.S.flags.job = 1; put(G, 'galley'); G.S.npc.santos.room = 'galley'; start(G, 'signon'); for (let i = 0; i < 12 && G.S.me.busy; i++) tick(G, 1); });
+  reach('paid', G => { G.S.npc[pal(G)].ally = 1; put(G, 'lobby'); caughtScene(G, 'dragan', 'card').opts.find(o => /^Ask for/.test(o.t)).f(); });
+  reach('early', G => { skip(G, 1440 + 700); if (!G.S.days[1].port) return; put(G, 'lobby'); for (const id of ['gil', 'dragan', 'finch', 'bea']) G.S.npc[id].room = 'galley'; gangwayScene(G).opts[0].f(); });
+  reach('again', G => { skip(G, last(G) + 700); let i = 0; while (!G.S.over && i++ < 200) { Object.assign(G.S.me, { food: 90, rest: 90, hidden: true }); G.scene = null; tick(G, 4); } });
+  reach('caught', G => { put(G, 'lobby'); caughtScene(G, 'dragan', 'card').opts.find(o => /quietly/.test(o.t)).f(); });
+  assert.deepEqual([...got].sort(), Object.keys(ENDINGS).sort());
+  const G = fresh(); end(G, 'card', {}); assert.ok(won(G.S));
+});
+
+test('questions always have at least two answers, and going under wakes you in the Sick Bay', () => {
+  for (const id of Object.keys(fresh().P)) { const G = fresh(); if (G.P[id].kid) continue; put(G, 'lido'); const s = challenge(G, id); assert.ok(s.opts.length >= 2, G.P[id].n); for (const o of s.opts) assert.ok(o.p === undefined || (o.p > 0 && o.p < 1)); }
+  const G = fresh(); put(G, 'gym'); const s = collapseScene(G, 'food'); s.opts[0].f(); assert.equal(G.S.me.room, 'medical'); assert.ok(hour(G.S) >= 0);
+});

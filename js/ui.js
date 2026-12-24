@@ -63,7 +63,7 @@ export function herePanel(G, ui) {
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><button type="button" class="act" data-do="getup">Get up</button></div>`;
   else h += `<p class="advice">${esc(advice(G))}</p>`;
   if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked${ROOMS[me.at].num ? '. You’d need a pass key, or their card' : ', and not with the kind of lock a pass key opens'}.</p>`;
-  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins} min` : ''].filter(Boolean).join('. '))}</small></button>`).join('')}</div>`;
+  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. '))}</small></button>`).join('')}</div>`;
   if (folk.length && !me.asleep) { const max = ui.allFolk ? 99 : 6; h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${folk.slice(0, max).map(id => personRow(G, id)).join('')}${folk.length > max ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - max} more</button>` : ''}</div>`; }
   return h + bagList(G);
 }

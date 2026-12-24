@@ -1,0 +1,51 @@
+// Goes aboard, walks about, changes, talks, saves and comes back, and gets caught, all by pressing what's on the page:
+//   node test/e2e.mjs   (needs Playwright)
+import assert from 'node:assert/strict';
+import { phone, base, until, server } from './serve.mjs';
+
+const { browser, page, problems } = await phone();
+await page.goto(base + '?test&seed=5');
+await page.evaluate(() => document.fonts.ready);
+const fits = async where => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.panel, .body')].every(e => e.scrollWidth <= e.clientWidth + 1)), true, `${where} scrolls sideways on a phone`);
+const S = f => page.evaluate(`(S => ${f})(headcount.G.S)`), tap = q => page.click(q), wait = (f, what, ms = 15000) => until(() => S(f), ms, what);
+const press = async (room, dy = -26) => { const [x, y] = await page.evaluate(([room, dy]) => { const h = headcount, r = h.rooms[room], b = document.getElementById('ship').getBoundingClientRect(), [x, y] = h.V.toScreen(r.cx, 640 - r.d * 72 + dy); return [b.left + x, b.top + y]; }, [room, dy]); await page.touchscreen.tap(x, y); };
+await fits('the front page');
+
+// Aboard: pick a face, a voyage and a reason.
+await tap('[data-do=new]'); await fits('the first form');
+await tap('label:has([name=face][value="3"])'); await tap('label:has([name=goal][value=letter])'); await tap('[data-do=start]');
+assert.deepEqual(await S('[S.me.face, S.voyage, S.goal.id, S.me.room]'), [3, 'weekend', 'letter', 'bag']);
+await fits('the game');
+
+// A trunk has better clothes in it. Tapping a room in the picture walks you there, and so does the list.
+await tap('[data-id=trunk]'); await wait("S.me.neat > 70 || S.flags.trunk", 'the trunk never opened');
+await page.evaluate(() => { headcount.V.x = headcount.rooms.c314.cx; }); await tap('#findme').catch(() => {});
+await press('crew3').catch(() => {}); await tap('[data-do=places]'); await fits('the list of rooms'); await tap('[data-do=go][data-arg=library]');
+await tap('#speed'); await wait("S.me.room === 'library'", 'never got to the Library');
+await until(async () => await page.textContent('.panel h2') === 'Library', 3000, 'the page doesn’t say Library');
+await page.waitForTimeout(700); await press('obs'); await wait("S.me.goal === 'obs' || S.me.room === 'obs'", 'tapping a room didn’t go there'); await wait("S.me.room === 'obs'", 'never got to the Lookout Lounge');
+
+// Someone to talk to: a passenger, put beside you.
+const pal = await page.evaluate(() => { const { G, rooms } = headcount, id = Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid), m = G.S.me; Object.assign(G.S.npc[id], { room: m.room, x: m.x + 20, d: m.d, lane: .5, wp: [], mode: null, hold: G.S.t + 200, sus: 0, what: 'sit', pose: 'stand' }); headcount.refresh(true); return id; });
+await tap(`[data-do=talk][data-arg=${pal}]`); assert.ok(await page.isVisible('.opt'), 'nobody said anything');
+const stopped = await S('S.t'); await page.waitForTimeout(400); assert.equal(await S('S.t'), stopped, 'the clock ran on while you talked');
+for (let i = 0; i < 12 && await page.evaluate(() => !!headcount.G.scene); i++) await tap('.opt:last-child');
+assert.equal(await page.evaluate(() => !!headcount.G.scene), false, 'no way out of the conversation');
+
+// The notebook.
+await tap('[data-do=notebook]'); for (const t of ['people', 'today', 'why', 'count']) { await tap(`[role=tab][data-arg=${t}]`); await fits('the notebook, ' + t); } await page.keyboard.press('Escape');
+
+// Paused is paused; then leave and come back to the same place.
+await tap('#pause'); const at = await S('S.t'); await page.waitForTimeout(300); assert.equal(await S('S.t'), at, 'pausing didn’t');
+await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); assert.ok(await page.isVisible('[data-do=continue]'), 'the voyage wasn’t kept');
+await page.reload(); await tap('[data-do=continue]'); assert.ok(Math.abs(await S('S.t') - at) < 5 && await S('S.goal.id') === 'letter', 'came back to a different voyage');
+
+// The purser's page at eleven at night, and an ending: a postcard, and nothing left to carry on with.
+await page.evaluate(() => { const { G } = headcount; G.scene = null; Object.assign(G.S.me, { room: 'bag', d: 1, x: 1300, hidden: true, wp: [], asleep: null, busy: null }); for (const id in G.S.npc) Object.assign(G.S.npc[id], { mode: null, sus: 0 }); while (G.S.t % 1440 < 1378) { G.S.me.food = G.S.me.rest = 90; headcount.tick(G, 2); G.scene = null; } headcount.evidence(G, 9, 'Laundry: a jacket short.'); });
+await until(() => page.isVisible('.ledger'), 15000, 'the purser never wrote up his book'); await fits('the purser’s page'); assert.match(await page.textContent('.ledger'), /a jacket short/); await tap('.sheet .big');
+await tap('[data-do=menu]'); await tap('[data-do=giveup]'); await tap('[data-do=giveup]'); await until(() => page.isVisible('.post'), 5000, 'no ending'); await fits('the ending'); await tap('.sheet [data-do=home]');
+assert.equal(await page.isVisible('[data-do=continue]'), false, 'a finished voyage was still there'); await tap('.gates [data-do=album]'); assert.equal(await page.locator('.cards li:not(.un)').count(), 1); await fits('the postcards');
+
+assert.deepEqual(problems, [], 'problems while playing');
+await browser.close(); server.close();
+console.log('all good');

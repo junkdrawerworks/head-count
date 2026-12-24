@@ -38,7 +38,7 @@ function home() {
 function frameTitle() {
   V.size(); const box = $('title').querySelector('.name'), top = box.offsetTop + box.offsetHeight + 12, tall = V.h > V.w * 1.05;
   // The whole ship under the title on a wide screen; on a phone, her bow.
-  V.z = tall ? Math.max(V.w / 700, (V.h - top) / 830) : Math.min(V.w / 1720, (V.h - top) / (V.h > 620 ? 722 : 560));
+  V.z = tall ? Math.max(V.w / 1100, (V.h - top) / 830) : Math.min(V.w / 1720, (V.h - top) / (V.h > 620 ? 722 : 560));
   V.x = tall ? 1664 - V.w / 2 / V.z : 850; V.y = (tall ? 742 : V.h > 620 ? 752 : 590) - V.h / 2 / V.z;
 }
 
@@ -223,4 +223,4 @@ if (new URLSearchParams(location.search).has('test')) window.headcount = { get G
 home();
 document.fonts?.ready.then(() => { V.key = ''; });
 requestAnimationFrame(frame);
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.claude && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
