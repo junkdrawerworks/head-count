@@ -2,6 +2,7 @@
 import { ROOMS, floorY } from './ship.js';
 import { newGame, restore, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayOf, docked, level, nameOf, clock, LEVELS, awake } from './world.js';
 import { won } from './goals.js';
+import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
 import { talk, canTalk, feeling, challenge } from './talk.js';
 import { makeView } from './draw.js';
@@ -52,7 +53,7 @@ function begin(S) {
 function fresh() {
   const f = new FormData($('setup')); prefs.face = +f.get('face'); prefs.voyage = f.get('voyage'); prefs.goal = f.get('goal'); keep();
   const N = newGame({ seed: seed || Math.floor(Math.random() * 2 ** 31), voyage: prefs.voyage, goal: prefs.goal }); N.S.me.face = prefs.face;
-  begin(N); save(); banner('Day 1', 'Port Amity. She sails at half past four'); play('hide');
+  begin(N); save(); banner('Day 1', `${START_PORT}. She sails at half past four`); play('hide');
 }
 const save = () => { if (G && view === 'game' && !G.S.over) { saved = G.S.t; store(SAVE, { S: G.S }); } };
 

@@ -464,7 +464,7 @@ const DUE = {
   },
   trays: G => { const S = G.S; for (const c of CABINS) if (S.cabins[c.num].party && chance(S, .42)) S.trays[c.num] = hour(S) < 12 ? pick(S, ['Two cold pancakes and a grape', 'Toast, with one bite gone', 'A boiled egg, untouched', 'Half a croissant and jam']) : pick(S, ['Half a club sandwich', 'Chips under a silver lid', 'Most of a cheeseboard', 'A bread roll and a pat of butter']); },
   notrays: G => { G.S.trays = {}; },
-  dock: G => { const S = G.S, d = today(S); emit(G, 'horn', {}); say(G, d.last ? `Home. The ship’s tied up at ${d.port}, and people start going ashore at half past eight.` : `Tied up at ${d.port}. Most people will be ashore until four.`, 'good'); },
+  dock: G => { const S = G.S, d = today(S); emit(G, 'horn', {}); say(G, d.last ? `Tied up at ${d.port}, the last port. People start going ashore at half past eight.` : `Tied up at ${d.port}. Most people will be ashore until four.`, 'good'); },
   sail: G => { emit(G, 'horn', {}); say(G, 'All aboard. The gangway’s up.'); },
   dark: G => { G.S.dark = G.S.t + 25; emit(G, 'dark', {}); say(G, 'The lights go out, all over the ship. Nobody can see a thing.', 'good'); },
   light: G => say(G, 'The lights come back on. The engine room is very sorry.'),

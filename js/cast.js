@@ -201,7 +201,8 @@ export const NOSHOWS = [
   ['Jo Vandermeer', 'Halifax', 'tunes church bells'], ['Alex Tibbett', 'Toledo', 'names paint colours'], ['Chris Okonedo', 'Cork', 'translates menus'],
 ];
 export const PORTS = ['St. Odile', 'Port Merrit', 'Isla Perdida', 'Cape Thorn', 'Little Harbour', 'Santa Rufina', 'Balmoor'];
-export const HOME_PORT = 'Port Amity';
+// She's a one-way ship: out of the first, and everybody off at the last.
+export const START_PORT = 'Cold Haven', HOME_PORT = 'Port Amity';
 
 // Things people have lost. Give one back and you have a friend.
 export const LOST = [

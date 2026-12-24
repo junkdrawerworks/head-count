@@ -3,6 +3,7 @@ import { ROOMS, ROOM_LIST, CABINS, DECKS, STAIRS, H, floorY, WATER, zoneAt } fro
 import { rooms, bones } from './rooms.js';
 import { figure, myLook, INK, shade } from './figure.js';
 import { hour, today, docked, darkRoom, awake, sees } from './world.js';
+import { START_PORT } from './cast.js';
 
 const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 const SKY = [[0, '#1a1739', '#40346b'], [4.6, '#1f1c46', '#5b4580'], [6, '#5a5796', '#f2a283'], [7.4, '#7db4cf', '#fbd9b4'], [10, '#62b4d2', '#d3eeee'], [15.5, '#5eafd0', '#dcefe6'], [17.4, '#7f9ccf', '#fbcf9d'], [18.8, '#5c5297', '#f38b63'], [20.2, '#2e285c', '#a8527c'], [21.6, '#1c193d', '#43366f'], [24, '#1a1739', '#40346b']];
@@ -122,7 +123,7 @@ export function makeView(canvas) {
     const cl = mix(mix(skyB, '#ffffff', .55), skyT, .35 * (1 - dl));
     for (const [x, y, s] of clouds) { const q = ((x + t * .0016 * s + S.t * .00012) % 1.2 - .1) * 2000 - 150, cx = ax(q), cy = at(-90 + y * 720); c.fillStyle = cl; c.globalAlpha = .8; c.beginPath(); for (const [dx, dy, r] of [[-46, 0, 17], [-20, -11, 24], [12, -7, 20], [40, 1, 15]]) { c.moveTo(cx + (dx + r) * k * s, cy + dy * k * s); c.arc(cx + dx * k * s, cy + dy * k * s, r * k * s, 0, 7); } c.rect(cx - 62 * k * s, cy, 116 * k * s, 16 * k * s); c.fill(); c.globalAlpha = 1; }
     // what's on the horizon
-    const port = docked(S) || (S.t < 1010 && 'Port Amity');
+    const port = docked(S) || (S.t < 1010 && START_PORT);
     if (port) {
       const far = mix(mix('#4d7a72', skyB, .45), '#1d1a3c', .55 * (1 - dl)), near = mix('#e9d3b4', '#2b2550', .75 * (1 - dl));
       c.fillStyle = far; c.beginPath(); c.moveTo(ax(-200), hor + 2); for (let x = -200; x <= 1900; x += 60) c.lineTo(ax(x), at(WATER - 100 - 62 * Math.abs(Math.sin(x * .0031 + port.length)) - 24 * Math.sin(x * .011))); c.lineTo(ax(1900), hor + 30 * k); c.lineTo(ax(-200), hor + 30 * k); c.fill();

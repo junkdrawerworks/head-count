@@ -4,7 +4,9 @@ import { newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOY
 import { ROOMS, ROOM_LIST } from '../js/ship.js';
 import { start, actsHere, give } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.js';
-import { ENDINGS, GOALS, endingText, won } from '../js/goals.js';
+import { ENDINGS, GOALS, endingText, won, goalSteps, advice } from '../js/goals.js';
+import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
+import { notebook, endSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -69,4 +71,16 @@ test('there’s a way to every ending', () => {
 test('questions always have at least two answers, and going under wakes you in the Sick Bay', () => {
   for (const id of Object.keys(fresh().P)) { const G = fresh(); if (G.P[id].kid) continue; put(G, 'lido'); const s = challenge(G, id); assert.ok(s.opts.length >= 2, G.P[id].n); for (const o of s.opts) assert.ok(o.p === undefined || (o.p > 0 && o.p < 1)); }
   const G = fresh(); put(G, 'gym'); const s = collapseScene(G, 'food'); s.opts[0].f(); assert.equal(G.S.me.room, 'medical'); assert.ok(hour(G.S) >= 0);
+});
+
+test('she sails from one port and ends at another, and nothing calls the last port home', () => {
+  assert.ok(START_PORT && START_PORT !== HOME_PORT && !PORTS.includes(START_PORT));
+  for (const voyage of Object.keys(VOYAGES)) for (const goal of Object.keys(GOALS)) for (const seed of [1, 2, 3]) {
+    const G = newGame({ seed, voyage, goal }), S = G.S, end = S.days.length - 1, lines = [];
+    assert.equal(S.days[end].port, HOME_PORT); assert.ok(!S.days.some(d => d.port === START_PORT), 'she calls in again where she started');
+    assert.match(notebook(G, 'today'), new RegExp(`Sail from ${START_PORT}`));
+    for (let D = 0; D <= end; D++) { if (D) { G.out.length = 0; const say = []; while (S.t < D * 1440 + 560) { Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); S.count = 0; tick(G, 10); G.scene = null; } for (const e of G.out) if (e.text) say.push(e.text); lines.push(...say); } lines.push(notebook(G, 'today'), notebook(G, 'why'), advice(G), ...goalSteps(G).map(s => s.t)); }
+    for (const kind of Object.keys(ENDINGS)) { S.over = { kind, t: S.t }; const who = Object.keys(S.npc).find(id => !G.P[id].crew); S.over.who = who; lines.push(ENDINGS[kind].n, ENDINGS[kind].d, endSheet(G, true)); }
+    for (const l of lines) assert.ok(!/\bhome\b(?! town)|[Rr]ound again|Sail again/i.test(l.replace(/data-do="home"/g, '')), l.match(/.{0,60}(\bhome\b|[Rr]ound again|Sail again).{0,60}/i)?.[0]);
+  }
 });

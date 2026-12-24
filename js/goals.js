@@ -69,7 +69,7 @@ export function advice(G) {
   const rep = Object.keys(S.npc).find(id => S.npc[id].mode === 'report');
   if (rep) return `${G.P[rep].crew ? G.P[rep].role : 'Someone'} is on the way to report you. Catch them and talk.`;
   if (day.last && docked(S)) {
-    if (h < 8.5) return 'You’re home. The gangway opens at half past eight, in the Lobby. The hold’s where the bags go off.';
+    if (h < 8.5) return 'This is the last port. The gangway opens at half past eight, in the Lobby. The hold’s where the bags go off.';
     return 'Get off. The gangway’s in the Lobby.';
   }
   if (docked(S) && goalDone(S) && S.goal.id !== 'passage') return 'You have what you came for, and there’s a gangway in the Lobby.';
@@ -103,7 +103,7 @@ export const ENDINGS = {
   job: { n: 'Signed on', d: 'Get taken on as crew.' },
   paid: { n: 'Paid in full', d: 'Get caught, and have a friend pay your fare.' },
   early: { n: 'This’ll do', d: 'Get off before the last port.' },
-  again: { n: 'Round again', d: 'Still be aboard when she sails.' },
+  again: { n: 'Still aboard', d: 'Miss the last gangway, and sail on with her.' },
   caught: { n: 'Handed over', d: 'Get caught.' },
 };
 export function endingText(G) {
@@ -119,7 +119,7 @@ export function endingText(G) {
     bluff: () => 'You say you’ll only be a minute. It’s a terrible thing to say. It works, because he’s tired, and because you’re already past him.',
     job: () => `Mr. Santos needs a steward. He doesn’t ask where you’ve been working, because he’s seen you do it. There’s a form. Under “date of joining” you write today’s, and he looks at it a while, and stamps it.`,
     paid: () => `${who?.n} puts a chequebook on Mr. Finch’s desk and asks what a week costs. “They’re with me,” ${who?.p === 'she' ? 'she' : 'he'} says. “I should have said.” Mr. Finch writes 55, in ink. You’ve never seen a man so happy.`,
-    again: () => 'You meant to get off. But you fell asleep, or you lost track, or you liked it. At four o’clock the engines start, and fifty new people come aboard with their hats on. The manifest says 54.',
+    again: () => `You meant to get off at ${last}. But you fell asleep, or you lost track, or you liked it. At four o’clock the engines start, and there are fifty new people aboard with their hats on, all going somewhere else. The manifest says 54.`,
     caught: () => `They’re polite about it. You sit in the Brig with a blanket and a plate of something hot until ${where}, where two policemen are waiting on the quay, trying to look as if they do this all the time.`,
   }[o.kind]?.() ?? `You walk off at ${where} with everyone else who’s walking off, and at five o’clock you watch her go without you.`);
   if (S.goal.id !== 'passage' && o.kind !== 'caught') out.push({

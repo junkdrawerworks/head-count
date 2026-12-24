@@ -1,6 +1,6 @@
 // What the page says: everything here turns the state of the voyage into HTML and changes nothing.
 import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt } from './ship.js';
-import { TOPICS, HOME_PORT } from './cast.js';
+import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, hour, today, clock, docked, canEnter, inside, watchers, awake, nameOf } from './world.js';
 import { GOALS, ENDINGS, goalSteps, tipText, advice, endingText, won } from './goals.js';
@@ -112,13 +112,13 @@ function peopleTab(G) {
 const hm = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 function todayTab(G) {
   const S = G.S, D = Math.floor(S.t / 1440), day = S.days[Math.max(0, dayOf(S))], h = hour(S) + (D > dayOf(S) ? 24 : 0), L = [];
-  if (dayOf(S) === 0) L.push([16.5, 'Sail from ' + HOME_PORT], [17, 'Lifeboat drill. Every passenger out on deck']);
-  if (day.port) L.push([7.75, `Arrive ${day.port}`], ...(day.last ? [[8.5, 'Passengers go ashore. Gangway in the Lobby'], [13, 'Crew go through every room'], [16, 'Sail again']] : [[17, `Sail from ${day.port}`]]));
+  if (dayOf(S) === 0) L.push([16.5, 'Sail from ' + START_PORT], [17, 'Lifeboat drill. Every passenger out on deck']);
+  if (day.port) L.push([7.75, `Arrive ${day.port}`], ...(day.last ? [[8.5, 'Passengers go ashore. Gangway in the Lobby'], [13, 'Crew go through every room'], [16, 'She sails. Be off her by then']] : [[17, `Sail from ${day.port}`]]));
   if (!day.last) { if (dayOf(S)) L.push([7, 'Breakfast, in the Lido until ten']); if (dayOf(S)) L.push([12, 'Lunch, in the Lido until half past two']); if (dayOf(S)) L.push([16, 'Tea, in the Lido']); L.push([19, 'Dinner in the Dining Room, by table'], [21, `${day.show}, in the Theatre`], [22, 'Late supper, in the Lido']); if (day.formal) L.push([18.25, 'Formal night. Captain’s cocktails in the Lobby']); }
   for (const e of day.events) L.push([e.h, `${e.n}, ${ROOMS[e.room].out ? 'on' : 'in'} the ${ROOMS[e.room].name}`]);
   if (day.drill) L.push([10.5, 'Crew drill. Half the crew will be out on deck']);
   L.sort((a, b) => a[0] - b[0]);
-  const next = S.days.slice(dayOf(S) + 1).map((d, i) => [dayOf(S) + 2 + i, d.last ? `${d.port}, and home` : d.port ? `${d.port} until five` : d.formal ? 'At sea. Formal night' : 'At sea']);
+  const next = S.days.slice(dayOf(S) + 1).map((d, i) => [dayOf(S) + 2 + i, d.last ? `${d.port}, the last port` : d.port ? `${d.port} until five` : d.formal ? 'At sea. Formal night' : 'At sea']);
   return `<h3>Day ${dayOf(S) + 1} of ${S.days.length}${day.rough ? '. Rough weather, and the open decks are roped off' : ''}</h3><ul class="lines">${L.map(([t, x]) => `<li class="${t < h - .4 ? 'past' : ''}"><time>${hm(t)}</time><span>${esc(x)}</span></li>`).join('')}</ul>${next.length ? `<h3>After that</h3><ul class="lines">${next.map(([d, x]) => `<li><time>Day ${d}</time><span>${esc(x)}</span></li>`).join('')}</ul>` : ''}<h3>What you’ve picked up</h3>${S.tips.length ? `<ul class="dots">${S.tips.slice().reverse().map(t => `<li>${esc(tipText(S, t))}</li>`).join('')}</ul>` : '<p class="quiet">Nothing yet. Look around rooms, and ask people if they’ve heard anything.</p>'}`;
 }
 function whyTab(G) {
@@ -152,7 +152,7 @@ export const howSheet = () => `${sheetHead('How it works')}<div class="body"><ul
 
 export function endSheet(G, first) {
   const S = G.S, o = S.over, e = ENDINGS[o.kind], w = won(S), g = S.goal.id, port = o.port || S.days[S.days.length - 1].port;
-  const verdict = w ? (g === 'passage' ? 'You got there' : `You got there, and you did what you came for`) : o.kind === 'caught' ? `Caught on day ${dayOf(S) + 1}` : o.kind === 'again' ? 'Still aboard' : g === 'passage' ? 'Off, but not where you were going' : 'Off, but without what you came for';
+  const verdict = w ? (g === 'passage' ? 'You got there' : `You got there, and you did what you came for`) : o.kind === 'caught' ? `Caught on day ${dayOf(S) + 1}` : o.kind === 'again' ? 'You never got off' : g === 'passage' ? 'Off, but not where you were going' : 'Off, but without what you came for';
   const n = Object.values(S.npc).filter(x => x.warm >= 60 || x.ally).length;
   return `<div class="body"><div class="post"><div class="stamp" aria-hidden="true">${esc(port.toUpperCase())}<br>DAY ${dayOf(S) + 1}</div><h2>${e.n}</h2><p class="got ${w ? '' : 'no'}">${verdict}${first ? '. A new postcard' : ''}</p><div class="story">${endingText(G).map(t => `<p>${esc(t)}</p>`).join('')}</div><ul class="stats"><li><b>${Math.round(S.count)}%</b>how sure Mr. Finch was</li><li><b>${S.stats.met}</b>people met</li><li><b>${n}</b>friends made</li><li><b>${S.stats.stories}</b>stories told</li><li><b>${S.stats.meals}</b>meals you didn’t pay for</li><li><b>${S.stats.close}</b>close calls</li></ul><div id="shared"></div></div></div><footer class="two"><button type="button" class="big alt" data-do="share">Copy the result</button><button type="button" class="big" data-do="home">Another voyage</button></footer>`;
 }

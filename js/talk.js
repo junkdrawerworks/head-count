@@ -2,7 +2,7 @@
 // A scene is { who, text, opts: [{ t, s, p, f }] }. t is what you say, s a line under it, p the odds (shown as a word),
 // and f runs when it's picked and gives the next scene, or nothing to end.
 import { chance, pick, between, shuffle, int } from './rng.js';
-import { TOPICS, LOST } from './cast.js';
+import { TOPICS, LOST, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId } from './ship.js';
 import { stewardOf } from './plan.js';
 import { OUTFITS, hour, dayOf, today, level, docked, nameOf, lower, startReport, evidence, end, say, emit, darkRoom, awake } from './world.js';
@@ -56,7 +56,7 @@ export function challenge(G, id, why) {
   if (S.id && !crewMe) opts.push({ t: 'Show your key card', s: `${S.id.n}, ${S.id.cabin}`, p: .98, f: () => win(`${S.id.n}. ${S.id.cabin}. Thank you. Sorry to trouble you.`) });
   else if (card && !crewMe) roll({ t: 'Show the card you’ve borrowed', s: card.n, key: 'card' + card.cabin }, .92 - (p.crew && p.rank >= 1.5 ? .16 : 0) - (n.know.cabin ? 0 : 0), ['It’s barely a glance. “Thank you.”'], ['“That’s odd. I had breakfast with them this morning.”']);
   if (crewMe) {
-    if (!used.fresh) roll({ t: '“I’m new. Mr. Santos took me on at Port Amity.”', key: 'fresh' }, id === 'santos' ? .02 : .82 - (own ? .16 : 0) - (p.rank >= 1.5 ? .1 : 0), ['“He never tells us anything. Well. Welcome aboard. It doesn’t get better.”', '“Another one. All right. Don’t touch the big tap.”'], ['“That’s funny. I was with Mr. Santos at Port Amity.”', '“Did he. I’ll ask him.”']);
+    if (!used.fresh) roll({ t: `“I’m new. Mr. Santos took me on at ${START_PORT}.”`, key: 'fresh' }, id === 'santos' ? .02 : .82 - (own ? .16 : 0) - (p.rank >= 1.5 ? .1 : 0), ['“He never tells us anything. Well. Welcome aboard. It doesn’t get better.”', '“Another one. All right. Don’t touch the big tap.”'], [`“That’s funny. I was with Mr. Santos at ${START_PORT}.”`, '“Did he. I’ll ask him.”']);
     if (!used.cover) roll({ t: '“I’m covering for Keith.”', key: 'cover' }, id === 'keith' ? .01 : .68, ['A long sigh. “Somebody always is.”', '“Course you are. Tell him he owes me a shift.”'], id === 'keith' ? ['“I’m Keith.”'] : ['“Keith’s right there.”']);
     roll({ t: 'Pick something up and keep walking', s: 'Works on most people, for a while' }, .5 - n.challenged * .06, ['They watch you go, and then somebody calls them, and they forget.'], ['“Oi. Put the lamp down.”']);
   } else {
