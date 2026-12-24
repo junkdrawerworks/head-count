@@ -24,7 +24,7 @@ export function makeView(canvas) {
   const LX = 40, LY = -70, LW = 1680, LH = 790;
   let layerQ = 0;
 
-  V.size = () => { const r = canvas.getBoundingClientRect(); V.dpr = Math.min(3, devicePixelRatio || 1); V.w = r.width; V.h = r.height; canvas.width = Math.round(r.width * V.dpr); canvas.height = Math.round(r.height * V.dpr); V.clamp(); };
+  V.size = () => { const r = canvas.getBoundingClientRect(); V.dpr = Math.min(2, devicePixelRatio || 1); V.w = r.width; V.h = r.height; canvas.width = Math.round(r.width * V.dpr); canvas.height = Math.round(r.height * V.dpr); V.clamp(); };
   V.fit = () => Math.min(V.w / 1690, V.h / 800);
   V.clamp = () => {
     if (V.demo) return;                            // the front page puts the camera where it likes

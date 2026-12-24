@@ -1,0 +1,57 @@
+# Head Count
+
+**Play it: [head-count.junkdrawer.works](https://head-count.junkdrawer.works/)**
+
+**A stowaway game on a small, elderly cruise ship. The manifest says 54 people are aboard the Second Wind, and you make 55.** You see the whole ship cut open, with everybody on it going about their own day: they get up, eat, work, go ashore, fall asleep. Find food, somewhere to sleep and a wash, keep your story straight, and last until the last port. Meanwhile the purser counts plates.
+
+<p align="center">
+  <img src="docs/phone-lunch.png" alt="Lunch in the Lido Buffet, drawn as a cutaway of the ship. Twenty-odd passengers sit in a row, one with a question mark over her head. Below are buttons for having lunch, pocketing something for later and looking around" width="250">
+  &nbsp;
+  <img src="docs/phone-question.png" alt="The Chief of Security asks which cabin you’re in. The answers are cabin 306, cabin 302, being completely lost, and running, each marked with how likely it is to work" width="250">
+  &nbsp;
+  <img src="docs/phone-purser.png" alt="A page of the purser’s ledger. Breakfast: 41 plates out, 42 back. A steward’s jacket short. 55 covers. He writes fifty-four, then counts it again" width="250">
+</p>
+
+## How it plays
+
+- **Tap a room to walk there.** Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed beside the picture. The Go to button has every room as a list.
+- **Everybody has a timetable.** Twenty-four crew work shifts, thirty passengers have breakfast and hobbies and a dinner table. Cabins are empty when the people in them are at the show, so the game is mostly about knowing where everyone is.
+- **People wonder about things that don't fit:** the wrong clothes, the wrong deck, the same face too often. When the bubble over someone's head fills up, they come and ask. You can name a cabin, but remember which one. They will.
+- **What you wear matters.** Passengers look through a uniform. The people who really wear one look twice.
+- **Friends help.** Find out what someone likes and talk about it. They'll bring you a plate, lend you a shower or a sofa, and if you tell them the truth, some of them will lie for you.
+- **The purser is counting.** Every missing sandwich goes in his ledger, and the counter in the corner rolls from 54 towards 55. When he's sure, there's a full muster and a search.
+- **Four reasons to be aboard,** three lengths of voyage, and twelve ways off the ship. You get a postcard for each. Every voyage deals a different set of passengers into different cabins.
+- On a computer: Space pauses, 1 to 3 set the speed, the arrow keys look around, G lists the rooms, N opens the notebook, W waits an hour and F finds you.
+- No account and no server. Your voyage and postcards stay in your browser. It works offline and installs to a phone's home screen.
+
+## Running it
+
+It's a static site: plain HTML, CSS and JavaScript, with no build step.
+
+```sh
+npx serve .                   # or any static file server, then open the printed address
+npm test                      # simulated players take whole voyages, then it's played in Chromium (needs Playwright)
+node test/bots.mjs 40         # how forty voyages of each kind go for each kind of player, for tuning
+node tools/screenshots.mjs    # redraws docs/*.png and og.png
+node tools/make-icons.mjs     # redraws the PNG icons from icon.svg
+node tools/build.mjs          # the whole game as one HTML file, in dist/
+node tools/stamp.mjs          # after changing a file: updates the fingerprint in sw.js
+```
+
+To put it online with GitHub Pages: **Settings → Pages → Build and deployment → Deploy from a branch**, then pick `main` and `/ (root)`.
+
+### Files
+
+- `js/ship.js`: the decks, the rooms, the stairs, and how to walk between any two places.
+- `js/cast.js`: the crew, the passengers who might be aboard, and the ports.
+- `js/plan.js`: turns a person and a date into a timetable.
+- `js/world.js`: the clock. Moves everyone, decides who sees you and what they make of it, and keeps the purser's ledger.
+- `js/acts.js`: everything you can do in a room. `js/talk.js`: everything you can say.
+- `js/goals.js`: why you're aboard, the advice in the yellow box, and the endings.
+- `js/draw.js`, `js/rooms.js`, `js/figure.js`: the ship, what's in the rooms, and the people, all drawn in code.
+- `js/sound.js`: the sea, the engine, the horn and the rest, also made in code.
+- `js/ui.js`: the words and buttons on the page. `js/app.js`: time, fingers, keys and saving.
+- `js/edge-guard.js`: keeps a drag near the side of a phone's screen from counting as Back.
+- `test/bots.mjs`: three kinds of player. One presses anything, one hides the whole way, one makes friends.
+- `fonts/`: Corben and Jost (SIL Open Font License), served from here so nothing loads from elsewhere.
+- `sw.js`: keeps a copy for using offline, and opens from it when the connection isn't answering. `FILES` in it is a fingerprint of the files it keeps: change one and `npm test` says what to set it to, so a release never leaves the copy half old.

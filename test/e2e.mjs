@@ -19,8 +19,7 @@ await fits('the game');
 
 // A trunk has better clothes in it. Tapping a room in the picture walks you there, and so does the list.
 await tap('[data-id=trunk]'); await wait("S.me.neat > 70 || S.flags.trunk", 'the trunk never opened');
-await page.evaluate(() => { headcount.V.x = headcount.rooms.c314.cx; }); await tap('#findme').catch(() => {});
-await press('crew3').catch(() => {}); await tap('[data-do=places]'); await fits('the list of rooms'); await tap('[data-do=go][data-arg=library]');
+await tap('[data-do=places]'); await fits('the list of rooms'); await tap('[data-do=go][data-arg=library]');
 await tap('#speed'); await wait("S.me.room === 'library'", 'never got to the Library');
 await until(async () => await page.textContent('.panel h2') === 'Library', 3000, 'the page doesn’t say Library');
 await page.waitForTimeout(700); await press('obs'); await wait("S.me.goal === 'obs' || S.me.room === 'obs'", 'tapping a room didn’t go there'); await wait("S.me.room === 'obs'", 'never got to the Lookout Lounge');

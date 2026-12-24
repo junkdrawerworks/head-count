@@ -65,6 +65,7 @@ export function advice(G) {
   const food = bag('food');
   if (S.chase) return 'Run. Get out of sight and hide.';
   if (S.muster && S.t >= S.muster.from) return 'Every room is being searched. Watch where they go, and be somewhere they’ve been.';
+  if (S.muster) return `There’s a full muster at ${clock(S.muster.from)}. They’ll count everyone, then search every room. Think where you’ll be.`;
   const rep = Object.keys(S.npc).find(id => S.npc[id].mode === 'report');
   if (rep) return `${G.P[rep].crew ? G.P[rep].role : 'Someone'} is on the way to report you. Catch them and talk.`;
   if (day.last && docked(S)) {
