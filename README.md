@@ -47,11 +47,12 @@ To put it online with GitHub Pages: **Settings → Pages → Build and deploymen
 - `js/plan.js`: turns a person and a date into a timetable.
 - `js/world.js`: the clock. Moves everyone, decides who sees you and what they make of it, and keeps the purser's ledger.
 - `js/acts.js`: everything you can do in a room. `js/talk.js`: everything you can say.
-- `js/goals.js`: why you're aboard, the advice in the yellow box, and the endings.
+- `js/goals.js`: why you're aboard, what's left of it to do, and the endings.
+- `js/guide.js`: the yellow box: the one thing worth doing next, where, and with which button. It asks each button whether it will be there, so a new act or a changed timetable needs no change here, and it only goes by what you've found out.
 - `js/draw.js`, `js/rooms.js`, `js/figure.js`: the ship, what's in the rooms, and the people, all drawn in code.
 - `js/sound.js`: the sea, the engine, the horn and the rest, also made in code.
 - `js/ui.js`: the words and buttons on the page. `js/app.js`: time, fingers, keys and saving.
 - `js/edge-guard.js`: keeps a drag near the side of a phone's screen from counting as Back.
-- `test/bots.mjs`: three kinds of player. One presses anything, one hides the whole way, one makes friends.
+- `test/bots.mjs`: four kinds of player. One presses anything, one hides the whole way, one makes friends, and one does only what the yellow box says. `test/voyages.mjs` holds the box to the truth: every room it sends you to opens, and every button it names is there.
 - `fonts/`: Corben and Jost (SIL Open Font License), served from here so nothing loads from elsewhere.
 - `sw.js`: keeps a copy for using offline, and opens from it when the connection isn't answering. `FILES` in it is a fingerprint of the files it keeps: change one and `npm test` says what to set it to, so a release never leaves the copy half old.

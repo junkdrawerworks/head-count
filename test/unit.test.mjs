@@ -5,7 +5,8 @@ import { newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOY
 import { ROOMS, ROOM_LIST } from '../js/ship.js';
 import { start, actsHere, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.js';
-import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, advice } from '../js/goals.js';
+import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
+import { advice, guide, fits } from '../js/guide.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
 import { notebook, herePanel, endSheet, dayAndTime, titleHTML, setupSheet, shareText } from '../js/ui.js';
 
@@ -132,4 +133,24 @@ test('lying down says when you’d wake, and says so when that’s too late', ()
   const G = fresh(), S = G.S; put(G, 'bag'); const sub = (t, rest) => { S.t = t; S.me.rest = rest; return actsHere(G).find(a => a.id === 'sleep').sub; };
   assert.match(sub(last(G) + 120, 40), /Until about 9:05, after the gangway opens/); assert.match(sub(last(G) + 480, 20), /sleep past 16:00, and she sails/); assert.ok(!/after|past/.test(sub(last(G) - 60, 60)));
   S.t = 1440 + 780; S.days[1] = { ...S.days[1], last: false }; put(G, 'library'); assert.match(actsHere(G).find(a => a.id === 'nap').sub, /until 14:30/);
+});
+
+test('the box keeps to one thing while you walk to it, and looking at it changes nothing', () => {
+  const G = fresh(); skip(G, 1440 + 720); G.S.me.food = 50; put(G, 'library'); const s = guide(G), before = JSON.stringify(G.S);
+  assert.match(s.do, /^Go to the Lido Buffet and press “Have lunch”/); assert.match(s.do, /until 14:30/); for (let i = 0; i < 5; i++) guide(G); assert.equal(JSON.stringify(G.S), before);
+  goTo(G, 'lido'); while (G.S.me.room !== 'lido') { G.scene = null; tick(G, .5); if (G.S.me.room !== 'lido') assert.equal(guide(G).do, s.do); }
+  while (G.S.me.wp.length) tick(G, .5); assert.match(guide(G).do, /^Press “Have lunch”/);
+});
+
+test('the box never knows more than you do', () => {
+  for (const goal of ['letter', 'ring']) {
+    const G = fresh({ goal, voyage: 'cruise' }), S = G.S, w = S.goal.who, says = () => { G.hint = null; return advice(G); }; skip(G, 1440 + 800); Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); S.flags.passkey = 1; give(G, { k: 'passkey', n: 'Pass key' });
+    put(G, S.npc[w].room && !ROOMS[S.npc[w].room]?.num ? S.npc[w].room : 'library'); assert.deepEqual(fits(G), []); assert.ok(!says().includes(G.P[w].n)); assert.doesNotMatch(says(), /Somebody (you know|in your)/);
+    S.npc[w].know.home = 1; assert.deepEqual(fits(G), [], 'one clue isn’t enough'); S.npc[w].know.t0 = S.npc[w].know.t1 = 1; assert.ok(fits(G).includes(w)); assert.ok(!says().includes(G.P[w].n), 'it gave the name away');
+    // Anybody else who fits as well is in there too, and a wrong guess isn't made twice.
+    S.npc[w].wrong = 1; assert.ok(!fits(G).includes(w));
+  }
+  // A cabin to use somebody's name for, only while they really are missing.
+  const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1120); Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); put(G, 'library'); assert.ok(!advice(G).includes(S.noshow.n)); Object.assign(S.flags, { noshow: 1, nohome: 1, wired: 1 }); G.hint = null;
+  assert.match(advice(G), new RegExp(`Lobby.*Say you’re ${S.noshow.n}, from ${S.noshow.home}`)); S.flags.wire = 1; G.hint = null; assert.ok(!advice(G).includes(S.noshow.n)); S.flags.wire = 0; S.flags.joined = 1; G.hint = null; assert.ok(!advice(G).includes(S.noshow.n));
 });

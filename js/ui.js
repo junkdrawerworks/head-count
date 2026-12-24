@@ -3,8 +3,9 @@ import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt } from './ship.js';
 import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, nameOf } from './world.js';
-import { GOALS, ENDINGS, goalSteps, goalLine, tipText, advice, endingText, won } from './goals.js';
+import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won } from './goals.js';
 import { actsHere, BAG } from './acts.js';
+import { guide } from './guide.js';
 import { canTalk, feeling, oddsWord } from './talk.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -64,7 +65,7 @@ export function herePanel(G, ui) {
   let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><button type="button" class="act" data-do="getup">Get up</button></div>`;
-  else h += `<p class="advice">${esc(advice(G))}</p>`;
+  else { const s = guide(G); h += `<p class="advice${s.hot ? ' hot' : ''}"><strong>${esc(s.do)}</strong> ${esc(s.why)}</p>`; }
   if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked${ROOMS[me.at].num ? '. You’d need a pass key, or their card' : ', and not with the kind of lock a pass key opens'}.</p>`;
   if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;
   if (folk.length && !me.asleep) { const max = ui.allFolk ? 99 : 6; h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${folk.slice(0, max).map(id => personRow(G, id)).join('')}${folk.length > max ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - max} more</button>` : ''}</div>`; }

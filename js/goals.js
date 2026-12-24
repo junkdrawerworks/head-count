@@ -1,8 +1,7 @@
-// Why you're aboard, how each voyage can end, and what's worth doing next.
+// Why you're aboard, what's left of it to do, what you might overhear, and how each voyage can end.
 import { pick } from './rng.js';
 import { TOPIC_CLUE, TOPICS } from './cast.js';
-import { ROOMS } from './ship.js';
-import { OUTFITS, hour, level, today, docked, clock } from './world.js';
+import { today, docked } from './world.js';
 
 // how: what it takes, in the order you'd do it, for the sheet where you choose.
 export const GOALS = {
@@ -12,9 +11,9 @@ export const GOALS = {
   log: { n: 'The wrong logbook', d: 'The Second Wind pumps her bilges out at night and writes down that she doesn’t. Three pages would prove it.', how: 'Photograph a page in the Control Room, on the Bridge and in the Captain’s Cabin, each when nobody’s looking. Then get off. The hardest one.' },
 };
 export const SHOTS = {
-  control: { n: 'the oil record book', where: 'Control Room', tip: 'The Control Room is empty from noon until three, and again after nine.' },
-  bridge: { n: 'the bridge log', where: 'Bridge', tip: 'There’s always someone on the bridge. Old Pell has the watch from four, and he shuts his eyes about five.' },
-  capt: { n: 'the company’s letter', where: 'Captain’s Cabin', tip: 'It’s locked, and the pass key won’t open it. The Staff Captain has an officer’s key ring.' },
+  control: { n: 'the oil record book', where: 'Control Room', tip: 'The Control Room is empty from noon until three, and from eight in the evening.' },
+  bridge: { n: 'the bridge log', where: 'Bridge', tip: 'There’s always someone on the bridge. Old Pell has the watch from four in the morning, and shuts his eyes from just after five until six.' },
+  capt: { n: 'the company’s letter', where: 'Captain’s Cabin', tip: 'It’s locked, and the pass key won’t open it. The Staff Captain’s key ring will, and he leaves it in a Spa locker from about 17:15 to 18:00.' },
 };
 export function setGoal(G, id) {
   const S = G.S, P = Object.values(G.P), g = S.goal = { id, done: false };
@@ -64,45 +63,13 @@ export const TIPS = {
   bea: () => 'Bea has the front desk from six in the evening until ten. She’ll print a key card for anyone who looks tired enough.',
   boat: S => { const D = S.days.findIndex((d, i) => d.boats && i * 1440 > S.t - 600); return D > 0 ? `The bosun looks in the lifeboat at half past eight on day ${D + 1}.` : 'The bosun won’t look in the lifeboat again this trip.'; },
   finch: () => 'Mr. Finch does the count in his office after nine every night. The ledger’s in there. The door locks behind him.',
-  pell: () => 'Old Pell has the bridge from four in the morning, and from five to six he does his thinking with his eyes shut.',
+  pell: () => 'Old Pell has the bridge from four in the morning, and from just after five until six he does his thinking with his eyes shut.',
   gil: S => `On the last morning the bosun has the gangway. He goes for his lunch at twenty to twelve and nobody covers.`,
   trunk: () => 'The bags in the hold go ashore first on the last morning. Climb into a trunk the night before, any time from nine: the bosun’s in there from six.',
   mint: () => 'Odette in the laundry stops at noon for lunch, and for the day at half past four.',
   dolphins: () => 'First thing in the morning, before anyone’s up, there are sometimes dolphins off the bow.',
 };
 export const tipText = (S, id) => TIPS[id](S);
-
-// One plain suggestion for the strip at the bottom: whatever matters most right now.
-export function advice(G) {
-  const S = G.S, me = S.me, h = hour(S), day = today(S), bag = k => me.bag.some(b => b.k === k), lv = level(S);
-  const food = bag('food');
-  if (S.chase) return 'Run. Get out of sight and hide.';
-  if (S.muster && S.t >= S.muster.from) return 'Every room is being searched. Watch where they go, and be somewhere they’ve been.';
-  if (S.muster) return `There’s a full muster at ${clock(S.muster.from)}. They’ll count everyone, then search every room. Think where you’ll be.`;
-  const rep = Object.keys(S.npc).find(id => S.npc[id].mode === 'report');
-  if (rep) return `${G.P[rep].crew ? G.P[rep].role : 'Someone'} is on the way to report you. Catch them and talk.`;
-  if (day.last && docked(S)) {
-    if (h < 8.5) return 'This is the last port. The gangway opens at half past eight, in the Lobby. The hold’s where the bags go off.';
-    return 'Get off. The gangway’s in the Lobby.';
-  }
-  if (docked(S) && goalDone(S) && S.goal.id !== 'passage') return 'You have what you came for, and there’s a gangway in the Lobby.';
-  if (me.food < 25) return food ? 'You’re starving. Eat what’s in your bag.' : S.trays && Object.keys(S.trays).length ? 'You’re starving. There are trays outside some of the cabins.' : h > 7 && h < 10 || h > 12 && h < 14.5 ? 'You’re starving. The Lido’s open.' : 'You’re starving. The Stores on Crew Deck always have something, and so does the Galley at night.';
-  if (me.rest < 22) return 'You’re dead on your feet. Find somewhere to sleep: the lifeboat, the hold, a linen locker, an empty cabin.';
-  if (S.t < 1020) return S.flags.trunk ? 'Drill’s at five. Everyone goes out on deck, so the lower decks will be empty.' : 'You’re behind the trunks in the Baggage Hold. One of them might have better clothes than yours in it.';
-  if (S.t < 1066) return 'The passengers are all on deck for the drill. It’s a good time to look round the Laundry, or the linen lockers.';
-  if (me.neat < 32) return 'You look slept-in, and people notice. The Spa has showers. The washroom in the Lobby will do.';
-  if (S.wanted?.out === me.out && lv >= 2) return `They’re looking for someone in ${OUTFITS[me.out].n.toLowerCase()}. Wear something else.`;
-  if (OUTFITS[me.out].k === 'pax' && day.formal && h > 17 && h < 23 && me.out !== 'formal') return 'It’s formal night. Everyone’s dressed up, and you aren’t. There are clothes backstage.';
-  if (!S.stats.met && h > 8 && h < 22) return 'Talk to someone. Friends bring food, lend showers and vouch for you.';
-  if (h > 22 && me.rest < 60) return 'It’s late. The night guard asks questions of anyone still up. Get some sleep.';
-  if (me.food < 50 && food) return 'You could eat what’s in your bag.';
-  if (S.goal.id === 'letter' && !S.goal.done) return 'Somebody aboard is Birdie. Ask people where they’re from, what they did, and what they like, and check it against the letter.';
-  if (S.goal.id === 'ring' && !S.goal.done) return 'Find out who fits what your grandmother remembered, then get into their cabin while they’re out.';
-  if (S.goal.id === 'log' && !S.goal.done) { const k = Object.keys(SHOTS).find(k => !S.goal.shots[k]); return SHOTS[k].tip; }
-  if (!S.id && !S.flags.noshow) return 'Someone booked a cabin and never came. If you knew their name, you could be them.';
-  if (!S.id && S.flags.noshow) return `${S.noshow.n} never boarded. The front desk prints new cards for people who’ve lost theirs.`;
-  return 'Keep out of the way of people who’ve looked at you twice.';
-}
 
 // ---------- endings ----------
 export const ENDINGS = {

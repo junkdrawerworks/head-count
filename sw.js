@@ -7,11 +7,11 @@
 // refreshed only when a page that loads it is visited online, and the copy could mix two releases. So FILES is a
 // fingerprint of every file in SHELL: change any of them and test/e2e.mjs fails until FILES is changed to match (it
 // says what to), which changes this file, so every copy is made whole again at once.
-const CACHE = 'head-count-v1'; // bump the number when the file list changes
-const FILES = 'c78843cc'; // test/e2e.mjs checks this
+const CACHE = 'head-count-v2'; // bump the number when the file list changes
+const FILES = '682bd79f'; // test/e2e.mjs checks this
 const SHELL = [
   './', 'index.html', 'icon.svg', 'manifest.webmanifest', 'css/app.css', 'fonts/corben.woff2', 'fonts/jost.woff2',
-  'js/acts.js', 'js/app.js', 'js/cast.js', 'js/draw.js', 'js/edge-guard.js', 'js/figure.js', 'js/goals.js', 'js/plan.js',
+  'js/acts.js', 'js/app.js', 'js/cast.js', 'js/draw.js', 'js/edge-guard.js', 'js/figure.js', 'js/goals.js', 'js/guide.js', 'js/plan.js',
   'js/rng.js', 'js/rooms.js', 'js/ship.js', 'js/sound.js', 'js/talk.js', 'js/ui.js', 'js/world.js',
 ];
 

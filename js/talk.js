@@ -142,7 +142,7 @@ export function talk(G, id) {
   if (n.mode === 'report') return intercept(G, id);
   if (n.mode === 'approach' || (n.sus >= 70 && S.t > n.cool && !n.ally)) return challenge(G, id);
   const c = { left: 3 + (n.warm > 40 ? 1 : 0), n: 0 }, fresh = !n.know.name;
-  n.hold = S.t + 60;
+  n.hold = S.t + 60; n.spoke = S.t;
   let text = fresh ? '“' + p.hi + '”' : '“' + pick(S, n.warm >= 30 ? AGAIN : COOLER) + '”';
   if (fresh) { n.know.name = 1; S.stats.met++; if (p.crew || p.cabin === null) n.know.job = 1; }
   if (isCrewNow(S) && !p.crew) text = pick(S, ['They hold out an empty glass without looking up.', '“Oh, good. Could we get another chair?”', 'They carry on talking as if you were a lamp.']);
@@ -163,7 +163,7 @@ function menu(G, id, c, text) {
 
   if (S.goal.id === 'letter' && !S.goal.done && !p.crew && !p.kid && !crewMe && c.n > 0) opts.push({ t: '“I think this is for you.”', s: 'Give them the letter', f: () => {
     if (S.goal.who === id) { S.goal.done = true; me.bag = me.bag.filter(b => b.k !== 'letter'); n.ally = 1; n.warm = 100; calm(n); emit(G, 'goal', {}); return { who: id, text: `${first(p)} looks at the envelope and doesn’t open it.\n“Nobody’s called me Birdie since—” and then ${p.p === 'she' ? 'she' : 'he'} does open it, and reads it, and reads it again.\n“How did you get here with this?” So you say.`, opts: [{ t: 'Stay a while', f: () => leave(G, id, { n: 4 }) }] }; }
-    warm(n, -12); n.sus = Math.min(100, n.sus + 26); return again('They read the first line, fold it up again and hand it back. “This isn’t for me,” they say. “Where did you get it?”', 2);
+    n.wrong = 1; warm(n, -12); n.sus = Math.min(100, n.sus + 26); return again('They read the first line, fold it up again and hand it back. “This isn’t for me,” they say. “Where did you get it?”', 2);
   } });
 
   if (c.left > 0) {

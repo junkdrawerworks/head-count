@@ -4,7 +4,8 @@ import { newGame, tick, goTo, hour, today, docked, dayOf, level, inside, watcher
 import { actsHere, start, change, drop } from '../js/acts.js';
 import { talk, canTalk } from '../js/talk.js';
 import { ROOMS, ROOM_LIST, CABINS } from '../js/ship.js';
-import { GOALS, SHOTS, won, goalDone, advice, goalSteps, endingText } from '../js/goals.js';
+import { GOALS, SHOTS, won, goalDone, goalSteps, endingText } from '../js/goals.js';
+import { guide, fits, cabins } from '../js/guide.js';
 import { rng } from './rand.mjs';
 
 const pub = ['lido', 'obs', 'library', 'casino', 'pool', 'sun', 'prom', 'theatre', 'gym', 'spa', 'lobby', 'dining', 'shop'];
@@ -103,17 +104,65 @@ function carefulBot(G, R, style) {
   tick(G, 3);
 }
 
+// Does what the yellow box says and nothing else, the way somebody playing for the first time might: goes where it sends
+// them, presses what it names, and waits when it says to. log.misses counts the buttons that weren't there on arrival.
+function boxBot(G, R, log) {
+  const S = G.S, me = S.me, s = guide(G), on = me.room === s.room || me.at === s.room;
+  if (s.who && canTalk(G, s.who)) { G.turns = 0; G.sent = s; G.scene = talk(G, s.who); return; }
+  if (s.use !== undefined) { change(G, s.use); return tick(G, .5); }
+  if (s.act === 'eatitem') return start(G, 'eatitem', s.arg);
+  if (s.tab === 'why') return searcher(G);
+  if (s.tab) return reader(G);
+  if (s.room && !on) { if (me.goal !== s.room || !me.wp.length) { goTo(G, s.room); G.sent = s; } return tick(G, .5); }
+  if (me.wp.length) return tick(G, .5);
+  if (s.act) {
+    if (G.sent?.room === s.room && G.sent.act === s.act) { log.arrived++; } G.sent = null;
+    if (doit(G, s.act, s.arg)) { G.said = s; return; }
+    log.misses.push(`${s.id}/${s.act}`); return tick(G, 2);
+  }
+  // Waiting stops, as it does in the game, when somebody speaks, a bell goes, or the box has something for you to do.
+  if (s.wait) { for (let n = 0; n < 12 && !G.scene && !S.over && guide(G).wait && !G.out.some(e => e.type === 'bells' || e.type === 'say' && /warn|bad/.test(e.tone)); n++) tick(G, 5); return; }
+  tick(G, 3);
+}
+// "Check People against Why": whoever fits, going by what's written there, and for the ring, a cabin you've seen them go into.
+function reader(G) {
+  const S = G.S, me = S.me, ids = fits(G);
+  if (S.goal.id === 'letter') { const id = ids.find(id => S.npc[id].room !== 'ashore' && awake(S, S.npc[id]) && ROOMS[S.npc[id].room] && !ROOMS[S.npc[id].room].num); if (!id) return tick(G, 5); if (canTalk(G, id)) { G.turns = 0; G.scene = talk(G, id); return; } if (!me.wp.length || me.goal !== S.npc[id].room) { if (me.room === S.npc[id].room) return tick(G, 2); goTo(G, S.npc[id].room); } return tick(G, .5); }
+  G.homes ||= {}; for (const id of ids) if (S.npc[id].know.cabin || S.npc[id].room === 'c' + G.P[id].cabin) G.homes[id] = 'c' + G.P[id].cabin;
+  const room = Object.values(G.homes).find(c => !inside(G, c).length && S.used['ransack' + ROOMS[c].num] === undefined && (me.room === c || hour(S) > 7.5 && hour(S) < 22));
+  if (!room) return tick(G, 5);
+  if (me.room !== room) { if (me.goal !== room || !me.wp.length) goTo(G, room); return tick(G, .5); }
+  if (me.wp.length || !doit(G, 'ransack')) tick(G, .5);
+}
+// "Search a cabin that fits the receipt, while it's empty": whichever of them is nearest on the plan.
+function searcher(G) {
+  const S = G.S, me = S.me, ok = cabins(G), room = ok.includes(me.goal) ? me.goal : ok.includes(me.room) ? me.room : ok[0];
+  if (me.room !== room) { if (me.goal !== room || !me.wp.length) goTo(G, room); return tick(G, .5); }
+  if (me.wp.length || !doit(G, 'ransack')) tick(G, .5);
+}
+function boxOpt(G) {
+  const { opts, tense, who } = G.scene, S = G.S, f = re => opts.find(o => re.test(o.t));
+  G.turns = (G.turns || 0) + 1;
+  if (f(/^Not yet$/)) return opts.filter(o => o.t !== 'Not yet').sort((a, b) => best(b) - best(a))[0];
+  const named = opts.find(o => o.s === 'You know this one' || o.s === 'Who booked, and never boarded'); if (named) return named;
+  if (f(/this is for you/) && fits(G).includes(who)) return f(/this is for you/);
+  if (tense || opts.some(o => o.p && !/truth|ring from/.test(o.t))) return opts.filter(o => !/truth|ring from my/.test(o.t) || o.p > .8).sort((a, b) => best(b) - best(a))[0];
+  if (S.told && f(new RegExp(`^“${S.told}`))) return f(new RegExp(`^“${S.told}`));
+  return f(/^“\d/) || f(/Is this yours/) || opts.find(o => /truth/.test(o.t) && o.p > .8) || opts.find(o => /^You know/.test(o.s || '')) || f(/Where’s home/) || f(/What do you do/) || (S.goal.id !== 'passage' && opts.find(o => o.topic)) || opts.find(o => o.bye) || opts[opts.length - 1];
+}
+
 export function play({ seed, voyage, goal, style, max = 15000, check }) {
-  const G = newGame({ seed, voyage, goal }), R = rng(seed * 77 + 5), log = { ch: 0, scenes: 0, found: 0, muster: 0, ids: 0, chase: 0, wins: 0, steps: 0 };
+  const G = newGame({ seed, voyage, goal }), R = rng(seed * 77 + 5), log = { ch: 0, scenes: 0, found: 0, muster: 0, ids: 0, chase: 0, wins: 0, steps: 0, arrived: 0, misses: [] };
   let wasM = 0, wasC = 0, lastT = 0, still = 0;
   while (!G.S.over && log.steps++ < max) {
     const S = G.S; S.audit = false;
     if (S.t === lastT) { if (++still > 150) { log.loop = G.scene ? `${G.scene.who}: ${G.scene.text.slice(0, 60)} | ${G.scene.opts.map(o => o.t).join('; ')}` : JSON.stringify([S.me, actsHere(G).map(a => a.id)]); break; } } else { still = 0; lastT = S.t; }
     if (S.muster && !wasM) log.muster++; wasM = !!S.muster; if (S.chase && !wasC) log.chase++; wasC = !!S.chase;
-    if (G.scene) { if (G.scene.tense) log.ch++; log.scenes++; const o = pickOpt(G, R, style); const nx = o.f(); if (!G.S.over) G.scene = nx || null; else G.scene = null; }
+    if (G.scene) { if (G.scene.tense) log.ch++; log.scenes++; const o = style === 'box' ? boxOpt(G) : pickOpt(G, R, style); const nx = o.f(); if (!G.S.over) G.scene = nx || null; else G.scene = null; }
     else if (S.me.asleep || S.me.busy) tick(G, 5);
+    else if (style === 'box') boxBot(G, R, log);
     else (style === 'random' ? randomBot : carefulBot)(G, R, style);
-    advice(G); goalSteps(G); actsHere(G);
+    guide(G); goalSteps(G); actsHere(G);
     if (check) check(G);
     G.out.length = 0;
   }
@@ -122,7 +171,7 @@ export function play({ seed, voyage, goal, style, max = 15000, check }) {
 }
 
 if (process.argv[1]?.endsWith('bots.mjs')) {
-  const N = +process.argv[2] || 40, only = process.argv[3]?.split(','), styles = process.argv[4]?.split(',') || ['random', 'shy', 'social'];
+  const N = +process.argv[2] || 40, only = process.argv[3]?.split(','), styles = process.argv[4]?.split(',') || ['random', 'shy', 'social', 'box'];
   for (const voyage of only || Object.keys(VOYAGES)) for (const goal of Object.keys(GOALS)) for (const style of styles) {
     const ends = {}, sum = { win: 0, count: 0, ch: 0, close: 0, muster: 0, chase: 0, id: 0, ally: 0, days: 0, goal: 0, stuck: 0 };
     for (let i = 1; i <= N; i++) {
