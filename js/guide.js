@@ -105,10 +105,10 @@ function table(G, why) {
 }
 const nextMeal = S => MEALS.map(([n, a]) => { const d = Math.floor(S.t / DAY) * DAY + a * 60; return [n, d > S.t ? d : d + DAY]; }).sort((a, b) => a[1] - b[1])[0];
 function starving(G) {
-  const S = G.S, room = roomy(S), trays = has(S, 'passkey') || !room ? [] : Object.keys(S.trays).map(cabinId).filter(r => offer(G, r, 'tray'));
+  const S = G.S, room = roomy(S), trays = has(S, 'passkey') || !room ? [] : Object.keys(S.trays).map(cabinId).filter(r => offer(G, r, 'tray')).sort((a, b) => walk(G, a) - walk(G, b));
   const m = nextMeal(S);
   return eatBag(G, FALLS) || table(G, FALLS)
-    || trays.length && at(G, near(G, trays), 'tray', { then: 'It’s outside the door.', why: FALLS })
+    || trays.length && at(G, trays[0], 'tray', { arg: ROOMS[trays[0]].num, then: 'It’s outside the door.', why: FALLS })
     || !pax(S) && at(G, 'mess', 'messmeal', { why: 'In a uniform, nobody there looks up.' })
     || room && empty(G, 'stores') && at(G, 'stores', 'tin', { then: 'Then eat it.', why: FALLS })
     || room && empty(G, 'galley') && at(G, 'galley', 'galley', { then: 'Then eat it.', why: FALLS })

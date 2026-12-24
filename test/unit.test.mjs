@@ -199,3 +199,10 @@ test('you hear that the missing passenger is coming in time to do something abou
   // Without the card, it only means something if you've heard the name; and then nobody tells you to use it.
   for (const known of [0, 1]) { const G = fresh({ seed: S.seed, voyage: 'cruise' }), Q = G.S, said = []; skip(G, (J - 1) * 1440 + 500); Q.flags.noshow = known; while (Q.t < (J - 1) * 1440 + 640) { Object.assign(Q.me, { food: 90, rest: 90, hidden: true }); tick(G, 1); said.push(...G.out.splice(0).filter(e => e.text?.includes(n)).map(e => e.text)); G.scene = null; } assert.deepEqual(said, known ? [`${n} is joining the ship at ${port} tomorrow afternoon.`] : []); assert.equal(!!Q.flags.wire, !!known); }
 });
+
+test('starving, with nothing on, the box finds the nearest tray and names a button that’s there', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1330); put(G, 'library'); Object.assign(S.me, { food: 12, rest: 90, neat: 90, bag: [] }); S.trays = { 303: 'Chips under a silver lid', 309: 'Most of a cheeseboard' }; S.used.supper = S.t + 900;
+  for (const k of ['buffet', 'pocket']) S.used[k] = S.t + 900; const lido = Object.keys(S.npc).filter(id => S.npc[id].room === 'lido' && G.P[id].crew); for (const id of lido) S.npc[id].sus = 0;
+  S.t = 1440 + 1425; const s = guide(G); assert.equal(s.act, 'tray', s.do); assert.match(s.do, /Go to cabin 309 and press “Take what’s left on the tray”\. It’s outside the door/);
+  Object.assign(S.me, { room: null, at: 'c309', d: ROOMS.c309.d, x: ROOMS.c309.cx, wp: [] }); const now = guide(G); assert.ok(actsHere(G).some(a => a.id === now.act && a.arg === now.arg), now.do); assert.match(herePanel(G, {}), /class="act next"[^>]*>Take what’s left/);
+});
