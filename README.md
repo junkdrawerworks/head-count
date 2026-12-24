@@ -5,7 +5,7 @@
 **A stowaway game on a small, elderly cruise ship. The manifest says 54 people are aboard the Second Wind, and you make 55.** You see the whole ship cut open, with everybody on it going about their own day: they get up, eat, work, go ashore, fall asleep. Find food, somewhere to sleep and a wash, keep your story straight, and last until the last port. Meanwhile the purser counts plates.
 
 <p align="center">
-  <img src="docs/phone-lunch.png" alt="Lunch in the Lido Buffet, drawn as a cutaway of the ship. Twenty-odd passengers sit in a row, one with a question mark over her head. Below are buttons for having lunch, pocketing something for later and looking around" width="250">
+  <img src="docs/phone-lunch.png" alt="Lunch in the Lido Buffet, drawn as a cutaway of the ship. Twenty-odd passengers sit in a row, one with a question mark over her head. Below, a yellow box says who to talk to next and what to ask, and there are buttons for having lunch, pocketing something for later and looking around" width="250">
   &nbsp;
   <img src="docs/phone-question.png" alt="The Chief of Security asks which cabin you’re in. The answers are cabin 306, cabin 302, being completely lost, and running, each marked with how likely it is to work" width="250">
   &nbsp;

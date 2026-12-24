@@ -62,7 +62,7 @@ function bagList(G, next) {
 const odds = p => p === undefined ? '' : `<em class="o${p >= .7 ? 3 : p >= .5 ? 2 : p >= .32 ? 1 : 0}">${oddsWord(p)}</em>`;
 // The yellow box. Pressing it takes you there, or shows you the button once you're there. It never presses that for you.
 function stepBox(G, s) {
-  const me = G.S.me, on = there(G, s), go = on ? s.tab ? 'Open the Notebook' : '' : me.goal === s.room && me.wp.length ? 'On your way' : 'Take me there';
+  const me = G.S.me, on = there(G, s), go = on ? s.tab ? 'Open the Notebook' : s.who ? 'Show me who' : s.use !== undefined || s.act === 'eatitem' ? 'Show me' : '' : me.goal === s.room && me.wp.length ? 'On your way' : 'Take me there';
   return `<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}</button>`;
 }
 export function herePanel(G, ui) {

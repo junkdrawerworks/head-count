@@ -237,10 +237,10 @@ function goal(G) {
   const S = G.S, g = S.goal, h = hour(S), day = h >= 7 && h < 22.5;
   if (goalDone(S)) return null;
   if (g.id === 'log') return shots(G).find(s => !s.later) || null;
-  const known = fits(G).filter(id => S.npc[id].room !== 'ashore');
+  const known = fits(G);
   if (g.id === 'letter') return !day ? null : known.some(id => up(G, id) && CHAT.includes(S.npc[id].room)) ? civvies(G) || { tab: 'people', do: 'Somebody you know about fits the letter. In the Notebook, check People against Why.', why: 'When you’re sure, talk to them and press “I think this is for you.” A wrong guess makes them suspicious.' } : meet(G, 'One of them is Birdie. The letter gives you a home town, a job and something they love.');
   const key = passkey(G, 'It opens every cabin, and one of them has the ring in it.'); if (key) return key;
-  if (known.length && has(S, 'passkey')) return { tab: 'people', do: 'Somebody in your Notebook fits what your grandmother remembered. When their cabin’s empty, go there and press “Search the cabin”.', why: known.some(id => S.npc[id].know.cabin) ? 'The ring stays in the cabin, except on formal night, when it’s worn to dinner.' : today(S).last ? 'You don’t know which cabin yet. Everybody goes back to theirs after breakfast, for their bags.' : 'You don’t know which cabin yet. Everybody goes back to theirs at about half past five, to change.' };
+  if (known.length && has(S, 'passkey')) return { tab: 'people', do: 'Somebody in your Notebook fits what your grandmother remembered. When their cabin’s empty, go there and press “Search the cabin”.', why: known.some(id => S.npc[id].know.cabin) ? 'The ring stays in the cabin, except on formal night, when it’s worn to dinner.' : today(S).last ? 'You don’t know which cabin yet. Most people are in theirs until breakfast, and ashore by half past ten.' : 'You don’t know which cabin yet. Everybody goes back to theirs at about half past five, to change.' };
   const some = day ? meet(G, 'One of them has the ring. You know a home town, a subject and a digit of the cabin.') : null; if (some || !day || !has(S, 'passkey')) return some;
   // Nobody left to ask just now. If a cabin that fits the receipt is standing empty, that's worth a look.
   return cabins(G).length ? { tab: 'why', do: 'Search a cabin that fits the receipt, while it’s empty. In the Notebook, Why has the part of the number you can read.', why: 'Most people are out of theirs until about half past five, and again at dinner.' } : null;
