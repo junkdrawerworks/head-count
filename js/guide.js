@@ -313,7 +313,7 @@ function plan(G) {
     const k = S.flags.trunk || 0; s = k < 4 && S.t < 1012 && at(G, 'bag', 'trunk', { why: k ? 'Some of these belong to people who’ll want their things back, and one was never collected.' : 'There’s a clean shirt in the first one. Look like someone with a ticket.' });
     return step('first', s || { wait: 1, do: 'Press “Wait an hour”, and go at 17:00.', why: 'There’s a lifeboat drill. Every passenger will be out on deck until 17:45.' });
   }
-  if (S.t + walk(G, 'linen3') < 1064 && !S.flags.passkey && (s = at(G, 'linen3', 'passkey', { why: 'Every passenger is out on deck until 17:45, so nobody will pass you. It opens every cabin.' }))) return step('drill', s);
+  if (S.t + walk(G, 'linen3') < 1064 && !S.flags.passkey && (s = at(G, 'linen3', 'passkey', { why: 'Every passenger is out on deck until 17:45, so hardly anybody’s about. It opens every cabin.' }))) return step('drill', s);
   if (S.wanted?.out === me.out && lv >= 2 && !me.hat) {
     const why = `The crew are looking for someone in ${OUTFITS[me.out].n.toLowerCase()}.`, warm = h >= 17 || h < 6, passes = o => o !== me.out && (o === 'casual' || o === 'formal' && warm);
     s = wear(G, passes, why) || h > 8.2 && h < 23 && at(G, 'shop', 'hat', { why }) || wear(G, o => o !== me.out && OUTFITS[o].k === 'crew' && o !== 'officer', why); if (s) return step('wanted', s);

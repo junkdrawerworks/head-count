@@ -443,10 +443,16 @@ const NEST = {
 };
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'A dozen'];
 
+// Whoever never boarded is on their way after all. You're told if you're using their name, or if you know it.
+function joining(G, when) {
+  const S = G.S, { n } = S.noshow; if (!S.id && !S.flags.noshow) return;
+  S.flags.wire = 1; say(G, S.id ? `A telegram for the front desk: ${n} is joining ${when(S)}. Your card is no good after that.` : `${n} is joining the ship ${when(S)}.`, S.id ? 'warn' : '');
+}
+
 // ---------- the ship's clock ----------
 const DUE = {
   'cast off': G => { emit(G, 'horn', {}); say(G, `The ${'Second Wind'} casts off. Nobody ashore waves at you.`); },
-  drill: G => { emit(G, 'bells', {}); say(G, 'Lifeboat drill. Every passenger is out on deck until quarter to six, and most of the crew with them.', 'good'); },
+  drill: G => { emit(G, 'bells', {}); say(G, 'Lifeboat drill. Every passenger is out on deck until 17:45. The crew are still about below.', 'good'); },
   drillover: G => say(G, 'The drill is over. People are going down to change for dinner.'),
   newday: G => {
     const S = G.S, D = Math.floor(S.t / DAY), day = S.days[D];
@@ -467,11 +473,11 @@ const DUE = {
   },
   trays: G => { const S = G.S; for (const c of CABINS) if (S.cabins[c.num].party && chance(S, .42)) S.trays[c.num] = hour(S) < 12 ? pick(S, ['Two cold pancakes and a grape', 'Toast, with one bite gone', 'A boiled egg, untouched', 'Half a croissant and jam']) : pick(S, ['Half a club sandwich', 'Chips under a silver lid', 'Most of a cheeseboard', 'A bread roll and a pat of butter']); },
   notrays: G => { G.S.trays = {}; },
-  dock: G => { const S = G.S, d = today(S); emit(G, 'horn', {}); say(G, d.last ? `Tied up at ${d.port}, the last port. People start going ashore at half past eight.` : `Tied up at ${d.port}. Most people will be ashore until four.`, 'good'); },
+  dock: G => { const S = G.S, d = today(S); emit(G, 'horn', {}); say(G, d.last ? `Tied up at ${d.port}, the last port. People start going ashore at half past eight.` : `Tied up at ${d.port}. Most people will be ashore until four.`, 'good'); if (S.noshow.joins === Math.floor(S.t / DAY)) joining(G, () => 'here this afternoon'); },
   sail: G => { emit(G, 'horn', {}); say(G, 'All aboard. The gangway’s up.'); },
   dark: G => { G.S.dark = G.S.t + 25; emit(G, 'dark', {}); say(G, 'The lights go out, all over the ship. Nobody can see a thing.', 'good'); },
   light: G => say(G, 'The lights come back on. The engine room is very sorry.'),
-  telegram: G => { G.S.flags.telegram = 1; },
+  telegram: G => { G.S.flags.telegram = 1; joining(G, S => `at ${S.days[S.noshow.joins].port} tomorrow afternoon`); },
   joins: G => {
     const S = G.S; S.flags.joined = 1;
     if (S.id) {

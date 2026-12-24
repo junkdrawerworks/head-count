@@ -162,7 +162,7 @@ export function play({ seed, voyage, goal, style, max = 15000, check }) {
     else if (S.me.asleep || S.me.busy) tick(G, 5);
     else if (style === 'box') boxBot(G, R, log);
     else (style === 'random' ? randomBot : carefulBot)(G, R, style);
-    guide(G); goalSteps(G); actsHere(G);
+    if (!check) { guide(G); goalSteps(G); actsHere(G); }
     if (check) check(G);
     G.out.length = 0;
   }

@@ -52,7 +52,7 @@ export function goalLine(G) {
 
 export const TIPS = {
   trays: () => 'People leave breakfast trays outside their doors by eight, and the stewards clear them at nine. The same again from ten at night.',
-  sauna: () => 'Staff Captain Vane takes a sauna at five every day and leaves his key ring in a locker in the Spa.',
+  sauna: () => 'Staff Captain Vane takes a sauna at about quarter past five every day, and leaves his key ring in a locker in the Spa until six.',
   passkey: () => 'When the stewards are off, their pass key hangs on a nail in the A Deck linen locker.',
   noshow: S => `${S.noshow.n} booked cabin ${S.noshow.cabin} and never boarded.`,
   nohome: S => `${S.noshow.n}, who never boarded, is from ${S.noshow.home} and ${S.noshow.job}.`,

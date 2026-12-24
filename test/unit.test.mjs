@@ -1,7 +1,7 @@
 import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
+import { inside, newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
 import { ROOMS, ROOM_LIST } from '../js/ship.js';
 import { start, actsHere, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.js';
@@ -180,4 +180,22 @@ test('on the last day the box waits for a way off that works', () => {
   // The night before: a trunk from nine, unless they're looking for you.
   const N = fresh(), Q = N.S; skip(N, last(N) - 150); put(N, 'library'); Object.assign(Q.me, { food: 90, rest: 90, neat: 90, bag: [] }); const now = () => { N.hint = null; return advice(N); };
   assert.match(now(), /Baggage Hold and press “Empty a trunk and climb in”\. It ends the voyage/); Q.count = 60; assert.doesNotMatch(now(), /trunk/);
+});
+
+test('what you’re told about the drill, the weather and a locked door is so', () => {
+  const G = fresh({ seed: 9, voyage: 'long' }), S = G.S, said = []; while (S.t < 1030) { tick(G, 1); said.push(...G.out.splice(0).filter(e => e.type === 'say').map(e => e.text)); G.scene = null; }
+  assert.ok(said.includes('Lifeboat drill. Every passenger is out on deck until 17:45. The crew are still about below.')); assert.ok(Object.keys(S.npc).some(id => G.P[id].crew && ROOMS[S.npc[id].room] && ROOMS[S.npc[id].room].d < 3), 'nobody below after all');
+  // On a rough day nobody's plan has them outside, so nothing needs roping off, and you can go out there.
+  const R = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => fresh({ seed, voyage: 'long' })).find(G => G.S.days.some(d => d.rough)), D = R.S.days.findIndex(d => d.rough); skip(R, D * 1440 + 660);
+  assert.match(notebook(R, 'today'), /Rough weather\. The open decks are empty, and walking is slower\./); assert.ok(canEnter(R, 'sun')); for (const r of ['sun', 'prom', 'pool']) assert.deepEqual(inside(R, r).filter(id => !G.P[id].crew), [], `somebody’s out on the ${r}`);
+  const panel = () => { Object.assign(R.S.me, { room: null, at: 'capt', d: 7, x: 860, wp: [] }); return herePanel(R, {}); }; assert.match(panel(), /An officer’s key ring opens it\. Officers carry them\./); R.S.tips.push('sauna'); assert.match(panel(), /key ring opens it\. Staff Captain Vane leaves his in the Spa/);
+});
+
+test('you hear that the missing passenger is coming in time to do something about it', () => {
+  const G = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(seed => fresh({ seed, voyage: 'cruise' })).find(G => G.S.noshow.joins > 1), S = G.S, J = S.noshow.joins, { n, cabin } = S.noshow, port = S.days[J].port;
+  const run = t => { const said = []; while (S.t < t) { Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: true }); S.count = 0; tick(G, 1); said.push(...G.out.splice(0).filter(e => e.text?.includes(n)).map(e => e.text)); G.scene = null; } return said; };
+  assert.deepEqual(run((J - 1) * 1440 + 500), []); S.id = { n, cabin }; assert.deepEqual(run((J - 1) * 1440 + 700), [`A telegram for the front desk: ${n} is joining at ${port} tomorrow afternoon. Your card is no good after that.`]);
+  assert.deepEqual(run(J * 1440 + 500), [`A telegram for the front desk: ${n} is joining here this afternoon. Your card is no good after that.`]);
+  // Without the card, it only means something if you've heard the name; and then nobody tells you to use it.
+  for (const known of [0, 1]) { const G = fresh({ seed: S.seed, voyage: 'cruise' }), Q = G.S, said = []; skip(G, (J - 1) * 1440 + 500); Q.flags.noshow = known; while (Q.t < (J - 1) * 1440 + 640) { Object.assign(Q.me, { food: 90, rest: 90, hidden: true }); tick(G, 1); said.push(...G.out.splice(0).filter(e => e.text?.includes(n)).map(e => e.text)); G.scene = null; } assert.deepEqual(said, known ? [`${n} is joining the ship at ${port} tomorrow afternoon.`] : []); assert.equal(!!Q.flags.wire, !!known); }
 });
