@@ -4,11 +4,12 @@ import { TOPIC_CLUE, TOPICS } from './cast.js';
 import { ROOMS } from './ship.js';
 import { OUTFITS, hour, level, today, docked, clock } from './world.js';
 
+// how: what it takes, in the order you'd do it, for the sheet where you choose.
 export const GOALS = {
-  passage: { n: 'Just get there', d: 'You need to be where the ship is going, and a ticket costs more than you have.', short: 'Get off at the last port.' },
-  letter: { n: 'The letter', d: 'It’s forty years late and it’s for someone aboard. The envelope only says “Birdie”. The letter says a little more than that.', short: 'Work out who the letter’s for, and give it to them.' },
-  ring: { n: 'What’s yours', d: 'Someone aboard talked your grandmother out of her ring for a tenth of what it was worth. She remembered three things about them.', short: 'Find who has the ring, take it back, and get off with it.' },
-  log: { n: 'The wrong logbook', d: 'The Second Wind pumps her bilges out at night and writes down that she doesn’t. Three pages would prove it.', short: 'Photograph three documents, and get off with them.' },
+  passage: { n: 'Just get there', d: 'You need to be where the ship is going, and a ticket costs more than you have.', how: 'Stay fed, rested and unnoticed, then find a way down the last gangway. Start with this one.' },
+  letter: { n: 'The letter', d: 'It’s forty years late and it’s for someone aboard. The envelope only says “Birdie”. The letter says a little more than that.', how: 'Talk to passengers until one fits the letter’s three clues, and hand it over. Then get off.' },
+  ring: { n: 'What’s yours', d: 'Someone aboard talked your grandmother out of her ring for a tenth of what it was worth. She remembered three things about them.', how: 'Find who fits, search their cabin while they’re out, and get off with the ring.' },
+  log: { n: 'The wrong logbook', d: 'The Second Wind pumps her bilges out at night and writes down that she doesn’t. Three pages would prove it.', how: 'Photograph a page in the Control Room, on the Bridge and in the Captain’s Cabin, each when nobody’s looking. Then get off. The hardest one.' },
 };
 export const SHOTS = {
   control: { n: 'the oil record book', where: 'Control Room', tip: 'The Control Room is empty from noon until three, and again after nine.' },
@@ -30,12 +31,24 @@ export function setGoal(G, id) {
   if (id === 'log') g.shots = { control: 0, bridge: 0, capt: 0 };
 }
 export const goalDone = S => S.goal.id === 'passage' || !!S.goal.done;
+// Something to show the bosun: a card, or a friend who'd walk you off.
+export const pastBosun = G => { const S = G.S; return !!S.id || S.me.bag.some(b => b.k === 'card') || Object.keys(S.npc).some(id => !G.P[id].crew && !G.P[id].kid && (S.npc[id].ally || S.npc[id].warm >= 60)); };
 export function goalSteps(G) {
-  const S = G.S, g = S.goal, off = { t: 'Get off the ship', done: false };
-  if (g.id === 'passage') return [{ t: `Stay aboard until ${S.days[S.days.length - 1].port}`, done: !!today(S).last }, off];
-  if (g.id === 'letter') return [{ t: 'Find out who Birdie is', done: g.done }, { t: 'Give them the letter', done: g.done }, off];
-  if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Get it back', done: g.done }, off];
-  return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k] })), off];
+  const S = G.S, g = S.goal, end = S.days.length, port = `${S.days[end - 1].port}, day ${end}, 8:30 to 16:00`;
+  const off = [{ t: 'Find a way past the bosun: a card, or a friend’s arm', done: pastBosun(G) }, { t: g.id !== 'passage' && g.done ? `Get off the ship, at any port. The last is ${port}` : `Get off the ship: ${port}`, done: false }];
+  if (g.id === 'passage') return [{ t: `Stay aboard until ${S.days[end - 1].port}`, done: !!today(S).last }, ...off];
+  if (g.id === 'letter') return [{ t: 'Match somebody to the letter’s three clues', done: g.done }, { t: 'Give them the letter', done: g.done }, ...off];
+  if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Get it back', done: g.done }, ...off];
+  return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k] })), ...off];
+}
+// The line that's always there: what you're doing, where it ends and by when. It has to fit on one line of a small phone.
+export function goalLine(G) {
+  const S = G.S, g = S.goal, end = S.days.length, done = goalDone(S);
+  const todo = done ? '' : { letter: () => 'Give Birdie the letter', ring: () => 'Get the ring back', log: () => `Photograph 3 pages (${Object.values(g.shots).filter(Boolean).length} done)` }[g.id]();
+  if (today(S).last) return done ? 'Get off today. She sails at 16:00' : `${todo}, ${g.id === 'log' ? '' : 'and be '}off by 16:00`;
+  if (g.id === 'passage') return `Get off at ${S.days[end - 1].port} on day ${end}, by 16:00`;
+  if (done) return docked(S) ? `Done. Get off here, or by day ${end}` : 'Done. Now get off, at any port';
+  return g.id === 'log' ? `${todo}, then get off` : `${todo}, then get off by day ${end}`;
 }
 
 export const TIPS = {

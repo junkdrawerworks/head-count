@@ -14,7 +14,7 @@
 
 ## How it plays
 
-- **Tap a room to walk there.** Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed beside the picture. The Go to button has every room as a list.
+- **Tap a room to walk there.** Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed under the picture, or beside it on a wide screen. The Go to button has every room as a list.
 - **Everybody has a timetable.** Twenty-four crew work shifts, thirty passengers have breakfast and hobbies and a dinner table. Cabins are empty when the people in them are at the show, so the game is mostly about knowing where everyone is.
 - **People wonder about things that don't fit:** the wrong clothes, the wrong deck, the same face too often. When the bubble over someone's head fills up, they come and ask. You can name a cabin, but remember which one. They will.
 - **What you wear matters.** Passengers look through a uniform. The people who really wear one look twice.

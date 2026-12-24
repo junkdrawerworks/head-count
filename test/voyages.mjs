@@ -1,5 +1,6 @@
 // Three kinds of player take whole voyages, and everything they're shown is read for mistakes. One test file per
 // length of voyage uses this, so node runs them side by side.
+import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play } from './bots.mjs';
@@ -9,7 +10,6 @@ import { restore, people } from '../js/world.js';
 import { herePanel, scenePanel, needsBar, placesSheet, notebook, auditSheet, endSheet, shareText } from '../js/ui.js';
 
 const BAD = /undefined|NaN|\[object|null\b|Infinity/;
-globalThis.document ||= { createElement: () => ({ getContext: () => new Proxy({}, { get: (t, k) => k === 'canvas' ? {} : /Gradient/.test(k) ? () => ({ addColorStop() {} }) : () => {}, set: () => true }), toDataURL: () => 'data:,' }) };
 
 export function voyages(voyage, seeds) {
   for (const goal of Object.keys(GOALS)) for (const style of ['random', 'shy', 'social']) test(`${voyage}, ${goal}, ${style}`, () => {

@@ -1,12 +1,13 @@
+import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
 import { ROOMS, ROOM_LIST } from '../js/ship.js';
 import { start, actsHere, give } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.js';
-import { ENDINGS, GOALS, endingText, won, goalSteps, advice } from '../js/goals.js';
+import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, advice } from '../js/goals.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
-import { notebook, endSheet } from '../js/ui.js';
+import { notebook, endSheet, dayAndTime, titleHTML, setupSheet, shareText } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -83,4 +84,32 @@ test('she sails from one port and ends at another, and nothing calls the last po
     for (const kind of Object.keys(ENDINGS)) { S.over = { kind, t: S.t }; const who = Object.keys(S.npc).find(id => !G.P[id].crew); S.over.who = who; lines.push(ENDINGS[kind].n, ENDINGS[kind].d, endSheet(G, true)); }
     for (const l of lines) assert.ok(!/\bhome\b(?! town)|[Rr]ound again|Sail again/i.test(l.replace(/data-do="home"/g, '')), l.match(/.{0,60}(\bhome\b|[Rr]ound again|Sail again).{0,60}/i)?.[0]);
   }
+});
+
+test('the day has one number everywhere, and the small hours belong to the night before', () => {
+  const G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }), S = G.S;
+  for (const [t, says, n] of [[1439, 'Day 1, 23:59', 1], [1441, 'Night 1, 0:01', 1], [1485, 'Night 1, 0:45', 1], [1679, 'Night 1, 3:59', 1], [1681, 'Day 2, 4:01', 2], [2 * 1440 + 200, 'Night 2, 3:20', 2]]) {
+    S.t = t; assert.equal(dayAndTime(S), says);
+    assert.match(notebook(G, 'today'), new RegExp(`<h3>${says.split(',')[0]} of 5`), `the notebook at ${says}`);
+    assert.match(titleHTML(S), new RegExp(`Carry on: ${says.toLowerCase()}<`));
+    S.over = { kind: 'caught', t }; assert.match(endSheet(G), new RegExp(`Caught on day ${n}<`)); assert.match(endSheet(G), new RegExp(`<br>DAY ${n}<`)); assert.match(shareText(G), new RegExp(`on day ${n}\\.`)); S.over = null;
+  }
+  // The bosun's morning at the lifeboat is on the day the header will be showing at half past eight.
+  const D = S.days.findIndex(d => d.boats); S.t = 1000; const day = +tipText(S, 'boat').match(/on day (\d+)/)[1]; S.t = D * 1440 + 510; assert.equal(dayAndTime(S), `Day ${day}, 8:30`);
+});
+
+test('the line under the needs says what you came to do, where and by when', () => {
+  for (const voyage of Object.keys(VOYAGES)) for (const goal of Object.keys(GOALS)) {
+    const G = newGame({ seed: 4, voyage, goal }), S = G.S, end = S.days.length, seen = [], at = t => { S.t = t; const l = goalLine(G); seen.push(l); return l; };
+    const sea = 1000, port = S.days.findIndex(d => d.port) * 1440 + 700, last = (end - 1) * 1440;
+    if (goal === 'passage') assert.equal(at(sea), `Get off at ${HOME_PORT} on day ${end}, by 16:00`); else { assert.match(at(sea), new RegExp(`${{ letter: 'Birdie', ring: 'ring', log: '3 pages \\(0 done\\)' }[goal]}.*, then get off`)); assert.match(at(last + 600), new RegExp(`${{ letter: 'Birdie', ring: 'ring', log: '3 pages' }[goal]}.*by 16:00`)); }
+    if (goal === 'log') { S.goal.shots.control = 1; assert.match(at(sea), /1 done/); }
+    if (goal !== 'passage') { S.goal.done = true; assert.equal(at(port), `Done. Get off here, or by day ${end}`); assert.equal(at(sea), 'Done. Now get off, at any port'); }
+    assert.equal(at(last + 300), 'Get off today. She sails at 16:00');
+    for (const l of seen) assert.ok(l.length <= 46, `too long for a phone: ${l}`);
+    const steps = goalSteps(G); assert.match(steps.at(-1).t, new RegExp(`${HOME_PORT}, day ${end}, 8:30 to 16:00`));
+    const past = () => goalSteps(G).find(s => /past the bosun/.test(s.t)).done; assert.equal(past(), false);
+    S.id = { n: 'x', cabin: 301 }; assert.equal(past(), true); S.id = null; const pal = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid); S.npc[pal].warm = 60; assert.equal(past(), true); S.npc[pal].warm = 0; give(G, { k: 'card', n: 'a', cabin: 301, who: pal }); assert.equal(past(), true);
+  }
+  assert.match(setupSheet({ goal: 'passage' }), /Start with this one/); assert.equal(setupSheet({}).match(/class="how"/g).length, 4); assert.match(titleHTML(null), /You’re a stowaway/);
 });

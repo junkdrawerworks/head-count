@@ -1,6 +1,6 @@
 // Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
 import { ROOMS, floorY } from './ship.js';
-import { newGame, restore, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayOf, docked, level, nameOf, clock, LEVELS, awake } from './world.js';
+import { newGame, restore, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayName, docked, level, nameOf, LEVELS, awake } from './world.js';
 import { won } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
@@ -8,7 +8,7 @@ import { talk, canTalk, feeling, challenge } from './talk.js';
 import { makeView } from './draw.js';
 import { play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, herePanel, scenePanel, needsBar, placesSheet, notebook, auditSheet, setupSheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, herePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, setupSheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -95,10 +95,10 @@ const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html
 const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function refresh(force) {
   const S = G.S, m = S.me, lv = level(S), port = docked(S), stopped = paused || !!G.scene;
-  text($('clock'), `Day ${Math.floor(S.t / 1440) + 1}, ${clock(S.t)}`);
+  text($('clock'), dayAndTime(S));
   text($('level'), port && lv < 2 ? `In port: ${port}` : LEVELS[lv].n); $('level').className = lv > 1 ? 'hot' : '';
   const t = $('tally'); if (!t.firstChild) t.innerHTML = tally(S.count); t.querySelector('.strip').style.transform = `translateY(${(-S.count / 2).toFixed(1)}%)`; t.setAttribute('aria-label', `The purser’s count: ${Math.round(S.count)}% sure there’s one too many. Open his ledger`);
-  put($('needs'), needsBar(G));
+  put($('needs'), needsBar(G)); put($('aim'), aimLine(G));
   put($('pause'), stopped ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
   text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed: ${speed} of 3`);
   text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep;
@@ -149,7 +149,7 @@ function go(id) {
 const step = next => { if (G.S.over) { G.scene = null; } else G.scene = next || null; happened(); refresh(true); };
 const DO = {
   new: () => show('setup', setupSheet(prefs)), start: fresh, home,
-  continue: () => { const s = load(SAVE); if (s?.S?.v === 1) { begin(restore(s.S)); banner(`Day ${dayOf(G.S) + 1}`, today(G.S).port || 'At sea'); } else home(); },
+  continue: () => { const s = load(SAVE); if (s?.S?.v === 1) { begin(restore(s.S)); banner(dayName(G.S), today(G.S).port || 'At sea'); } else home(); },
   how: () => show('how', howSheet()), album: () => show('album', albumSheet(prefs.found)), close: () => sheet.close(),
   menu: () => show('menu', menuSheet(prefs.sound, true)),
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
@@ -157,7 +157,7 @@ const DO = {
   pause: () => { paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; paused = false; refresh(); },
   wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (!G.scene) show('places', placesSheet(G)); }, go: (b, arg) => { sheet.close(); go(arg); },
-  notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
+  why: () => { tab = 'why'; show('notebook', notebook(G, tab)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
   talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o) { play('tap'); step(o.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
   use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') start(G, 'eatitem', +i); else change(G, +i); happened(); refresh(true); }, drop: (b, i) => { drop(G, +i); happened(); refresh(true); },

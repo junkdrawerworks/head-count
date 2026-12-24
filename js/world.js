@@ -27,6 +27,9 @@ export const LEVELS = [
 ];
 export const level = S => S.count >= 75 ? 3 : S.count >= 50 ? 2 : S.count >= 25 ? 1 : 0;
 export const dayOf = S => Math.floor((S.t - 240) / DAY);                  // days turn over at four
+// The number of the day as people say it. The hours after midnight belong to the night of the day before.
+export const dayNo = S => Math.max(0, dayOf(S)) + 1;
+export const dayName = S => `${hour(S) < 4 ? 'Night' : 'Day'} ${dayNo(S)}`;
 export const hour = S => (S.t / 60) % 24;
 export const today = S => S.days[Math.max(0, dayOf(S))];
 export const clock = t => { const m = Math.floor(t % DAY); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
