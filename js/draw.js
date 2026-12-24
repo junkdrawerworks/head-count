@@ -1,0 +1,225 @@
+// The picture: sky, sea, the cut-open ship and everyone in it.
+import { ROOMS, ROOM_LIST, CABINS, DECKS, STAIRS, H, floorY, WATER, zoneAt } from './ship.js';
+import { rooms, bones } from './rooms.js';
+import { figure, myLook, INK, shade } from './figure.js';
+import { hour, today, docked, darkRoom, awake, sees } from './world.js';
+
+const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const SKY = [[0, '#1a1739', '#40346b'], [4.6, '#1f1c46', '#5b4580'], [6, '#5a5796', '#f2a283'], [7.4, '#7db4cf', '#fbd9b4'], [10, '#62b4d2', '#d3eeee'], [15.5, '#5eafd0', '#dcefe6'], [17.4, '#7f9ccf', '#fbcf9d'], [18.8, '#5c5297', '#f38b63'], [20.2, '#2e285c', '#a8527c'], [21.6, '#1c193d', '#43366f'], [24, '#1a1739', '#40346b']];
+function skyAt(h, rough) {
+  let i = 0; while (i < SKY.length - 2 && SKY[i + 1][0] <= h) i++;
+  const [a, b] = [SKY[i], SKY[i + 1]], k = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
+  let t = mix(a[1], b[1], k), u = mix(a[2], b[2], k);
+  if (rough) { t = mix(t, '#5c6377', .55); u = mix(u, '#8f93a3', .55); }
+  return [t, u];
+}
+// 1 in full day, 0 at night.
+export const daylight = h => Math.max(0, Math.min(1, h < 12 ? (h - 5) / 2.2 : (20.4 - h) / 2.4));
+
+export function makeView(canvas) {
+  const c = canvas.getContext('2d');
+  const V = { canvas, x: 1180, y: 400, z: 1, w: 0, h: 0, dpr: 1, layer: document.createElement('canvas'), key: '', sel: null, hover: null, t: 0, drag: false, room: null };
+  const stars = Array.from({ length: 90 }, (_, i) => [(i * 7919 % 1000) / 1000, (i * 104729 % 1000) / 1000 * .62, .5 + (i * 31 % 10) / 10]);
+  const clouds = Array.from({ length: 7 }, (_, i) => [(i * 397 % 1000) / 1000, .08 + (i * 211 % 100) / 100 * .3, .7 + (i * 53 % 10) / 14]);
+  const LX = 40, LY = -70, LW = 1680, LH = 790;
+  let layerQ = 0;
+
+  V.size = () => { const r = canvas.getBoundingClientRect(); V.dpr = Math.min(3, devicePixelRatio || 1); V.w = r.width; V.h = r.height; canvas.width = Math.round(r.width * V.dpr); canvas.height = Math.round(r.height * V.dpr); V.clamp(); };
+  V.fit = () => Math.min(V.w / 1690, V.h / 800);
+  V.clamp = () => {
+    V.z = Math.max(Math.min(V.fit(), 1), Math.min(3.2, V.z));
+    const hw = V.w / 2 / V.z, hh = V.h / 2 / V.z, lim = (v, a, b, half) => b - a < half * 2 ? (a + b) / 2 : Math.max(a + half, Math.min(b - half, v));
+    V.x = lim(V.x, 0, 1700, hw); V.y = lim(V.y, -90, 720, hh);
+  };
+  V.toWorld = (px, py) => [(px - V.w / 2) / V.z + V.x, (py - V.h / 2) / V.z + V.y];
+  V.toScreen = (x, y) => [(x - V.x) * V.z + V.w / 2, (y - V.y) * V.z + V.h / 2];
+  V.roomAt = (x, y) => { let best = null; for (const r of ROOM_LIST) { const f = floorY(r.d); if (y <= f + 2 && y > f - H + 2 && x >= r.x0 - 1 && x <= r.x1 + 1) best = r; } return best; };
+  const footY = a => floorY(a.d) - 1.4 - a.lane * 8;
+  V.footY = footY;
+  V.personAt = (G, x, y) => { let best = null, bd = 16; for (const id in G.S.npc) { const n = G.S.npc[id]; if (n.room === 'ashore') continue; const dy = y - (footY(n) - 15), dx = x - n.x, dd = Math.hypot(dx, dy * .62); if (dd < bd) { bd = dd; best = id; } } return best; };
+
+  function hull(g) {
+    // superstructure
+    g.fillStyle = '#f7f4fa'; g.strokeStyle = INK; g.lineWidth = 2;
+    const box = (d, a, b, r = 4) => { const f = floorY(d); g.beginPath(); g.roundRect(a, f - H + .5, b - a, H + 3, [r, r, 0, 0]); g.fill(); };
+    box(4, 88, 1462, 6); box(5, 126, 1400, 6); box(6, 226, 1344, 6); box(7, 488, 1304, 8);
+    // funnel and mast, behind the sun deck
+    const f7 = floorY(7) - H;
+    // hull
+    g.fillStyle = '#b3a0cb'; g.beginPath(); g.moveTo(66, 424 - 2); g.lineTo(1648, 424 - 2); g.quadraticCurveTo(1632, 470, 1610, 500); g.quadraticCurveTo(1580, 560, 1552, 610); g.quadraticCurveTo(1534, 664, 1480, 668); g.lineTo(178, 668); g.quadraticCurveTo(108, 660, 96, 600); g.quadraticCurveTo(84, 520, 66, 422); g.fill();
+    g.save(); g.clip(); g.fillStyle = '#8a2b3a'; g.fillRect(0, WATER + 20, 1700, 200); g.fillStyle = '#f7f4fa'; g.fillRect(0, WATER + 13, 1700, 7); g.fillStyle = 'rgba(43,27,51,.14)'; g.fillRect(0, 640, 1700, 40); g.restore();
+    g.fillStyle = '#d8432b'; g.fillRect(68, 420, 1579, 5);
+    g.fillStyle = INK; g.font = '700 23px Corben, serif'; g.textAlign = 'right'; g.fillText('Second Wind', 1628 - 10, 412 + 44); 
+  }
+  function funnel(g, h, t) {
+    const f7 = floorY(7) - H;
+    g.save(); g.translate(0, f7);
+    g.fillStyle = '#d8432b'; g.beginPath(); g.moveTo(636, 2); g.lineTo(650, -78); g.quadraticCurveTo(694, -92, 738, -78); g.lineTo(752, 2); g.fill();
+    g.save(); g.clip(); g.fillStyle = 'rgba(43,27,51,.16)'; g.fillRect(636, -100, 34, 110); g.fillStyle = '#f7f4fa'; g.fillRect(620, -52, 160, 12); g.fillStyle = INK; g.fillRect(620, -100, 160, 34); g.restore();
+    g.strokeStyle = INK; g.lineWidth = 2.4; g.beginPath(); g.moveTo(1010, 2); g.lineTo(1010, -74); g.moveTo(990, -50); g.lineTo(1030, -50); g.moveTo(1010, -70); g.lineTo(980, 2); g.moveTo(1010, -70); g.lineTo(1040, 2); g.stroke();
+    g.fillStyle = '#d8432b'; g.beginPath(); g.moveTo(1010, -72); g.lineTo(1034, -66); g.lineTo(1010, -59); g.fill();
+    g.restore();
+  }
+  function layer(G, sky, h) {
+    const S = G.S, q = Math.min(V.z * V.dpr, 2.4, 8000 / LW), key = [q.toFixed(2), sky, S.flags.passkey ? 1 : 0, S.vacant.length].join();
+    if (V.key === key || (V.key && V.busy && layerQ)) return;
+    V.key = key; layerQ = q;
+    const L = V.layer; L.width = Math.round(LW * q); L.height = Math.round(LH * q);
+    const g = L.getContext('2d'); g.scale(q, q); g.translate(-LX, -LY);
+    funnel(g); hull(g);
+    // open decks are open: cut them out of the white
+    for (const id of ['sun', 'pool', 'boat', 'prom']) { const r = ROOMS[id], f = floorY(r.d); g.save(); g.globalCompositeOperation = 'destination-out'; g.fillRect(id === 'pool' ? 220 : id === 'boat' ? 120 : r.x0 - 8, f - H - 1, (r.x1 - r.x0) + (id === 'pool' ? 18 : id === 'boat' ? 24 : 12), H); g.restore(); }
+    // a roof line over the open decks
+    g.fillStyle = '#f7f4fa'; g.fillRect(126, floorY(5) - H - 1, 312, 6); 
+    // passages: the wall you see between the rooms
+    for (let d = 0; d < 8; d++) { const f = floorY(d), [a, b] = DECKS[d]; const col = d < 2 ? '#8b93a3' : d === 2 ? '#c9b3a0' : d === 3 ? '#d6bfa6' : '#e6d9c8'; const open = d === 7 ? 800 : d === 6 ? 440 : d === 5 ? 440 : a; g.fillStyle = col; g.fillRect(open, f - 67, b - open, 67); }
+    bones(g, S, sky); rooms(g, sky, S);
+    // floors, seen edge on
+    for (let d = 0; d < 8; d++) { const f = floorY(d), [a, b] = DECKS[d]; g.fillStyle = d <= 3 ? '#efe9f4' : '#fbf9fd'; g.fillRect(a - 6, f, b - a + 12, 5); g.fillStyle = INK; g.fillRect(a - 6, f + 4.2, b - a + 12, .9); }
+    // walls, seen edge on
+    for (const r of ROOM_LIST) { if (r.out) continue; const f = floorY(r.d); g.fillStyle = '#fbf9fd'; g.fillRect(r.x0 - 2.2, f - 67, 2.6, 58); g.fillRect(r.x1 - .4, f - 67, 2.6, 58); g.fillStyle = 'rgba(43,27,51,.5)'; g.fillRect(r.x0 - 2.4, f - 67, .6, 58); g.fillRect(r.x1 + 2, f - 67, .6, 58); }
+    g.fillStyle = INK; g.font = '600 7px Jost, sans-serif'; g.textAlign = 'center';
+    for (const r of CABINS) { const f = floorY(r.d); g.fillStyle = '#fbf9fd'; g.beginPath(); g.roundRect(r.cx - 8, f - 65, 16, 9, 2); g.fill(); g.fillStyle = INK; g.fillText(r.num, r.cx, f - 58); }
+  }
+
+  V.draw = (G, dt) => {
+    const S = G.S, h = hour(S), day = today(S), t = V.t += dt, dl = daylight(h) * (day.rough ? .82 : 1), dark = S.dark > S.t, me = S.me;
+    const [skyT, skyB] = skyAt(h, day.rough), sky = mix(skyT, skyB, .5), k = V.z * V.dpr;
+    const W = canvas.width, Hh = canvas.height;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const at = y => (y - V.y) * k + Hh / 2, ax = x => (x - V.x) * k + W / 2;
+    const roll = 0;
+    // sky
+    const water = at(WATER), hor = at(WATER - 62);
+    let g = c.createLinearGradient(0, at(-90), 0, hor); g.addColorStop(0, skyT); g.addColorStop(1, skyB); c.fillStyle = g; c.fillRect(0, 0, W, Math.max(0, water + 4));
+    if (dl < .55) { c.fillStyle = '#fff'; for (const [x, y, s] of stars) { c.globalAlpha = (1 - dl * 1.8) * (.45 + .4 * Math.sin(t * s * 1.6 + x * 40)); if (c.globalAlpha > .02) c.fillRect(x * W, at(-90 + y * 520), s * 1.8 * V.dpr, s * 1.8 * V.dpr); } c.globalAlpha = 1; }
+    { // sun, or moon: along an arc
+      const up = (h - 6) / 13, sx = ax(120 + up * 1460), sy = at(330 - Math.sin(Math.max(0, Math.min(1, up)) * Math.PI) * 330);
+      if (up > -.05 && up < 1.05 && !day.rough) { c.fillStyle = mix('#fff6dc', '#ff8a4c', Math.pow(Math.abs(up - .5) * 2, 3)); c.beginPath(); c.arc(sx, sy, 40 * k, 0, 7); c.fill(); }
+      const mu = ((h + 24 - 18.5) % 24) / 12; if (mu > 0 && mu < 1) { const mx = ax(200 + mu * 1300), my = at(330 - Math.sin(mu * Math.PI) * 330); c.fillStyle = '#f7efe0'; c.beginPath(); c.arc(mx, my, 24 * k, 0, 7); c.fill(); c.fillStyle = mix(skyT, skyB, .2); c.beginPath(); c.arc(mx + 10 * k, my - 5 * k, 21 * k, 0, 7); c.fill(); }
+    }
+    const cl = mix(mix(skyB, '#ffffff', .55), skyT, .35 * (1 - dl));
+    for (const [x, y, s] of clouds) { const q = ((x + t * .0016 * s + S.t * .00012) % 1.2 - .1) * 2000 - 150, cx = ax(q), cy = at(-90 + y * 720); c.fillStyle = cl; c.globalAlpha = .8; c.beginPath(); for (const [dx, dy, r] of [[-46, 0, 17], [-20, -11, 24], [12, -7, 20], [40, 1, 15]]) { c.moveTo(cx + (dx + r) * k * s, cy + dy * k * s); c.arc(cx + dx * k * s, cy + dy * k * s, r * k * s, 0, 7); } c.rect(cx - 62 * k * s, cy, 116 * k * s, 16 * k * s); c.fill(); c.globalAlpha = 1; }
+    // what's on the horizon
+    const port = docked(S) || (S.t < 1010 && 'Port Amity');
+    if (port) {
+      const far = mix(mix('#4d7a72', skyB, .45), '#1d1a3c', .55 * (1 - dl)), near = mix('#e9d3b4', '#2b2550', .75 * (1 - dl));
+      c.fillStyle = far; c.beginPath(); c.moveTo(ax(-200), hor + 2); for (let x = -200; x <= 1900; x += 60) c.lineTo(ax(x), at(WATER - 100 - 62 * Math.abs(Math.sin(x * .0031 + port.length)) - 24 * Math.sin(x * .011))); c.lineTo(ax(1900), hor + 30 * k); c.lineTo(ax(-200), hor + 30 * k); c.fill();
+      for (let i = 0; i < 46; i++) { const x = -160 + i * 44, hh = 26 + (i * 37 % 5) * 11 + (i % 7 === 3 ? 34 : 0), ww = 38, col = mix(['#f0d9b5', '#e7a48b', '#f3ece4', '#a9cfc9', '#e8c26f'][(i * 3 + port.length) % 5], '#2b2550', .72 * (1 - dl)); c.fillStyle = col; c.fillRect(ax(x), at(WATER - 58 - hh), ww * k, (hh + 4) * k); c.fillStyle = mix('#b5553a', '#241d44', .7 * (1 - dl)); c.beginPath(); c.moveTo(ax(x - 3), at(WATER - 58 - hh)); c.lineTo(ax(x + ww / 2), at(WATER - 72 - hh - (i % 7 === 3 ? 26 : 0))); c.lineTo(ax(x + ww + 3), at(WATER - 58 - hh)); c.fill(); c.fillStyle = dl < .5 ? '#ffd98a' : mix(col, '#2b1b33', .35); for (let q = 0; q < 3; q++) if ((i + q) % 4) c.fillRect(ax(x + 6 + q * 11), at(WATER - 48 - hh), 5 * k, 7 * k); }
+    }
+    // sea behind the ship
+    const s1 = mix(day.rough ? '#4c7f8c' : '#3aa3a8', '#1b2a55', .8 * (1 - dl)), s2 = mix('#12495f', '#0d1638', .75 * (1 - dl)), s3 = mix('#0a2a47', '#080c26', .7 * (1 - dl));
+    c.fillStyle = mix(s1, skyB, .28); c.fillRect(0, hor, W, Math.max(0, water - hor + 2));
+    c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.3 * k; for (let i = 0; i < 26; i++) { const x = ((i * 173 + t * 3) % 1900) - 100, y = WATER - 54 + (i * 41 % 48); c.beginPath(); c.moveTo(ax(x), at(y)); c.lineTo(ax(x + 26 + i % 3 * 12), at(y)); c.stroke(); }
+    // below the waterline
+    g = c.createLinearGradient(0, water, 0, at(760)); g.addColorStop(0, s1); g.addColorStop(.35, s2); g.addColorStop(1, s3); c.fillStyle = g;
+    const amp = day.rough ? 7 : 2.6, wave = (x, p) => Math.sin(x * .021 + t * 1.1 + p) * amp + Math.sin(x * .047 - t * .8) * amp * .5;
+    c.beginPath(); c.moveTo(0, Hh); for (let px = 0; px <= W + 8; px += 8 * V.dpr) { const x = (px - W / 2) / k + V.x; c.lineTo(px, at(WATER + wave(x, 0))); } c.lineTo(W, Hh); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2 * k; c.beginPath(); for (let px = 0; px <= W + 8; px += 8 * V.dpr) { const x = (px - W / 2) / k + V.x; px ? c.lineTo(px, at(WATER + wave(x, 0))) : c.moveTo(px, at(WATER + wave(x, 0))); } c.stroke();
+    c.setTransform(k, 0, 0, k, W / 2 - V.x * k, Hh / 2 - V.y * k);
+    // things that live there
+    const fishCol = mix(s2, '#ffffff', .16);
+    for (let i = 0; i < 9; i++) { const x = ((i * 211 + t * (7 + i % 4 * 3)) % 1960) - 130, y = 690 + (i * 17 % 26) - 4; c.fillStyle = fishCol; c.beginPath(); c.ellipse(x, y, 7, 2.6, 0, 0, 7); c.moveTo(x - 6, y); c.lineTo(x - 11, y - 3); c.lineTo(x - 11, y + 3); c.fill(); }
+    if (h < 7.4 && h > 5.4 && !docked(S)) for (let i = 0; i < 3; i++) { const p = (t * .55 + i * .5) % 3.4, x = 1600 + i * 26 + p * 14, y = WATER + 14 - Math.sin(Math.min(1, p / 1.6) * Math.PI) * 34; if (p < 1.6) { c.save(); c.translate(x, y); c.rotate(-1 + p * 1.25); c.fillStyle = mix('#5b6b86', '#1a1739', .3 * (1 - dl)); c.beginPath(); c.moveTo(-14, 2); c.quadraticCurveTo(0, -9, 14, 1); c.quadraticCurveTo(0, 4, -14, 2); c.moveTo(-1, -4); c.lineTo(-5, -10); c.lineTo(4, -4); c.fill(); c.restore(); } }
+    // smoke
+    if (!docked(S)) for (let i = 0; i < 6; i++) { const p = (t * .12 + i / 6) % 1; c.fillStyle = mix(skyT, '#ffffff', .3); c.globalAlpha = .35 * (1 - p); c.beginPath(); c.arc(690 - p * 190, -20 - p * 46, 8 + p * 22, 0, 7); c.fill(); } c.globalAlpha = 1;
+    // the ship
+    layer(G, mix(sky, sky, 0), h);
+    c.drawImage(V.layer, LX, LY, LW, LH);
+    // trays outside doors
+    for (const n in S.trays) { const r = ROOMS['c' + n], f = floorY(r.d); c.fillStyle = '#cfc4da'; c.fillRect(r.cx - 16, f - 2.6, 11, 1.6); c.fillStyle = '#fbf9fd'; c.beginPath(); c.arc(r.cx - 10.5, f - 2.6, 3.6, Math.PI, 0); c.fill(); }
+    people(G, t, dark);
+    lights(G, h, dl, dark);
+    marks(G, t, dark);
+    // bow wave
+    if (!docked(S) && S.t > 990) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 7; i++) { const p = (t * .8 + i / 7) % 1; c.beginPath(); c.arc(1606 + p * 40 + i * 2, WATER + 3 + wave(1610, 0) - Math.sin(p * 3.1) * 8, 4.4 * (1 - p) + 1, 0, 7); c.fill(); c.beginPath(); c.arc(84 - p * 70, WATER + 2 + wave(80, 0) + (i % 3) * 2, 4 * (1 - p) + 1, 0, 7); c.fill(); } }
+  };
+
+  function people(G, t, dark) {
+    const S = G.S, me = S.me, list = [];
+    const x0 = V.x - V.w / 2 / V.z - 40, x1 = V.x + V.w / 2 / V.z + 40;
+    for (const id in S.npc) { const n = S.npc[id]; if (n.room !== 'ashore' && n.x > x0 && n.x < x1) list.push([n, id]); }
+    list.push([me, 'me']); if (S.cat.room !== null || S.cat.wp.length) list.push([S.cat, 'cat']);
+    list.sort((a, b) => (b[0].lane - a[0].lane) || (a[0].x - b[0].x));
+    for (const [n, id] of list) {
+      const y = footY(n);
+      if (id === 'cat') { cat(n, y, t); continue; }
+      if (id === 'me') { if (!me.hidden) drawMe(me, y, t); continue; }
+      const p = G.P[id], moving = n.wp.length && ['x', 'd', 'lane'].includes(n.wp[0][0]) && !(n.hold > S.t);
+      n.ph = (n.ph || 0) + (moving ? Math.min(1.2, V.dtw * n.v * .115) : 0);
+      const act = n.what, bunkUp = n.pose === 'lie' && ROOMS[n.room]?.spots[n.spot]?.up;
+      let pose = moving ? 'walk' : n.pose === 'lie' ? (act === 'asleep' ? 'sleep' : 'lie') : n.pose;
+      if (!moving && ['clean', 'turn', 'search', 'work'].includes(act) && pose === 'stand' && p.crew && !(n.hold > S.t)) pose = act === 'work' && !['galley', 'engine', 'laundry', 'stores', 'bag', 'control'].includes(n.room) ? 'stand' : 'work';
+      let look = p.look; if (n.room === 'pool' && pose !== 'walk' && !p.crew) look = { ...look, bot: SKINBOT(look) };
+      const faceMe = n.hold > S.t || n.mode === 'approach';
+      const seatY = pose === 'sit' && ['obs'].includes(n.room) && n.x < 1230 ? 12 : pose === 'sit' ? 8 : pose === 'ride' ? 17 : 9;
+      figure(c, n.x, y - (bunkUp ? 24 : 0) + (pose === 'swim' ? 5 : 0), look, { pose, f: faceMe ? (me.x < n.x ? -1 : 1) : n.f, ph: n.ph, t: t + (n.v % 7), seat: seatY });
+      if (n.what === 'muster' && !moving) { c.fillStyle = '#ef8a3a'; c.beginPath(); c.roundRect(n.x - 5, y - 24 * (p.look.sm ? .7 : 1), 10, 9, 2); c.fill(); }
+    }
+  }
+  const SKINBOT = l => l.bot;
+  function drawMe(me, y, t) {
+    const moving = me.wp.length > 0; me.ph = (me.ph || 0) + (moving ? Math.min(1.2, V.dtw * 60 * .115) : 0);
+    const pose = moving ? 'walk' : me.asleep ? 'sleep' : me.pose;
+    figure(c, me.x, y, myLook(me), { pose: pose === 'hide' ? 'stand' : pose, f: me.f, ph: me.ph, t, seat: 8 });
+  }
+  function cat(n, y, t) {
+    const m = n.wp.length > 0; c.save(); c.translate(n.x, y); c.scale(n.f, 1); c.fillStyle = '#e08a3c'; c.strokeStyle = '#e08a3c'; c.lineCap = 'round';
+    if (m) { c.beginPath(); c.ellipse(0, -5, 6, 2.8, 0, 0, 7); c.fill(); c.lineWidth = 1.5; for (const x of [-4, -2, 2.4, 4.4]) { c.beginPath(); c.moveTo(x, -4); c.lineTo(x + Math.sin(t * 14 + x) * 1.6, 0); c.stroke(); } c.beginPath(); c.moveTo(-5.6, -6); c.quadraticCurveTo(-10, -8, -9, -13); c.stroke(); c.beginPath(); c.arc(6.6, -8, 2.8, 0, 7); c.fill(); c.beginPath(); c.moveTo(4.6, -9.6); c.lineTo(5, -12.6); c.lineTo(6.6, -10.6); c.lineTo(8.4, -12.4); c.lineTo(8.8, -9.4); c.fill(); } else { c.beginPath(); c.ellipse(0, -4.4, 4, 4.6, 0, 0, 7); c.fill(); c.beginPath(); c.arc(1, -10.4, 3, 0, 7); c.fill(); c.beginPath(); c.moveTo(-1.6, -12); c.lineTo(-1.2, -15); c.lineTo(.8, -13); c.lineTo(3, -15); c.lineTo(3.4, -12); c.fill(); c.lineWidth = 1.5; c.beginPath(); c.moveTo(-3, -1); c.quadraticCurveTo(-8, 0, -8, -4 + Math.sin(t * 2)); c.stroke(); }
+    c.restore();
+  }
+  // How dark each room is, and what's lit.
+  function lights(G, h, dl, dark) {
+    const S = G.S, night = 1 - dl, me = S.me;
+    const lit = {};
+    for (const id in S.npc) { const n = S.npc[id]; if (n.room && n.room !== 'ashore' && awake(S, n) && !(n.pose === 'lie' && n.what !== 'about')) lit[n.room] = 1; }
+    if (me.room && !me.hidden && !me.asleep && !ROOMS[me.room].num) lit[me.room] = lit[me.room] || .5;
+    if (dark) { c.fillStyle = 'rgba(14,9,32,.84)'; c.fillRect(40, -80, 1640, 760); torch(me); return; }
+    for (const r of ROOM_LIST) {
+      const f = floorY(r.d), y = f - 67, w = r.x1 - r.x0, below = r.d < 2;
+      if (r.out) { if (night > .05) { c.fillStyle = `rgba(24,18,58,${night * .5})`; c.fillRect(r.x0 - 4, y, w + 8, 67); if (night > .5) { c.fillStyle = 'rgba(255,214,150,.13)'; c.fillRect(r.x0, f - 34, w, 34); } } continue; }
+      let a = r.id === 'theatre' ? (darkRoom(S, 'theatre') ? .5 : lit[r.id] ? .1 : .34) : lit[r.id] === 1 ? 0 : lit[r.id] ? .16 : below ? .46 : .1 + night * .5;
+      const publicOpen = r.zone === 'pax' && h > 6.4 && h < 24.6; if (publicOpen && r.id !== 'theatre') a = Math.min(a, .06 + night * .06);
+      if (a > .02) { c.fillStyle = `rgba(24,16,52,${a})`; c.fillRect(r.x0, y, w, 67); }
+      else if (night > .4 || below) { c.fillStyle = 'rgba(255,205,130,.10)'; c.fillRect(r.x0, y, w, 67); }
+      if (r.id === 'theatre' && darkRoom(S, 'theatre')) { c.fillStyle = 'rgba(255,236,180,.34)'; c.beginPath(); c.moveTo(700, y + 2); c.lineTo(596, f - 20); c.lineTo(644, f - 20); c.fill(); }
+      if (a > .28 && r.id === me.room && !me.hidden && !me.asleep) torch(me);
+    }
+    if (night > .3) for (const s of STAIRS) for (let d = s.lo; d <= s.hi; d++) { c.fillStyle = `rgba(24,16,52,${night * .16})`; c.fillRect(s.x - 17, floorY(d) - 67, 34, 67); }
+  }
+  function torch(me) { const y = footY(me) - 16; const g = c.createRadialGradient(me.x + me.f * 12, y, 2, me.x + me.f * 16, y, 40); g.addColorStop(0, 'rgba(255,232,170,.55)'); g.addColorStop(1, 'rgba(255,232,170,0)'); c.fillStyle = g; c.fillRect(me.x - 46, y - 46, 104, 92); }
+
+  // Things drawn over the top: who's noticed you, where you're going, what's picked out.
+  function marks(G, t, dark) {
+    const S = G.S, me = S.me, z = V.z, u = Math.max(.75, Math.min(1.5, 1.1 / z));
+    const box = (r, col, w) => { const f = floorY(r.d); c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.roundRect(r.x0 - 1, f - 68, r.x1 - r.x0 + 2, 69, 3); c.stroke(); };
+    if (V.hover && !V.drag) box(ROOMS[V.hover], 'rgba(255,255,255,.85)', 1.6 * u);
+    if (me.goal && me.wp.length) { const r = ROOMS[me.goal]; c.setLineDash([6 * u, 5 * u]); c.lineDashOffset = -t * 12; box(r, '#fff', 2.2 * u); c.setLineDash([]); }
+    // you
+    const y = footY(me) - (me.asleep || me.pose === 'lie' ? 16 : 40) - 3 * u + Math.sin(t * 3) * 1.4;
+    if (me.hidden) { const f = floorY(me.d); c.save(); c.globalAlpha = .9; c.fillStyle = INK; c.beginPath(); c.roundRect(me.x - 11 * u, f - 25 * u, 22 * u, 13 * u, 6.5 * u); c.fill(); c.fillStyle = '#fff'; const blink = me.asleep || (t % 4) < .13; for (const s of [-1, 1]) { if (blink) c.fillRect(me.x + s * 4.4 * u - 2.4 * u, f - 18.6 * u, 4.8 * u, 1.1 * u); else { c.beginPath(); c.arc(me.x + s * 4.4 * u, f - 18.6 * u, 2.6 * u, 0, 7); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(me.x + s * 4.4 * u + Math.sin(t * .9) * 1.1 * u, f - 18.6 * u, 1.2 * u, 0, 7); c.fill(); c.fillStyle = '#fff'; } } c.restore(); }
+    const my = me.hidden ? floorY(me.d) - 34 * u + Math.sin(t * 3) * 1.4 : y;
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(me.x - 8.4 * u, my - 11 * u); c.lineTo(me.x + 8.4 * u, my - 11 * u); c.lineTo(me.x, my + 1.8 * u); c.closePath(); c.fill();
+    c.fillStyle = '#d8432b'; c.beginPath(); c.moveTo(me.x - 5.8 * u, my - 9.4 * u); c.lineTo(me.x + 5.8 * u, my - 9.4 * u); c.lineTo(me.x, my - .8 * u); c.closePath(); c.fill();
+    if (me.busy) { const k = 1 - me.busy.left / me.busy.total; c.fillStyle = INK; c.beginPath(); c.roundRect(me.x - 14 * u, my - 20 * u, 28 * u, 5 * u, 2.5 * u); c.fill(); c.fillStyle = '#ffd35c'; c.beginPath(); c.roundRect(me.x - 13 * u, my - 19 * u, 26 * u * k, 3 * u, 1.5 * u); c.fill(); }
+    if (me.asleep) { c.fillStyle = '#fff'; c.font = `700 ${9 * u}px Jost, sans-serif`; c.textAlign = 'left'; const q = t % 2; c.globalAlpha = 1 - q / 2; c.fillText('z', me.x + 10 * u + q * 5, my - 6 * u - q * 9); c.globalAlpha = 1; }
+    // everyone who has you in mind
+    for (const id in S.npc) {
+      const n = S.npc[id]; if (n.room === 'ashore') continue;
+      const sleeping = !awake(S, n), ny = footY(n) - (n.pose === 'lie' && !n.wp.length ? 20 : n.pose === 'sit' && !n.wp.length ? 37 : 42) * (G.P[id].look.sm ? .74 : 1) - (n.pose === 'lie' && ROOMS[n.room]?.spots[n.spot]?.up ? 24 : 0);
+      if (V.sel === id) { c.strokeStyle = '#fff'; c.lineWidth = 1.8 * u; c.beginPath(); c.ellipse(n.x, footY(n) + .6, 10, 3, 0, 0, 7); c.stroke(); }
+      if (sleeping) { if ((t + n.v) % 3 < 1.6 && !dark) { c.fillStyle = 'rgba(255,255,255,.75)'; c.font = `600 ${7 * u}px Jost, sans-serif`; c.textAlign = 'center'; c.fillText('z', n.x + 4, ny); } continue; }
+      if (n.ally) { c.fillStyle = '#ee7aa0'; heart(n.x, ny - 5 * u, 3.4 * u); continue; }
+      const alert = n.mode, show = alert || (n.sees && n.sus > 14) || n.sus > 45;
+      if (!show) continue;
+      const col = alert || n.sus >= 70 ? '#d8432b' : n.sus >= 40 ? '#ef8a3a' : '#ffd35c', r = 6.4 * u * (alert ? 1.15 + Math.sin(t * 9) * .1 : 1), cy = ny - 6 * u;
+      c.fillStyle = INK; c.beginPath(); c.arc(n.x, cy, r + 1.4 * u, 0, 7); c.moveTo(n.x - 2.6 * u, cy + r); c.lineTo(n.x, cy + r + 4 * u); c.lineTo(n.x + 2.6 * u, cy + r); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(n.x, cy, r, 0, 7); c.fill();
+      c.fillStyle = col; c.save(); c.beginPath(); c.arc(n.x, cy, r, 0, 7); c.clip(); c.fillRect(n.x - r, cy + r - 2 * r * Math.min(1, n.sus / 72 || 1), r * 2, r * 2); c.restore();
+      c.fillStyle = INK; c.font = `800 ${9.6 * u}px Jost, sans-serif`; c.textAlign = 'center'; c.fillText(alert === 'report' || alert === 'chase' ? '!' : '?', n.x, cy + 3.4 * u);
+    }
+  }
+  const heart = (x, y, r) => { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.9, y - r * .3, x - r * .8, y - r * 1.5, x, y - r * .4); c.bezierCurveTo(x + r * .8, y - r * 1.5, x + r * 1.9, y - r * .3, x, y + r); c.fill(); };
+  V.dtw = 0;
+  return V;
+}

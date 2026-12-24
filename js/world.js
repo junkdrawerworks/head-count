@@ -1,0 +1,537 @@
+// The voyage: the clock, everyone's movements, who notices what, and the purser's count.
+// Nothing here touches the page. G is { S, P, scene, out }: S is the save (plain data), P the people as written in
+// cast.js, scene the conversation on screen, and out a queue of things for the page to show.
+import { chance, between, int, pick, shuffle } from './rng.js';
+import { ROOMS, CABINS, cabinId, route, zoneAt, STAIRS } from './ship.js';
+import { PARTIES, CREW, NOSHOWS, PORTS, HOME_PORT, LOST } from './cast.js';
+import { DAY, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
+import { challenge, foundScene, caughtScene, collapseScene, telegramScene } from './talk.js';
+import { ACTS } from './acts.js';
+import { setGoal, goalDone } from './goals.js';
+
+export const VOYAGES = {
+  weekend: { n: 'Long weekend', nights: 2, d: 'Two nights, one port.' },
+  cruise: { n: 'The cruise', nights: 4, d: 'Four nights. Formal evening, and probably weather.' },
+  long: { n: 'The long way round', nights: 7, d: 'A week, three ports, and people start to know your face.' },
+};
+export const OUTFITS = {
+  casual: { n: 'Day clothes', k: 'pax' }, swim: { n: 'Swimsuit and robe', k: 'pax' }, formal: { n: 'Evening clothes', k: 'pax' },
+  steward: { n: 'Steward’s jacket', k: 'crew', dept: 'steward' }, cook: { n: 'Kitchen whites', k: 'crew', dept: 'cook' },
+  boiler: { n: 'Boiler suit', k: 'crew', dept: 'boiler' }, officer: { n: 'Officer’s whites', k: 'crew', dept: 'officer' },
+};
+export const LEVELS = [
+  { n: 'Nobody’s counting', d: 'The numbers look right to everyone who looks.' },
+  { n: 'The numbers are off', d: 'Mr. Finch is recounting. The waiters check cards at the buffet now and then.' },
+  { n: 'They’re looking for someone', d: 'Security checks the places a person could sleep, and everyone looks at you a little longer.' },
+  { n: 'They have a description', d: 'Every crew member has been told what you were wearing. Change it.' },
+];
+export const level = S => S.count >= 75 ? 3 : S.count >= 50 ? 2 : S.count >= 25 ? 1 : 0;
+export const dayOf = S => Math.floor((S.t - 240) / DAY);                  // days turn over at four
+export const hour = S => (S.t / 60) % 24;
+export const today = S => S.days[Math.max(0, dayOf(S))];
+export const clock = t => { const m = Math.floor(t % DAY); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+export const docked = S => { const d = S.days[Math.floor(S.t / DAY)], h = hour(S); return d?.port && h >= 7.75 && (d.last || h < 17) ? d.port : null; };
+export const emit = (G, type, data) => G.out.push({ type, ...data });
+export const say = (G, text, tone) => emit(G, 'say', { text, tone });
+
+// ---------- setting out ----------
+export function people(S) {
+  const P = {};
+  for (const c of CREW) P[c.id] = { ...c, crew: 1, nosy: .5, strict: c.sec ? 1 : c.rank >= 1.5 ? .8 : c.rank >= 1 ? .55 : .3, home: null };
+  S.parties.forEach((pt, i) => PARTIES[pt.i].forEach((p, k) => { P[pt.ids[k]] = { ...p, id: pt.ids[k], party: i, cabin: pt.cabin }; }));
+  return P;
+}
+
+export function newGame({ seed = 1, voyage = 'cruise', goal = 'passage' } = {}) {
+  const S = { v: 1, seed, r: seed | 0, voyage, nights: VOYAGES[voyage].nights, t: 970, count: 0, ledger: [], tips: [], flags: {}, used: {}, trays: {}, cabins: {}, npc: {},
+    stats: { meals: 0, stories: 0, close: 0, met: 0, naps: 0, outfits: 0, cat: 0 }, q: [], wanted: null, id: null, sofa: null, over: null, told: null, nest: {}, hot: {} };
+  // Thirty passengers.
+  let chosen;
+  do {
+    chosen = []; let n = 0;
+    for (const i of shuffle(S, PARTIES.map((_, i) => i))) if (n + PARTIES[i].length <= 30) { chosen.push(i); n += PARTIES[i].length; }
+    if (n !== 30) chosen = null;
+  } while (!chosen || chosen.length > 19 || (goal === 'ring' && chosen.filter(i => PARTIES[i].some(p => p.shady)).length < 3));
+  // Cabins: 306 is never booked, one has a leak, and somebody booked one and didn't come.
+  const free = shuffle(S, CABINS.map(c => c.num).filter(n => n !== 306));
+  S.parties = chosen.map((i, k) => ({ i, ids: PARTIES[i].map((_, j) => 'p' + i + 'abcd'[j]), cabin: free[k] }));
+  for (const c of CABINS) S.cabins[c.num] = { party: null };
+  S.parties.forEach((p, k) => { S.cabins[p.cabin].party = p.ids; });
+  const rest = free.slice(chosen.length);
+  const [nn, nh, nj] = pick(S, NOSHOWS);
+  S.noshow = { n: nn, home: nh, job: nj, cabin: rest[0], joins: null };
+  S.leak = rest[1]; S.cabins[rest[1]].leak = 1;
+  S.vacant = [306, ...rest];
+  S.days = calendar(S, S.nights, PORTS, HOME_PORT);
+  if (chance(S, .55)) S.noshow.joins = S.days.findIndex(d => d.port && !d.last);
+
+  const G = { S, P: people(S), scene: null, out: [] };
+  for (const id in G.P) S.npc[id] = { x: 900, d: 4, lane: 0, room: null, wp: [], pose: 'stand', plan: [], sus: 0, warm: 0, cool: 0, know: {}, told: null, seen: [0, 0], used: [], v: between(S, 47, 57), f: 1 };
+  S.cat = { x: 560, d: 4, lane: .6, room: 'galley', wp: [], pose: 'sit', v: 40, f: 1, next: 0 };
+  S.me = { x: 1300, d: 1, lane: .9, room: 'bag', wp: [], pose: 'stand', f: 1, out: 'casual', hat: false, bag: [{ k: 'food', n: 'Half a sandwich', v: 18 }], food: 62, rest: 72, neat: 58, hidden: true, asleep: null, busy: null, at: null };
+  // What people have lost, and where it is.
+  const grown = Object.values(G.P).filter(p => !p.crew && !p.kid), kids = Object.values(G.P).filter(p => p.kid);
+  S.lost = [];
+  for (const l of shuffle(S, LOST)) {
+    if (S.lost.length >= 5) break;
+    const owner = l.kid ? kids[0] : pick(S, grown.filter(p => !S.lost.some(o => o.who === p.id)));
+    if (owner) S.lost.push({ id: l.id, who: owner.id, room: pick(S, l.at), got: 0 });
+  }
+  setGoal(G, goal);
+  S.q = [];
+  for (let D = 0; D < S.days.length; D++) {
+    const b = D * DAY, day = S.days[D];
+    if (D) at(S, b + 240, 'newday');
+    if (D && !day.last) at(S, b + 1380, 'audit');
+    at(S, b + 470, 'trays'); at(S, b + 545, 'notrays'); at(S, b + 1310, 'trays'); at(S, b + 1435, 'notrays');
+    if (day.port) { at(S, b + 465, 'dock'); if (!day.last) at(S, b + 1020, 'sail'); }
+    if (day.blackout) { at(S, b + day.blackout * 60, 'dark'); at(S, b + day.blackout * 60 + 25, 'light'); }
+    if (day.last) at(S, b + 960, 'turnaround');
+    if (S.noshow.joins === D) at(S, b + 940, 'joins');
+    if (S.noshow.joins === D + 1) at(S, b + 600, 'telegram');
+  }
+  at(S, 990, 'cast off'); at(S, 1020, 'drill'); at(S, 1065, 'drillover'); at(S, 1380, 'audit');
+  planDay(G, 0, 960);
+  for (const id in S.npc) settle(G, id);
+  return G;
+}
+export function restore(S) { return { S, P: people(S), scene: null, out: [] }; }
+const at = (S, t, id) => { S.q.push({ t, id }); S.q.sort((a, b) => a.t - b.t); };
+
+function planDay(G, D, from = D * DAY + 240) {
+  const S = G.S;
+  for (const c of CREW) join(S.npc[c.id], crewPlan(G, c.id, D), from);
+  for (const party of S.parties) { const plans = partyPlan(G, party, D); for (const id in plans) join(S.npc[id], plans[id], from); }
+}
+// Plans carry over the day's edge: keep what someone is doing until the new day's first entry.
+function join(n, plan, from) {
+  const old = n.plan.filter(s => s.t < from + 180);
+  const cur = old.length ? [old[old.length - 1]] : [];
+  n.plan = [...cur.filter(s => s.t < plan[0].t), ...plan];
+}
+// Put someone straight where their plan says, for the start of a voyage.
+function settle(G, id) {
+  const n = G.S.npc[id];
+  while (n.plan.length > 1 && n.plan[1].t <= G.S.t) n.plan.shift();
+  const s = n.plan[0]; if (!s) return;
+  if (s.room === 'ashore') { n.room = 'ashore'; return; }
+  const room = ROOMS[s.room]; if (!room) return;
+  const spot = spotFor(G, id, room, s.what);
+  Object.assign(n, { x: spot.x, d: room.d, lane: spot.l, room: room.id, pose: spot.pose, spot: spot.i ?? null, wp: [], what: s.what, set: s });
+}
+
+// ---------- getting about ----------
+function spotFor(G, id, room, what) {
+  const S = G.S, taken = new Set();
+  for (const o in S.npc) if (o !== id && S.npc[o].dest === room.id && S.npc[o].spot != null) taken.add(S.npc[o].spot);
+  const p = G.P[id];
+  if (what === 'desk') return { ...room.staff[id === 'finch' ? 0 : 1] };
+  if (what === 'gate') return { ...room.gate };
+  if (what === 'gate2') return { x: room.gate.x - 22, l: .5, pose: 'stand' };
+  if (what === 'piano') return { ...room.piano, pose: 'piano' };
+  if ((what === 'serve' || what === 'stage') && room.staff) return { ...room.staff[what === 'stage' ? (id === 'coral' ? 1 : 0) : (id === 'santos' ? 1 : 0) % room.staff.length], pose: what === 'stage' ? 'sing' : 'stand' };
+  if (what === 'asleep') {
+    if (room.bunk) { const k = CREW.filter(c => c.bed === room.id).findIndex(c => c.id === id); return { ...room.spots[k % 2], i: k % 2 }; }
+    if (room.num) { const k = G.P[id].party != null ? S.parties[p.party].ids.indexOf(id) : 0; return { ...room.spots[k % 2], i: k % 2 }; }
+    return { ...room.spots[0], pose: 'lie' };
+  }
+  let opts = room.spots.map((s, i) => ({ ...s, i })).filter(s => !taken.has(s.i));
+  if (what === 'clean' || what === 'turn' || what === 'search' || what === 'towels' || what === 'round') opts = opts.filter(s => s.pose === 'stand');
+  else if (['eat', 'dine', 'show', 'event', 'reading', 'playing'].includes(what)) { const sit = opts.filter(s => s.pose === 'sit'); if (sit.length) opts = sit; }
+  else if (what === 'off') opts = opts.filter(s => s.pose !== 'lie');
+  if (!opts.length) return { x: between(S, room.x0 + 14, room.x1 - 14), l: between(S, .45, .75), pose: 'stand' };
+  return pick(S, opts);
+}
+function send(G, id, roomId, what) {
+  const S = G.S, n = S.npc[id];
+  n.what = what; n.pose = 'stand'; n.arrived = false;
+  const p = G.P[id], way = p.crew ? 1 : -1;
+  if (n.room === 'ashore') { if (roomId === 'ashore') return; n.room = null; n.x = 1000; n.d = 4; n.lane = 0; }
+  if (roomId === 'ashore') { n.dest = 'ashore'; n.spot = null; n.wp = [...route(n, ROOMS.lobby, { x: 988 }, way), ['ashore']]; return; }
+  if (roomId === 'pass3' || roomId === 'pass2') {
+    const d = +roomId[4], far = d === 3 ? [110, 1480] : [110, 830], a = n.x < 700 ? far : far.slice().reverse();
+    n.dest = roomId; n.spot = null;
+    const start = { id: '', d, x0: a[0], x1: a[0] + 20, cx: a[0], lock: 1 };
+    n.wp = [...route(n, start, { x: a[0] }, way), ['x', a[1]]]; return;
+  }
+  const room = ROOMS[roomId], spot = spotFor(G, id, room, what);
+  n.dest = roomId; n.spot = spot.i ?? null;
+  if (n.room === roomId) n.wp = [['lane', Math.max(.35, spot.l)], ['x', spot.x], ['lane', spot.l], ['pose', spot.pose]];
+  else n.wp = [...route(n, room, spot, way), ['in', roomId], ['lane', spot.l], ['x', spot.x], ['pose', spot.pose]];
+}
+function move(a, dt, v) {
+  let left = dt;
+  while (left > 1e-6 && a.wp.length) {
+    const [k, to] = a.wp[0];
+    if (k === 'door') return;                       // the player's own: whether it opens is for moveMe to say
+    if (k === 'x') {
+      const dx = to - a.x, need = Math.abs(dx) / v;
+      if (dx) a.f = dx < 0 ? -1 : 1;
+      if (need <= left) { a.x = to; left -= need; a.wp.shift(); } else { a.x += Math.sign(dx) * v * left; left = 0; }
+    } else if (k === 'd' || k === 'lane') {
+      const rate = k === 'd' ? .5 : 1.6, dv = to - a[k], need = Math.abs(dv) / rate;
+      if (k === 'lane' && to === 0) a.room = null;
+      if (need <= left) { a[k] = to; left -= need; a.wp.shift(); } else { a[k] += Math.sign(dv) * rate * left; left = 0; }
+    } else { if (k === 'in') a.room = to; else if (k === 'pose') a.pose = to; else if (k === 'ashore') { a.room = 'ashore'; } a.wp.shift(); }
+  }
+}
+
+// Can you get in? A locked room leaves you standing at the door.
+export function canEnter(G, roomId) {
+  const S = G.S, r = ROOMS[roomId], me = S.me;
+  if (!r.lock) return true;
+  const has = k => me.bag.some(b => b.k === k);
+  if (r.lock === 'keys') {
+    if (r.id === 'office' && hour(S) > 7.6 && hour(S) < 23.4 && inside(G, 'office').length) return true;
+    return has('keys');
+  }
+  const c = S.cabins[r.num];
+  if (has('passkey') || S.id?.cabin === r.num || S.sofa?.cabin === r.num) return true;
+  if (me.bag.some(b => b.k === 'card' && b.cabin === r.num)) return true;
+  return inside(G, roomId).some(id => ['clean', 'turn'].includes(S.npc[id].what) && S.npc[id].arrived);      // propped open
+}
+export const inside = (G, roomId) => Object.keys(G.S.npc).filter(id => G.S.npc[id].room === roomId);
+
+export function goTo(G, roomId) {
+  const S = G.S, me = S.me, r = ROOMS[roomId];
+  if (me.busy) stopBusy(G);
+  if (me.asleep) wake(G);
+  me.hidden = false; me.pose = 'stand'; me.at = null;
+  const crewy = OUTFITS[me.out].k === 'crew' ? 1 : -1;
+  if (me.room === roomId) return;
+  const spot = { x: Math.max(r.x0 + 12, Math.min(r.x1 - 12, r.cx + between(S, -.2, .2) * (r.x1 - r.x0))), l: .5 };
+  if (r.num) { spot.x = r.cx + 6; spot.l = .55; }
+  me.goal = roomId;
+  me.wp = [...route(me, r, spot, crewy), ['door', roomId]];
+  me.spotx = spot;
+}
+function moveMe(G, dt) {
+  const S = G.S, me = S.me;
+  if (!me.wp.length) return;
+  const slow = (me.food < 15 || me.rest < 15 ? .72 : 1) * (S.chase ? 1.2 : 1) * (today(S).rough ? .88 : 1);
+  if (me.wp[0][0] === 'door') {
+    const id = me.wp[0][1]; me.wp.shift();
+    if (canEnter(G, id)) { enter(G, id); } else { me.at = id; me.goal = null; emit(G, 'arrive', { at: id }); }
+    return;
+  }
+  const had = me.wp.length;
+  move(me, dt, 60 * slow);
+  if (had && !me.wp.length && me.room) { me.goal = null; emit(G, 'arrive', { room: me.room }); }
+}
+export function enter(G, id) {
+  const me = G.S.me, sp = me.spotx && me.goal === id ? me.spotx : { x: ROOMS[id].cx, l: .55 };
+  me.at = null; me.goal = id;
+  me.wp = [['in', id], ['lane', sp.l], ['x', sp.x]];
+}
+
+// ---------- who sees you ----------
+const SIGHT = 150;
+export const awake = (S, n) => n.what !== 'doze' && !(n.pose === 'lie' && n.what === 'asleep') && !(n.what === 'asleep' && n.arrived);
+export const darkRoom = (S, room) => (S.dark && S.dark > S.t) || (room === 'theatre' && !today(S).last && hour(S) >= 21 && hour(S) < 22);
+export function sees(G, id) {
+  const S = G.S, n = S.npc[id], me = S.me;
+  if (me.hidden || n.room === 'ashore' || !awake(S, n)) return false;
+  if (S.dark > S.t) return false;
+  if (Math.abs(n.d - me.d) > .5) return false;
+  if (me.d % 1 || n.d % 1) return Math.abs(n.x - me.x) < 30 && Math.abs(n.d - me.d) < .6;
+  if (n.room && n.room === me.room) return !darkRoom(S, me.room);
+  const open = r => !r || ROOMS[r]?.open;
+  if (n.room && !open(n.room)) return false;
+  if (me.room && !open(me.room)) return false;
+  return Math.abs(n.x - me.x) < SIGHT;
+}
+export const watchers = G => Object.keys(G.S.npc).filter(id => sees(G, id));
+
+// How odd you look to one person, per minute, and how far that alone can push them: [rate, cap].
+export function oddness(G, id) {
+  const S = G.S, me = S.me, p = G.P[id], n = S.npc[id], o = OUTFITS[me.out], h = hour(S);
+  const room = me.room && ROOMS[me.room], zone = room ? room.zone : zoneAt(Math.round(me.d), me.x), lv = level(S);
+  let r = 0, cap = 0;
+  const add = (rate, c) => { r += rate; cap = Math.max(cap, c); };
+  const theirs = room?.num && (G.P[id].cabin === room.num) || room?.bunk && p.bed === room.id;
+  if (theirs) {
+    const ok = S.sofa?.cabin === room.num || n.ally || n.warm >= 60 || (me.out === 'steward' && room.num && (h > 8.8 && h < 13 || h > 18.5 && h < 21));
+    if (!ok) add(28, 100);
+  } else if (room?.num && S.id?.cabin !== room.num && S.sofa?.cabin !== room.num && p.crew && me.out !== 'steward') add(stewardOf(room.num) === id ? 9 : 5, 100);
+  if (o.k === 'pax') {
+    if (['crew', 'galley', 'engine', 'bridge', 'office'].includes(zone)) add(p.crew ? 7 : 0, 100);
+    // The longer the same person sees you about, the more they wonder. Once you've given them an answer it starts again.
+    const ex = n.seen[0] * (me.hat ? .6 : 1);
+    if (p.crew && !S.id) { add((p.sec ? .5 : .12) + Math.min(.45, ex * .005), Math.min(p.sec ? 78 : 74, (p.sec ? 38 : 26) + ex * .42)); if (lv >= 1 && !me.hat) add(.1 * lv, 28 + 14 * lv); }
+    else if (!p.crew && !S.id && !p.kid && p.nosy >= .5 && n.told === null) add(.06 + Math.min(.4, ex * .004), Math.min(74, 8 + ex * .4));
+    if (h >= 1 && h < 5 && zone !== 'crew') add(p.sec ? 2.2 : p.crew ? .5 : 0, p.sec ? 80 : 40);
+    const wet = ['pool', 'sun', 'spa', 'gym', 'prom', 'boat'];
+    if (me.out === 'swim' && !(wet.includes(me.room) || (me.room === 'lido' && h < 17) || zone === 'cabin' || !me.room)) add(1, 55);
+    if (me.room === 'dining' && h > 18 && me.out !== 'formal') add(today(S).formal ? 2 : .8, 58);
+    if (today(S).formal && h > 18 && h < 24 && me.out !== 'formal' && zone === 'pax' && !me.hidden) add(.5, 48);
+    if (me.out === 'formal' && h > 6 && h < 16) add(.5, 45);
+    if (me.room === 'boat') add(6, 90);
+  } else if (p.crew) {
+    const own = p.dept === o.dept;
+    const fits = { steward: ['cabin', 'pax', 'crew', 'galley'], cook: ['galley', 'crew'], boiler: ['engine', 'crew'], officer: ['bridge', 'office', 'pax', 'crew', 'cabin', 'galley', 'engine'] }[o.dept].includes(zone) || (o.dept === 'cook' && me.room === 'lido');
+    if (own) add(o.dept === 'officer' ? 4 : 1.9, 100); else if (fits) add(.3, 45);
+    if (!fits) add(o.dept === 'boiler' && ['pax', 'cabin'].includes(zone) ? .5 : zone === 'bridge' || zone === 'office' ? 4 : 1.2, o.dept === 'boiler' ? 60 : 90);
+    if (p.sec) add(.5, 74);
+    if (n.worked) r *= .45;
+  }
+  if (me.neat < 25) add(1.4, 62); else if (me.neat < 45) add(.35, 48);
+  if (me.asleep && !me.hidden && (h > 22.5 || h < 6) && zone === 'pax' && me.room !== 'medical') add(p.crew ? 2.4 : .4, p.crew ? 85 : 45);
+  if (S.wanted && S.wanted.out === me.out && lv >= 2 && p.crew && !me.hat) add(1.2, 60 + lv * 12);
+  if (!r) return [0, 0];
+  if (lv >= 2) { r *= lv === 3 ? 1.7 : 1.35; cap += lv * 5; }
+  if (n.ally) return [0, 0];
+  if (n.warm >= 60) r *= .15; else if (n.warm >= 30) r *= .5;
+  if (p.kid) r *= .6;
+  return [r, Math.min(100, cap)];
+}
+
+function perceive(G, dt) {
+  const S = G.S, me = S.me, crewy = OUTFITS[me.out].k === 'crew' ? 1 : 0;
+  for (const id in S.npc) {
+    const n = S.npc[id], p = G.P[id];
+    n.sees = sees(G, id);
+    if (!n.sees) { if (n.sus > 0 && !n.mode) n.sus = Math.max(0, n.sus - dt * .06); continue; }
+    n.seen[crewy] += dt; n.last = S.t; if (!crewy) n.seenToday = (n.seenToday || 0) + dt;
+    // The same face in a different jacket.
+    if (n.seen[1 - crewy] > 5 && !n.ally && (n.swap ?? -999) < S.t - 600 && n.seen[crewy] > .6) {
+      n.swap = S.t;
+      const k = (p.crew ? 34 : 26) * (me.hat ? .4 : 1) * (.6 + p.nosy * .7);
+      n.sus = Math.min(100, n.sus + k);
+      if (k > 14) say(G, `${nameOf(G, id)} has seen you dressed as ${crewy ? 'a passenger' : 'crew'}. They’re trying to place you.`, 'warn');
+    }
+    const [r, cap] = oddness(G, id);
+    if (r && n.sus < cap && S.t > n.cool - 200) n.sus = Math.min(cap, n.sus + r * dt * (.6 + p.nosy * .5));
+    if (n.mode || S.t < n.cool || n.hold > S.t) continue;
+    if (n.sus >= 70 && canAsk(p) && !S.chase) { n.mode = 'approach'; n.since = S.t; n.follow = 0; say(G, `${nameOf(G, id)} is coming over.`, 'warn'); }
+    else if (n.sus >= 70 && !canAsk(p)) startReport(G, id);
+  }
+}
+const canAsk = p => p.crew || (!p.kid && p.nosy >= .5);
+export function startReport(G, id) {
+  const S = G.S, n = S.npc[id], p = G.P[id];
+  if (n.mode === 'report' || n.ally) return;
+  if (p.kid) { n.sus = 20; n.cool = S.t + 400; evidence(G, 2, `${p.n}, aged ${p.a}, says there’s an extra person. Noted.`); return; }
+  if (p.sec || id === 'finch') { file(G, id); return; }
+  n.mode = 'report'; n.since = S.t; n.pose = 'stand';
+  const h = hour(S), to = h > 8.3 && h < 22 ? 'lobby' : 'security';
+  const room = ROOMS[to], x = to === 'lobby' ? 916 : 905;
+  n.dest = to; n.wp = [...route(n, room, { x }, p.crew ? 1 : -1), ['in', to], ['lane', .6], ['x', x]];
+  emit(G, 'report', { id });
+  say(G, `${nameOf(G, id)} is going to tell ${to === 'lobby' ? 'the purser' : 'Security'}. Catch them first.`, 'bad');
+}
+function file(G, id) {
+  const S = G.S, n = S.npc[id], p = G.P[id];
+  n.mode = null; n.sus = 35; n.cool = S.t + 260; n.go = true;
+  const o = OUTFITS[S.me.out];
+  S.wanted = { out: n.lastOut || S.me.out };
+  const who = p.crew ? `${p.role} ${p.n.split(' ').pop()}` : `${p.n}, ${p.cabin}`;
+  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${OUTFITS[S.wanted.out].n.toLowerCase()} who couldn’t say where they belonged.`);
+}
+export function evidence(G, n, text) {
+  const S = G.S;
+  if (n <= 0) return;
+  S.count = Math.min(100, S.count + n); S.ledger.push({ t: S.t, n, text }); S.lastEv = S.t;
+  emit(G, 'count', { n, text });
+  if (S.count >= 100 && !S.muster && !today(S).last) {
+    const h = hour(S), b = Math.floor(S.t / DAY) * DAY;
+    const t = h < 7 ? b + 450 : h > 21.5 ? b + DAY + 450 : S.t + 30;
+    S.muster = { from: t, to: t + 95 };
+    at(S, t, 'muster'); at(S, t + 45, 'musterlook'); at(S, t + 95, 'musterover');
+    say(G, `Full muster at ${clock(t)}. Everyone on deck to be counted, and every room searched.`, 'bad');
+  }
+}
+export const nameOf = (G, id) => { const p = G.P[id], n = G.S.npc[id]; return n.know.name || p.crew && (n.warm > 0) ? p.n : p.crew ? `The ${p.role.toLowerCase().replace(', nights', '')}` : p.d; };
+export const lower = s => s.replace(/^(The|Man|Woman|Boy|Girl|Young|Very|Twin|Teenager|Nun) /, m => m.toLowerCase());
+
+// ---------- what people do ----------
+function follow(G, n, dt) {
+  const S = G.S, me = S.me;
+  n.follow -= dt;
+  if (n.follow > 0) return;
+  n.follow = .8;
+  const d = Math.round(me.d);
+  if (me.room) {
+    if (n.room === me.room) n.wp = [['x', me.x + (n.x < me.x ? -13 : 13)]];
+    else n.wp = [...route(n, ROOMS[me.room], { x: me.x }, 1), ['in', me.room], ['lane', me.lane || .5], ['x', me.x - 13]];
+  } else n.wp = route(n, { id: '', d, x0: me.x - 5, x1: me.x + 5, cx: me.x, lock: 1 }, { x: me.x }, 1);
+}
+function think(G, id, dt) {
+  const S = G.S, n = S.npc[id], me = S.me, p = G.P[id];
+  if (n.hold > S.t) return;
+  if (n.mode === 'approach' || n.mode === 'chase') {
+    const near = Math.abs(n.d - me.d) < .3 && Math.abs(n.x - me.x) < 20 && (n.room || null) === (me.room || null);
+    if (n.sees) n.since = S.t;
+    if (near && !me.hidden && n.sees) {
+      n.wp = [];
+      if (n.mode === 'chase') { S.chase = null; n.mode = null; G.scene = caughtScene(G, id, 'chase'); return; }
+      n.mode = null; stopBusy(G); if (me.asleep) wake(G); me.wp = [];
+      S.stats.close++;
+      G.scene = challenge(G, id); return;
+    }
+    const lost = S.t - n.since;
+    if (lost > (n.mode === 'chase' ? 7 : 18)) {
+      if (n.mode === 'chase') { S.chase = null; say(G, `${nameOf(G, id)} has lost you.`, 'good'); }
+      n.mode = null; n.sus = 55; n.cool = S.t + 45; n.go = true; n.wp = []; return;
+    }
+    follow(G, n, dt); move(n, dt, n.mode === 'chase' ? 66 : n.v * 1.12); return;
+  }
+  if (n.mode === 'report') { move(n, dt, n.v * .82); if (!n.wp.length) file(G, id); return; }
+  while (n.plan.length > 1 && n.plan[1].t <= S.t) { n.plan.shift(); n.go = true; }
+  const s = n.plan[0];
+  if (n.go && s) { n.go = false; send(G, id, s.room, s.what); }
+  if (n.wp.length) move(n, dt, n.v);
+  if (!n.wp.length && !n.arrived) { n.arrived = true; arrived(G, id); }
+}
+function arrived(G, id) {
+  const S = G.S, n = S.npc[id], me = S.me, r = ROOMS[n.room];
+  if (!r) return;
+  if (r.num && n.what === 'clean') {
+    const c = S.cabins[r.num];
+    if (c.slept && !(S.id?.cabin === r.num)) { evidence(G, 7, `Cabin ${r.num}: bed slept in. Nobody is booked there.`); c.slept = 0; }
+    if (c.taken) { c.taken = 0; }
+  }
+  // Sleep in the same place often enough and it starts to look like somewhere a person sleeps.
+  if (G.P[id].crew && S.nest[r.id] > 5 && !(me.room === r.id && me.asleep) && n.what !== 'search' && chance(S, .12 + Math.min(.4, (S.nest[r.id] - 5) * .05))) {
+    evidence(G, 4 + Math.min(5, Math.round(S.nest[r.id] / 5)), NEST[r.id]); S.nest[r.id] = 0; S.hot[r.id] = S.t + 2600;
+  }
+  if (me.room !== r.id) return;
+  const looks = { search: 1, clean: r.num ? .3 : 0, towels: .22, turn: .15 }[n.what];
+  if (me.hidden && looks) {
+    const q = { boat: .85, bag: .34, linen3: .5, linen2: .5, laundry: .5, stores: .45, engine: .3 }[r.id] ?? .55;
+    if (chance(S, q * looks * (1 + .12 * level(S)))) { S.stats.close++; me.hidden = false; if (me.asleep) wake(G); stopBusy(G); G.scene = foundScene(G, id); }
+    else if (n.what === 'search') say(G, `${nameOf(G, id)} looked in and went away again.`, 'good');
+  } else if (!me.hidden && n.what === 'search') n.sus = Math.max(n.sus, 72);
+  const own = G.P[id].cabin === r.num || G.P[id].bed === r.id;
+  if (!me.hidden && own && me.asleep && n.sees !== false) { wake(G); }
+  if (me.hidden && own && r.num && chance(S, .16)) { S.stats.close++; me.hidden = false; G.scene = foundScene(G, id); }
+}
+
+// ---------- you ----------
+export function wake(G, text) { const me = G.S.me; me.asleep = null; me.pose = 'stand'; emit(G, 'wake', {}); if (text) say(G, text); }
+export function stopBusy(G) { const me = G.S.me; if (me.busy) { me.busy = null; if (!me.asleep) me.pose = 'stand'; emit(G, 'stopped', {}); } }
+function needs(G, dt) {
+  const S = G.S, me = S.me, h = dt / 60;
+  if (me.asleep) {
+    if (NEST[me.room]) S.nest[me.room] = (S.nest[me.room] || 0) + h;
+    me.rest = Math.min(100, me.rest + me.asleep.q * h); me.food = Math.max(0, me.food - 1.5 * h); me.neat = Math.max(0, me.neat - me.asleep.dirt * h);
+    if (S.t >= me.asleep.until || (me.rest >= 100 && !me.asleep.lie)) wake(G, me.rest > 85 ? 'You wake up properly rested.' : 'You wake up.');
+    else if (me.food < 6) wake(G, 'You wake up hungry.');
+  } else {
+    me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(0, me.food - 4.1 * h); me.neat = Math.max(0, me.neat - 1.7 * h * (['engine', 'boat', 'bag'].includes(me.room) ? 3 : 1));
+    if (me.food <= 0 || me.rest <= 0) {
+      stopBusy(G); me.wp = [];
+      G.scene = collapseScene(G, me.food <= 0 ? 'food' : 'rest');
+    }
+  }
+}
+function busyStep(G, dt) {
+  const me = G.S.me, b = me.busy;
+  if (!b) return;
+  b.left -= dt;
+  if (b.left > 0) return;
+  me.busy = null; me.pose = 'stand';
+  ACTS[b.id]?.done(G, b.arg);
+}
+
+const NEST = {
+  boat: 'Lifeboat 4: canvas warm, one pillow, crumbs. Lifeboats aren’t issued with pillows.', bag: 'Baggage Hold: a fur coat folded into the shape of a bed.',
+  linen3: 'A Deck linen: forty towels with a person-shaped dent in them.', linen2: 'B Deck linen: towels slept on. Keith says it wasn’t Keith.',
+  stores: 'Stores: a rice sack with a hollow in it, and an olive stone.', engine: 'Engine Room: somebody’s been asleep behind the boiler. Anders says he didn’t see. Anders sees everything.', laundry: 'Laundry: a cart of sheets, slept in, and then folded. Badly.',
+};
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'A dozen'];
+
+// ---------- the ship's clock ----------
+const DUE = {
+  'cast off': G => { emit(G, 'horn', {}); say(G, `The ${'Second Wind'} casts off. Nobody ashore waves at you.`); },
+  drill: G => { emit(G, 'bells', {}); say(G, 'Lifeboat drill. Every passenger is out on deck until quarter to six, and most of the crew with them.', 'good'); },
+  drillover: G => say(G, 'The drill is over. People are going down to change for dinner.'),
+  newday: G => {
+    const S = G.S, D = Math.floor(S.t / DAY), day = S.days[D];
+    planDay(G, D);
+    const quiet = !(S.lastEv > S.t - 1100);
+    S.count = Math.max(0, S.count - (quiet ? 9 : 4));
+    S.used = {}; S.table = null;
+    for (const id in S.npc) { S.npc[id].used = []; S.npc[id].worked = 0; S.npc[id].seen = S.npc[id].seen.map(x => x * .5); }
+    if (S.sofa && S.sofa.until < S.t) S.sofa = null;
+    emit(G, 'newday', { D });
+  },
+  audit: G => {
+    const S = G.S; S.audit = true; gossip(G);
+    // What the purser hears at the end of the day about somebody nobody can quite place.
+    const seen = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid && S.npc[id].seenToday > 12 && S.npc[id].warm < 30 && !S.npc[id].ally);
+    if (!S.id && seen.length > 1) evidence(G, Math.min(12, Math.round(seen.length * .8)), `${WORDS[Math.min(12, seen.length)]} passengers mention someone they keep seeing about. No two of them agree on the cabin.`);
+    for (const id in S.npc) S.npc[id].seenToday = 0;
+  },
+  trays: G => { const S = G.S; for (const c of CABINS) if (S.cabins[c.num].party && chance(S, .42)) S.trays[c.num] = hour(S) < 12 ? pick(S, ['Two cold pancakes and a grape', 'Toast, with one bite gone', 'A boiled egg, untouched', 'Half a croissant and jam']) : pick(S, ['Half a club sandwich', 'Chips under a silver lid', 'Most of a cheeseboard', 'A bread roll and a pat of butter']); },
+  notrays: G => { G.S.trays = {}; },
+  dock: G => { const S = G.S, d = today(S); emit(G, 'horn', {}); say(G, d.last ? `Home. The ship’s tied up at ${d.port}, and people start going ashore at half past eight.` : `Tied up at ${d.port}. Most people will be ashore until four.`, 'good'); },
+  sail: G => { emit(G, 'horn', {}); say(G, 'All aboard. The gangway’s up.'); },
+  dark: G => { G.S.dark = G.S.t + 25; emit(G, 'dark', {}); say(G, 'The lights go out, all over the ship. Nobody can see a thing.', 'good'); },
+  light: G => say(G, 'The lights come back on. The engine room is very sorry.'),
+  telegram: G => { G.S.flags.telegram = 1; },
+  joins: G => {
+    const S = G.S; S.flags.joined = 1;
+    if (S.id) {
+      S.id = null; S.me.bag = S.me.bag.filter(b => b.k !== 'idcard');
+      evidence(G, 24, `${S.noshow.n} came aboard at ${today(S).port}. ${S.noshow.n} was already aboard.`);
+      G.scene = telegramScene(G);
+    } else say(G, `${S.noshow.n} has come aboard. Cabin ${S.noshow.cabin} is taken now.`);
+    S.vacant = S.vacant.filter(n => n !== S.noshow.cabin); S.cabins[S.noshow.cabin].party = [];
+  },
+  muster: G => {
+    const S = G.S, m = S.muster; emit(G, 'bells', {});
+    say(G, 'Full muster. Everyone on deck. Stay out of the way of the search until it’s over.', 'bad');
+    const searchers = ['dragan', 'tomasz', 'santos', 'gil'];
+    const rooms = shuffle(S, ['boat', 'linen3', 'linen2', 'bag', 'laundry', 'stores', 'engine', 'theatre', 'library', 'wardrobe', 'lido', 'galley', 'casino', ...CABINS.map(c => c.id)]);
+    for (const id in S.npc) {
+      const n = S.npc[id]; if (n.mode || n.room === 'ashore') { n.mode = null; }
+      const later = n.plan.filter(s => s.t > S.t && s.t <= m.to).pop() || n.plan[0], after = n.plan.filter(s => s.t > m.to);
+      const k = searchers.indexOf(id), mine = [];
+      if (k >= 0) rooms.forEach((r, i) => { if (i % 4 === k) mine.push({ t: S.t + 2 + Math.floor(i / 4) * 9.5, room: r, what: 'search' }); });
+      else if (['captain', 'pell', 'adeyemi', 'vane'].includes(id) && n.room === 'bridge') mine.push({ t: S.t, room: 'bridge', what: 'work' });
+      else if (['dee', 'magnus', 'anders'].includes(id) && n.room === 'control') mine.push({ t: S.t, room: 'control', what: 'work' });
+      else mine.push({ t: S.t, room: id === 'finch' ? 'lobby' : G.P[id].crew ? pick(S, ['theatre', 'lobby']) : pick(S, ['prom', 'sun', 'lobby', 'lobby']), what: 'muster' });
+      n.plan = [...mine, { ...later, t: m.to }, ...after]; n.go = true;
+    }
+  },
+  musterlook: G => { const S = G.S, r = S.me.room; if (['prom', 'sun', 'lobby'].includes(r) && !S.me.hidden && !S.id) { const f = S.npc.finch; Object.assign(f, { room: r, d: ROOMS[r].d, x: S.me.x - 14, lane: .5, wp: [], go: true }); S.me.wp = []; stopBusy(G); G.scene = challenge(G, 'finch', 'muster'); } },
+  musterover: G => { const S = G.S; S.muster = null; S.count = 58; S.ledger.push({ t: S.t, n: -42, text: 'Full muster. Counted 54. It should have been 55. Counted again. 54.' }); emit(G, 'count', { n: -42 }); say(G, 'The muster’s over. They counted 54, twice, and Mr. Finch is not satisfied.', 'good'); },
+  turnaround: G => { const S = G.S; if (!S.over) end(G, 'again'); },
+};
+// At night people who know each other compare notes. Two different cabins for the same face is a problem.
+function gossip(G) {
+  const S = G.S, told = Object.keys(S.npc).filter(id => typeof S.npc[id].told === 'number' && !G.P[id].crew);
+  const mism = [];
+  for (let i = 0; i < told.length; i++) for (let j = i + 1; j < told.length; j++) {
+    const a = S.npc[told[i]], b = S.npc[told[j]];
+    if (a.told === b.told || a.ally || b.ally || a.compared === told[j]) continue;
+    const close = G.P[told[i]].party === G.P[told[j]].party;
+    if (chance(S, close ? .9 : .16)) { a.sus = Math.min(100, a.sus + 32); b.sus = Math.min(100, b.sus + 32); a.compared = told[j]; mism.push([told[i], told[j]]); }
+  }
+  if (mism.length) { const [a, b] = mism[0]; S.auditNote = `${nameOf(G, a)} and ${lower(nameOf(G, b))} compared notes at dinner. You told one of them cabin ${S.npc[a].told} and the other ${S.npc[b].told}.`; }
+}
+export function end(G, kind, extra = {}) { G.S.over = { kind, t: G.S.t, ...extra }; G.scene = null; emit(G, 'over', { kind }); }
+
+function catStep(G, dt) {
+  const S = G.S, c = S.cat;
+  if (S.t > c.next) { c.next = S.t + between(S, 25, 90); const r = ROOMS[pick(S, ['galley', 'lido', 'stores', 'library', 'engine', 'obs', 'linen3', 'prom', 'mess', 'c306', 'sun', 'theatre'])]; const x = between(S, r.x0 + 14, r.x1 - 14); c.wp = [...route(c, r, { x }, 1), ['in', r.id], ['lane', .7], ['x', x]]; }
+  move(c, dt, c.v);
+}
+
+function step(G, dt) {
+  const S = G.S;
+  S.t += dt;
+  while (S.q.length && S.q[0].t <= S.t) { const e = S.q.shift(); DUE[e.id]?.(G); if (S.over) return; }
+  needs(G, dt); if (G.scene || S.over) return;
+  busyStep(G, dt); if (G.scene || S.over) return;
+  moveMe(G, dt);
+  perceive(G, dt);
+  for (const id in S.npc) { think(G, id, dt); if (G.scene || S.over) return; }
+  catStep(G, dt);
+  if (S.dark && S.dark < S.t) S.dark = 0;
+}
+// Runs the ship for some minutes, stopping when somebody speaks to you.
+export function tick(G, mins) {
+  while (mins > 1e-6 && !G.scene && !G.S.over) { const dt = Math.min(.25, mins); step(G, dt); mins -= dt; }
+}
+export { goalDone };
