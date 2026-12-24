@@ -27,6 +27,7 @@ export function makeView(canvas) {
   V.size = () => { const r = canvas.getBoundingClientRect(); V.dpr = Math.min(3, devicePixelRatio || 1); V.w = r.width; V.h = r.height; canvas.width = Math.round(r.width * V.dpr); canvas.height = Math.round(r.height * V.dpr); V.clamp(); };
   V.fit = () => Math.min(V.w / 1690, V.h / 800);
   V.clamp = () => {
+    if (V.demo) return;                            // the front page puts the camera where it likes
     V.z = Math.max(Math.min(V.fit(), 1), Math.min(3.2, V.z));
     const hw = V.w / 2 / V.z, hh = V.h / 2 / V.z, lim = (v, a, b, half) => b - a < half * 2 ? (a + b) / 2 : Math.max(a + half, Math.min(b - half, v));
     V.x = lim(V.x, 0, 1700, hw); V.y = lim(V.y, -90, 720, hh);
@@ -42,14 +43,33 @@ export function makeView(canvas) {
     // superstructure
     g.fillStyle = '#f7f4fa'; g.strokeStyle = INK; g.lineWidth = 2;
     const box = (d, a, b, r = 4) => { const f = floorY(d); g.beginPath(); g.roundRect(a, f - H + .5, b - a, H + 3, [r, r, 0, 0]); g.fill(); };
-    box(4, 88, 1462, 6); box(5, 126, 1400, 6); box(6, 226, 1344, 6); box(7, 488, 1304, 8);
+    box(3, 84, 1518, 6); box(4, 88, 1462, 6); box(5, 126, 1400, 6); box(6, 226, 1344, 6); box(7, 488, 1304, 8);
     // funnel and mast, behind the sun deck
     const f7 = floorY(7) - H;
     // hull
     g.fillStyle = '#b3a0cb'; g.beginPath(); g.moveTo(66, 424 - 2); g.lineTo(1648, 424 - 2); g.quadraticCurveTo(1632, 470, 1610, 500); g.quadraticCurveTo(1580, 560, 1552, 610); g.quadraticCurveTo(1534, 664, 1480, 668); g.lineTo(178, 668); g.quadraticCurveTo(108, 660, 96, 600); g.quadraticCurveTo(84, 520, 66, 422); g.fill();
     g.save(); g.clip(); g.fillStyle = '#8a2b3a'; g.fillRect(0, WATER + 20, 1700, 200); g.fillStyle = '#f7f4fa'; g.fillRect(0, WATER + 13, 1700, 7); g.fillStyle = 'rgba(43,27,51,.14)'; g.fillRect(0, 640, 1700, 40); g.restore();
     g.fillStyle = '#d8432b'; g.fillRect(68, 420, 1579, 5);
-    g.fillStyle = INK; g.font = '700 23px Corben, serif'; g.textAlign = 'right'; g.fillText('Second Wind', 1628 - 10, 412 + 44); 
+    // the bow: an anchor, and what's on the foredeck
+    g.strokeStyle = INK; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(1606, 446); g.lineTo(1606, 468); g.moveTo(1597, 452); g.lineTo(1615, 452); g.moveTo(1594, 460); g.quadraticCurveTo(1596, 470, 1606, 470); g.quadraticCurveTo(1616, 470, 1618, 460); g.stroke(); g.lineCap = 'butt';
+    g.strokeStyle = '#fbf9fd'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(1520, 408); g.lineTo(1643, 408); g.moveTo(1520, 414); g.lineTo(1643, 414); for (let x = 1524; x < 1646; x += 13) { g.moveTo(x, 408); g.lineTo(x, 421); } g.stroke();
+    g.fillStyle = '#5d6478'; g.beginPath(); g.roundRect(1546, 404, 30, 17, 3); g.fill(); g.fillStyle = '#dba93a'; g.beginPath(); g.arc(1561, 405, 9, 0, 7); g.fill(); g.fillStyle = INK; g.beginPath(); g.arc(1561, 405, 3, 0, 7); g.fill();
+    g.fillStyle = '#d8432b'; for (const x of [1592, 1604]) { g.beginPath(); g.roundRect(x, 410, 6, 11, 2); g.fill(); g.fillRect(x - 1.5, 409, 9, 3); }
+    g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.moveTo(1634, 420); g.lineTo(1634, 372); g.stroke(); g.fillStyle = '#2b858a'; g.beginPath(); g.moveTo(1634, 373); g.lineTo(1616, 378); g.lineTo(1634, 385); g.fill();
+    // her name, on the roof over the bridge
+    const roof = floorY(7) - H; g.strokeStyle = '#6d6077'; g.lineWidth = 1.4; g.beginPath(); for (let x = 1066; x <= 1282; x += 24) { g.moveTo(x, roof + 2); g.lineTo(x, roof - 12); g.moveTo(x, roof + 2); g.lineTo(x + 12, roof - 12); } g.moveTo(1060, roof - 5); g.lineTo(1288, roof - 5); g.stroke();
+    g.font = '700 31px Corben, serif'; g.textAlign = 'center'; g.fillStyle = '#8a2b3a'; g.fillText('Second Wind', 1175.6, roof - 8.4); g.fillStyle = '#fbf3ea'; g.fillText('Second Wind', 1174, roof - 10);
+  }
+  // Fuel, water and ballast: the bottom of the ship that isn't engine.
+  function tanks(g) {
+    const f = floorY(0);
+    for (const [x, w, col, t] of [[866, 76, '#7c8597', 'FUEL'], [950, 76, '#7c8597', 'FUEL'], [1034, 72, '#6f93a3', 'FRESH'], [1166, 96, '#6f93a3', 'FRESH'], [1272, 96, '#7c8597', 'BALLAST'], [1378, 96, '#7c8597', 'BALLAST']]) {
+      g.fillStyle = '#4d5468'; g.fillRect(x + 8, f - 8, 8, 8); g.fillRect(x + w - 16, f - 8, 8, 8);
+      g.fillStyle = col; g.beginPath(); g.roundRect(x, f - 54, w, 48, 9); g.fill(); g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.roundRect(x + 5, f - 50, w - 10, 7, 3.5); g.fill();
+      g.strokeStyle = 'rgba(43,27,51,.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + w * .33, f - 54); g.lineTo(x + w * .33, f - 6); g.moveTo(x + w * .67, f - 54); g.lineTo(x + w * .67, f - 6); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.62)'; g.font = '700 7.5px Jost, sans-serif'; g.textAlign = 'center'; g.fillText(t, x + w / 2, f - 27);
+    }
+    g.fillStyle = '#d8432b'; g.fillRect(860, f - 61, 250, 2.4); g.fillRect(1160, f - 61, 322, 2.4);
   }
   function funnel(g, h, t) {
     const f7 = floorY(7) - H;
@@ -60,8 +80,8 @@ export function makeView(canvas) {
     g.fillStyle = '#d8432b'; g.beginPath(); g.moveTo(1010, -72); g.lineTo(1034, -66); g.lineTo(1010, -59); g.fill();
     g.restore();
   }
-  function layer(G, sky, h) {
-    const S = G.S, q = Math.min(V.z * V.dpr, 2.4, 8000 / LW), key = [q.toFixed(2), sky, S.flags.passkey ? 1 : 0, S.vacant.length].join();
+  function layer(G) {
+    const S = G.S, lh = Math.floor(S.t / 24) * 24 / 60 % 24, [a, b] = skyAt(lh, today(S).rough), sky = mix(a, b, .5), night = 1 - daylight(lh), q = Math.min(V.z * V.dpr, 2.4, 8000 / LW), key = [q.toFixed(2), sky, night.toFixed(2), S.flags.passkey ? 1 : 0, S.vacant.length].join();
     if (V.key === key || (V.key && V.busy && layerQ)) return;
     V.key = key; layerQ = q;
     const L = V.layer; L.width = Math.round(LW * q); L.height = Math.round(LH * q);
@@ -73,7 +93,8 @@ export function makeView(canvas) {
     g.fillStyle = '#f7f4fa'; g.fillRect(126, floorY(5) - H - 1, 312, 6); 
     // passages: the wall you see between the rooms
     for (let d = 0; d < 8; d++) { const f = floorY(d), [a, b] = DECKS[d]; const col = d < 2 ? '#8b93a3' : d === 2 ? '#c9b3a0' : d === 3 ? '#d6bfa6' : '#e6d9c8'; const open = d === 7 ? 800 : d === 6 ? 440 : d === 5 ? 440 : a; g.fillStyle = col; g.fillRect(open, f - 67, b - open, 67); }
-    bones(g, S, sky); rooms(g, sky, S);
+    tanks(g); bones(g, S, sky); rooms(g, sky, S);
+    if (night > .05) { g.save(); g.globalCompositeOperation = 'source-atop'; for (const r of ROOM_LIST) if (r.out) { g.fillStyle = `rgba(24,18,58,${night * .52})`; g.fillRect(r.x0 - 4, floorY(r.d) - 66, r.x1 - r.x0 + 8, 66); } g.restore(); }
     // floors, seen edge on
     for (let d = 0; d < 8; d++) { const f = floorY(d), [a, b] = DECKS[d]; g.fillStyle = d <= 3 ? '#efe9f4' : '#fbf9fd'; g.fillRect(a - 6, f, b - a + 12, 5); g.fillStyle = INK; g.fillRect(a - 6, f + 4.2, b - a + 12, .9); }
     // walls, seen edge on
@@ -96,7 +117,7 @@ export function makeView(canvas) {
     { // sun, or moon: along an arc
       const up = (h - 6) / 13, sx = ax(120 + up * 1460), sy = at(330 - Math.sin(Math.max(0, Math.min(1, up)) * Math.PI) * 330);
       if (up > -.05 && up < 1.05 && !day.rough) { c.fillStyle = mix('#fff6dc', '#ff8a4c', Math.pow(Math.abs(up - .5) * 2, 3)); c.beginPath(); c.arc(sx, sy, 40 * k, 0, 7); c.fill(); }
-      const mu = ((h + 24 - 18.5) % 24) / 12; if (mu > 0 && mu < 1) { const mx = ax(200 + mu * 1300), my = at(330 - Math.sin(mu * Math.PI) * 330); c.fillStyle = '#f7efe0'; c.beginPath(); c.arc(mx, my, 24 * k, 0, 7); c.fill(); c.fillStyle = mix(skyT, skyB, .2); c.beginPath(); c.arc(mx + 10 * k, my - 5 * k, 21 * k, 0, 7); c.fill(); }
+      const mu = ((h + 24 - 18.5) % 24) / 12; if (mu > 0 && mu < 1) { const mx = ax(200 + mu * 1300), my = at(330 - Math.sin(mu * Math.PI) * 330); c.fillStyle = '#f7efe0'; c.beginPath(); c.arc(mx, my, 24 * k, -2.2, 1.1, true); c.arc(mx + 9.5 * k, my - 5.6 * k, 20.6 * k, 1.42, -2.5); c.fill(); }
     }
     const cl = mix(mix(skyB, '#ffffff', .55), skyT, .35 * (1 - dl));
     for (const [x, y, s] of clouds) { const q = ((x + t * .0016 * s + S.t * .00012) % 1.2 - .1) * 2000 - 150, cx = ax(q), cy = at(-90 + y * 720); c.fillStyle = cl; c.globalAlpha = .8; c.beginPath(); for (const [dx, dy, r] of [[-46, 0, 17], [-20, -11, 24], [12, -7, 20], [40, 1, 15]]) { c.moveTo(cx + (dx + r) * k * s, cy + dy * k * s); c.arc(cx + dx * k * s, cy + dy * k * s, r * k * s, 0, 7); } c.rect(cx - 62 * k * s, cy, 116 * k * s, 16 * k * s); c.fill(); c.globalAlpha = 1; }
@@ -124,7 +145,7 @@ export function makeView(canvas) {
     // smoke
     if (!docked(S)) for (let i = 0; i < 6; i++) { const p = (t * .12 + i / 6) % 1; c.fillStyle = mix(skyT, '#ffffff', .3); c.globalAlpha = .35 * (1 - p); c.beginPath(); c.arc(690 - p * 190, -20 - p * 46, 8 + p * 22, 0, 7); c.fill(); } c.globalAlpha = 1;
     // the ship
-    layer(G, mix(sky, sky, 0), h);
+    layer(G);
     c.drawImage(V.layer, LX, LY, LW, LH);
     // trays outside doors
     for (const n in S.trays) { const r = ROOMS['c' + n], f = floorY(r.d); c.fillStyle = '#cfc4da'; c.fillRect(r.cx - 16, f - 2.6, 11, 1.6); c.fillStyle = '#fbf9fd'; c.beginPath(); c.arc(r.cx - 10.5, f - 2.6, 3.6, Math.PI, 0); c.fill(); }
@@ -177,7 +198,7 @@ export function makeView(canvas) {
     if (dark) { c.fillStyle = 'rgba(14,9,32,.84)'; c.fillRect(40, -80, 1640, 760); torch(me); return; }
     for (const r of ROOM_LIST) {
       const f = floorY(r.d), y = f - 67, w = r.x1 - r.x0, below = r.d < 2;
-      if (r.out) { if (night > .05) { c.fillStyle = `rgba(24,18,58,${night * .5})`; c.fillRect(r.x0 - 4, y, w + 8, 67); if (night > .5) { c.fillStyle = 'rgba(255,214,150,.13)'; c.fillRect(r.x0, f - 34, w, 34); } } continue; }
+      if (r.out) { if (night > .5) for (let x = r.x0 + 30; x < r.x1; x += 76) { const q = c.createRadialGradient(x, f - 40, 2, x, f - 26, 44); q.addColorStop(0, `rgba(255,214,150,${night * .2})`); q.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = q; c.fillRect(x - 44, f - 66, 88, 66); } continue; }
       let a = r.id === 'theatre' ? (darkRoom(S, 'theatre') ? .5 : lit[r.id] ? .1 : .34) : lit[r.id] === 1 ? 0 : lit[r.id] ? .16 : below ? .46 : .1 + night * .5;
       const publicOpen = r.zone === 'pax' && h > 6.4 && h < 24.6; if (publicOpen && r.id !== 'theatre') a = Math.min(a, .06 + night * .06);
       if (a > .02) { c.fillStyle = `rgba(24,16,52,${a})`; c.fillRect(r.x0, y, w, 67); }
@@ -191,6 +212,7 @@ export function makeView(canvas) {
 
   // Things drawn over the top: who's noticed you, where you're going, what's picked out.
   function marks(G, t, dark) {
+    if (V.demo) return;
     const S = G.S, me = S.me, z = V.z, u = Math.max(.75, Math.min(1.5, 1.1 / z));
     const box = (r, col, w) => { const f = floorY(r.d); c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.roundRect(r.x0 - 1, f - 68, r.x1 - r.x0 + 2, 69, 3); c.stroke(); };
     if (V.hover && !V.drag) box(ROOMS[V.hover], 'rgba(255,255,255,.85)', 1.6 * u);

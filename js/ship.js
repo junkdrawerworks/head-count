@@ -7,7 +7,7 @@ export const SHIP = 'Second Wind';
 
 export const DECK_NAMES = ['Engine Deck', 'Crew Deck', 'B Deck', 'A Deck', 'Main Deck', 'Promenade Deck', 'Lido Deck', 'Sun Deck'];
 // How far each deck reaches, stern to bow.
-export const DECKS = [[118, 1500], [96, 1545], [84, 1575], [78, 1610], [92, 1470], [130, 1395], [230, 1340], [492, 1300]];
+export const DECKS = [[118, 1500], [96, 1545], [84, 1575], [78, 1512], [92, 1470], [130, 1395], [230, 1340], [492, 1300]];
 
 export const STAIRS = [
   { id: 'aft', x: 460, lo: 2, hi: 6, name: 'aft stairs' },

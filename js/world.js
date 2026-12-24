@@ -68,7 +68,7 @@ export function newGame({ seed = 1, voyage = 'cruise', goal = 'passage' } = {}) 
   const G = { S, P: people(S), scene: null, out: [] };
   for (const id in G.P) S.npc[id] = { x: 900, d: 4, lane: 0, room: null, wp: [], pose: 'stand', plan: [], sus: 0, warm: 0, cool: 0, know: {}, told: null, seen: [0, 0], used: [], v: between(S, 47, 57), f: 1 };
   S.cat = { x: 560, d: 4, lane: .6, room: 'galley', wp: [], pose: 'sit', v: 40, f: 1, next: 0 };
-  S.me = { x: 1300, d: 1, lane: .9, room: 'bag', wp: [], pose: 'stand', f: 1, out: 'casual', hat: false, bag: [{ k: 'food', n: 'Half a sandwich', v: 18 }], food: 62, rest: 72, neat: 58, hidden: true, asleep: null, busy: null, at: null };
+  S.me = { x: 1300, d: 1, lane: .9, room: 'bag', wp: [], pose: 'stand', f: 1, out: 'casual', hat: false, bag: [{ k: 'food', n: 'Half a sandwich', v: 18 }], food: 62, rest: 72, neat: 58, hidden: false, asleep: null, busy: null, at: null };
   // What people have lost, and where it is.
   const grown = Object.values(G.P).filter(p => !p.crew && !p.kid), kids = Object.values(G.P).filter(p => p.kid);
   S.lost = [];

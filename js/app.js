@@ -1,0 +1,226 @@
+// Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
+import { ROOMS, floorY } from './ship.js';
+import { newGame, restore, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayOf, docked, level, nameOf, clock, LEVELS, awake } from './world.js';
+import { won } from './goals.js';
+import { start, change, drop } from './acts.js';
+import { talk, canTalk, feeling, challenge } from './talk.js';
+import { makeView } from './draw.js';
+import { play, setSound, wakeSound, ambience, piano } from './sound.js';
+import { guardEdges } from './edge-guard.js';
+import { esc, tally, herePanel, scenePanel, needsBar, placesSheet, notebook, auditSheet, setupSheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+
+const $ = id => document.getElementById(id);
+const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: the game still plays, it just won't be here tomorrow */ } };
+const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, found: {}, ...load(PREFS) };
+const keep = () => store(PREFS, prefs);
+
+const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
+const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
+let G = null, view = 'title', speed = 1, paused = false, waiting = 0, tab = 'people', open = null, allFolk = false, unread = 0;
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0;
+
+setSound(prefs.sound);
+
+// ---------- the front page ----------
+function home() {
+  if (sheet.open) sheet.close();
+  if (view === 'game' && G && !G.S.over && !G.scene) save();
+  view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
+  const old = load(SAVE); $('title').innerHTML = titleHTML(old?.S?.v === 1 ? old.S : null);
+  // The ship goes about its evening behind the title.
+  G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }); G.S.me.food = G.S.me.rest = 100;
+  while (G.S.t < 1440 + 1082) { tick(G, 15); G.S.me.food = G.S.me.rest = 100; G.scene = null; }
+  V.demo = true; V.hover = V.sel = null; frameTitle();
+  setTimeout(() => { const s = $('title').querySelector('.strip'); if (s) { s.style.transform = 'translateY(-50%)'; play('click'); } }, 1100);
+}
+function frameTitle() {
+  V.size(); const box = $('title').querySelector('.name'), top = box.offsetTop + box.offsetHeight + 12, tall = V.h > V.w * 1.05;
+  // The whole ship under the title on a wide screen; on a phone, her bow.
+  V.z = tall ? Math.max(V.w / 700, (V.h - top) / 830) : Math.min(V.w / 1720, (V.h - top) / (V.h > 620 ? 722 : 560));
+  V.x = tall ? 1664 - V.w / 2 / V.z : 850; V.y = (tall ? 742 : V.h > 620 ? 752 : 590) - V.h / 2 / V.z;
+}
+
+function begin(S) {
+  if (sheet.open) sheet.close();
+  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; unread = 0; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0;
+  $('feed').innerHTML = ''; panel.scrollTop = 0;
+  V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
+  refresh(true);
+}
+function fresh() {
+  const f = new FormData($('setup')); prefs.face = +f.get('face'); prefs.voyage = f.get('voyage'); prefs.goal = f.get('goal'); keep();
+  const N = newGame({ seed: seed || Math.floor(Math.random() * 2 ** 31), voyage: prefs.voyage, goal: prefs.goal }); N.S.me.face = prefs.face;
+  begin(N); save(); banner('Day 1', 'Port Amity. She sails at half past four'); play('hide');
+}
+const save = () => { if (G && view === 'game' && !G.S.over) { saved = G.S.t; store(SAVE, { S: G.S }); } };
+
+// ---------- what just happened ----------
+const feedLine = (text, tone = '', n = 0) => {
+  const f = $('feed'), p = document.createElement('p'); p.className = tone; p.innerHTML = (n ? `<b>${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}</b>` : '') + esc(text); f.append(p);
+  while (f.children.length > (V.h < 260 ? 2 : 3)) f.firstChild.remove();
+  const life = 3200 + text.length * 62; setTimeout(() => p.classList.add('out'), life); setTimeout(() => p.remove(), life + 500);
+};
+function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
+const HEAR = { hid: 'hide', ate: 'eat', washed: 'water', changed: 'cloth', horn: 'horn', bells: 'bells', dark: 'dark', purr: 'purr', goal: 'goal', ally: 'good', id: 'good' };
+function happened() {
+  const S = G.S;
+  for (const e of G.out.splice(0)) {
+    if (view !== 'game') continue;
+    if (e.type === 'say') { feedLine(e.text, e.tone); if (e.tone === 'warn' || e.tone === 'bad') { waiting = 0; if (speed > 1) speed = 1; play(e.tone); } else if (e.tone === 'good') play('good'); }
+    else if (e.type === 'count') { play('click'); if (e.text) feedLine(e.text, '', e.n); }
+    else if (e.type === 'tip' || e.type === 'ally') unread = 1;
+    else if (e.type === 'newday') { const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. Time to get off` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
+    else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; }
+    else if (e.type === 'over') { toEnd = performance.now() + 700; }
+    if (HEAR[e.type]) play(HEAR[e.type]);
+  }
+}
+function finish() {
+  toEnd = 0; const S = G.S, k = S.over.kind, first = !prefs.found[k];
+  prefs.found[k] = (prefs.found[k] || 0) + 1; keep(); store(SAVE, null);
+  show('end', endSheet(G, first)); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught') play('horn');
+}
+
+// ---------- drawing the page ----------
+function show(name, html) { open = name; sheet.className = 'sheet'; sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
+sheet.addEventListener('cancel', e => { if (open === 'end') e.preventDefault(); });
+sheet.addEventListener('close', () => { if (open === 'audit' && G) { G.S.lastAudit = G.S.t; G.S.auditNote = null; } open = null; sheet.innerHTML = ''; });
+sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end') sheet.close(); });
+
+const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3.6v14H5zM11.4 3H15v14h-3.6z"/></svg>', play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.8 16.6 10 5 17.2z"/></svg>' };
+const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
+const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+function refresh(force) {
+  const S = G.S, m = S.me, lv = level(S), port = docked(S), stopped = paused || !!G.scene;
+  text($('clock'), `Day ${Math.floor(S.t / 1440) + 1}, ${clock(S.t)}`);
+  text($('level'), port && lv < 2 ? `In port: ${port}` : LEVELS[lv].n); $('level').className = lv > 1 ? 'hot' : '';
+  const t = $('tally'); if (!t.firstChild) t.innerHTML = tally(S.count); t.querySelector('.strip').style.transform = `translateY(${(-S.count / 2).toFixed(1)}%)`; t.setAttribute('aria-label', `The purser’s count: ${Math.round(S.count)}% sure there’s one too many. Open his ledger`);
+  put($('needs'), needsBar(G));
+  put($('pause'), stopped ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
+  text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed: ${speed} of 3`);
+  text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep;
+  $('unread').hidden = !unread;
+  const [sx, sy] = V.toScreen(m.x, floorY(m.d) - 20); $('findme').hidden = sx > -10 && sy > -10 && sx < V.w + 10 && sy < V.h + 10;
+  if (held && !force) return;                                  // don't move a button that's being pressed
+  const html = G.scene ? scenePanel(G) : herePanel(G, { allFolk }), sig = html.replace(/--v:\d+/g, '');
+  if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); return; }
+  shown = sig; const had = panel.contains(document.activeElement) ? document.activeElement.dataset : null;
+  panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') : '');
+  const top = panel.scrollTop; panel.innerHTML = html;
+  if (G.scene !== wasScene) { panel.scrollTop = 0; wasScene = G.scene; if (had || G.scene) panel.querySelector('.opt, .act:not(:disabled)')?.focus({ preventScroll: true, focusVisible: false }); } else { panel.scrollTop = top; if (had?.do) [...panel.querySelectorAll(`[data-do="${had.do}"]`)].find(b => b.dataset.arg === had.arg && b.dataset.id === had.id)?.focus({ preventScroll: true }); }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
+  if (document.hidden || !G) return;
+  V.dtw = 0;
+  const S = G.S, m = S.me;
+  if (view === 'title') { V.dtw = dt * 1.4; tick(G, V.dtw); m.food = m.rest = 100; m.hidden = true; G.scene = null; if (S.t > 1440 + 1330) S.t = 1440 + 1330; } else {
+    if (!paused && !sheet.open && !G.scene && !S.over) {
+      const rate = m.asleep ? 50 : waiting > 0 ? 40 : m.busy ? Math.max(9, SPEED[speed]) : S.chase ? 1.6 : SPEED[speed], was = S.t;
+      tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw;
+      if (S.t - saved > 45 && !G.scene) save();
+    }
+    if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); refresh(true); }
+    if (S.audit && !G.scene && !S.over && !sheet.open) { S.audit = false; waiting = 0; show('audit', auditSheet(G)); play('click'); }
+    if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 - V.y) * k; V.clamp(); }
+  }
+  if (G.out.length) happened();
+  V.draw(G, dt);
+  if (view === 'game') {
+    if (toEnd && now > toEnd) finish();
+    if ((beat += dt) > .14) { beat = 0; refresh(); ambient(); }
+    const c = S.npc.coral; piano(dt, c.pose === 'piano' && !c.wp.length && m.room === 'obs' && !paused && !sheet.open);
+  }
+}
+function ambient() { const m = G.S.me, r = m.room && ROOMS[m.room], d = Math.round(m.d); ambience(r?.out ? 1 : d < 2 ? .1 : .3, d === 0 ? 1 : d === 1 ? .62 : d === 2 ? .3 : .1); }
+
+// ---------- doing things ----------
+function go(id) {
+  const m = G.S.me;
+  if (G.scene || G.S.over) return;
+  if (m.asleep) { feedLine('You’re asleep. Get up first.'); return; }
+  goTo(G, id); follow = true; waiting = 0; paused = false; play('tap'); refresh();
+}
+const step = next => { if (G.S.over) { G.scene = null; } else G.scene = next || null; happened(); refresh(true); };
+const DO = {
+  new: () => show('setup', setupSheet(prefs)), start: fresh, home,
+  continue: () => { const s = load(SAVE); if (s?.S?.v === 1) { begin(restore(s.S)); banner(`Day ${dayOf(G.S) + 1}`, today(G.S).port || 'At sea'); } else home(); },
+  how: () => show('how', howSheet()), album: () => show('album', albumSheet(prefs.found)), close: () => sheet.close(),
+  menu: () => show('menu', menuSheet(prefs.sound, true)),
+  sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
+  giveup: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to hand yourself in'; return; } sheet.close(); G.scene = null; end(G, 'caught'); },
+  pause: () => { paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; paused = false; refresh(); },
+  wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; paused = false; refresh(); }, findme: () => { follow = true; },
+  places: () => { if (!G.scene) show('places', placesSheet(G)); }, go: (b, arg) => { sheet.close(); go(arg); },
+  notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
+  talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o) { play('tap'); step(o.f()); } },
+  act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
+  use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') start(G, 'eatitem', +i); else change(G, +i); happened(); refresh(true); }, drop: (b, i) => { drop(G, +i); happened(); refresh(true); },
+  stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
+  share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; out.firstChild.select(); } out.scrollIntoView({ block: 'nearest' }); },
+};
+function speak(id) { if (!canTalk(G, id)) return; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
+document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (b && !b.disabled) DO[b.dataset.do]?.(b, b.dataset.arg); });
+panel.addEventListener('pointerdown', () => { held = true; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = false; }, 60));
+
+// ---------- fingers on the ship ----------
+const fingers = new Map(); let pinch = 0, moved = 0, downAt = 0;
+const spot = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const zoom = (k, px, py) => { const [wx, wy] = V.toWorld(px, py); V.z *= k; V.clamp(); V.x = wx - (px - V.w / 2) / V.z; V.y = wy - (py - V.h / 2) / V.z; V.clamp(); V.busy = true; clearTimeout(zoom.t); zoom.t = setTimeout(() => { V.busy = false; }, 180); };
+canvas.addEventListener('pointerdown', e => { if (view !== 'game' || (e.pointerType === 'mouse' && e.button)) return; canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, spot(e)); if (fingers.size === 1) { moved = 0; downAt = performance.now(); } else { moved = 99; pinch = 0; } });
+canvas.addEventListener('pointermove', e => {
+  if (view !== 'game') return;
+  const p = spot(e), was = fingers.get(e.pointerId);
+  if (!was) { if (e.pointerType === 'mouse') hover(p); return; }
+  if (fingers.size === 1) {
+    moved += Math.hypot(p[0] - was[0], p[1] - was[1]);
+    if (moved > 7) { V.drag = true; follow = false; canvas.classList.add('drag'); $('label').hidden = true; V.x -= (p[0] - was[0]) / V.z; V.y -= (p[1] - was[1]) / V.z; V.clamp(); }
+  }
+  fingers.set(e.pointerId, p);
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { follow = false; zoom(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } pinch = d; }
+});
+const up = e => {
+  const tap = fingers.delete(e.pointerId) && !fingers.size && moved <= 7 && e.type === 'pointerup' && performance.now() - downAt < 700;
+  if (!fingers.size) { V.drag = false; canvas.classList.remove('drag'); } pinch = 0;
+  if (tap) pressed(spot(e), e.pointerType === 'mouse');
+};
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', e => { if (view !== 'game') return; e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), ...spot(e)); else { V.x += e.deltaX / V.z; V.clamp(); } if (V.z > V.fit() * 1.02) follow = false; }, { passive: false });
+canvas.addEventListener('pointerleave', () => { V.hover = null; $('label').hidden = true; });
+function pressed(p) {
+  if (G.scene || G.S.over) return;
+  const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r = V.roomAt(x, y);
+  if (who && canTalk(G, who)) { V.sel = who; speak(who); return; }
+  if (r && G.S.me.room !== r.id) { V.sel = null; go(r.id); tag(r); } else if (r && who) { V.sel = who; }
+}
+// The name of a room, or a person, by the pointer.
+function tag(r, who) {
+  const l = $('label'); if (!r && !who) { l.hidden = true; return; }
+  const n = who && G.S.npc[who], [x, y] = who ? V.toScreen(n.x, floorY(n.d) - 46) : V.toScreen(r.cx, floorY(r.d) - 66);
+  put(l, who ? `${esc(nameOf(G, who))}<small>${!awake(G.S, n) ? 'Asleep' : n.sus > 40 ? 'Suspicious' : n.know.name || G.P[who].crew ? feeling(n) : 'You haven’t met'}</small>` : esc(r.name));
+  l.hidden = false; const w = l.offsetWidth / 2 + 4; l.style.left = Math.max(w, Math.min(V.w - w, x)) + 'px'; l.style.top = Math.max(52, y) + 'px'; clearTimeout(tag.t); if (!V.hover) tag.t = setTimeout(() => { l.hidden = true; }, 1500);
+}
+function hover(p) { const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r = V.roomAt(x, y); V.hover = r && r.id !== G.S.me.room && !who ? r.id : null; canvas.style.cursor = r || who ? 'pointer' : 'grab'; tag(r, who); }
+
+addEventListener('keydown', e => {
+  if (view !== 'game' || sheet.open || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), idle = e.target === document.body || e.target === canvas;
+  if (G.scene) { if (/^[1-9]$/.test(k) && G.scene.opts[k - 1]) DO.say(null, k - 1); return; }
+  const pan = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+  if (pan && idle) { follow = false; V.x += pan[0] * 90 / V.z; V.y += pan[1] * 72 / V.z; V.clamp(); e.preventDefault(); }
+  else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; paused = false; refresh(); }
+  else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.scene) save(); }); addEventListener('pagehide', () => { if (G && !G.scene) save(); });
+new ResizeObserver(() => { if (view === 'title') frameTitle(); else V.size(); }).observe(canvas);
+guardEdges({ surfaces: [canvas] });
+if (new URLSearchParams(location.search).has('test')) window.headcount = { get G() { return G; }, V, go, refresh, begin, newGame, tick, end, evidence, challenge, rooms: ROOMS };   // for the tests and the pictures in docs/
+
+home();
+document.fonts?.ready.then(() => { V.key = ''; });
+requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -24,7 +24,7 @@ const NAPS = { sun: 7.5, pool: 7, library: 7.5, theatre: 7 };
 
 // arg is what the act is about: an item's place in the bag, a cabin number, an outfit.
 export const ACTS = {
-  hide: { label: G => ROOMS[G.S.me.room].hide, sub: G => watchers(G).length ? 'Someone’s watching' : 'Get out of sight', mins: 1, off: G => watchers(G).length > 0,
+  hide: { label: G => 'Hide ' + ROOMS[G.S.me.room].hide.replace(/^./, c => c.toLowerCase()), sub: G => watchers(G).length ? 'Someone’s watching' : 'Get out of sight', mins: 1, off: G => watchers(G).length > 0,
     when: (G, r) => r?.hide && !G.S.me.hidden, done(G) { if (watchers(G).length) { say(G, 'Not while someone’s looking.', 'warn'); return; } G.S.me.hidden = true; G.S.me.pose = 'hide'; emit(G, 'hid', {}); if (G.S.chase && !G.S.npc[G.S.chase].sees) say(G, 'You keep very still.'); } },
   unhide: { label: () => 'Come out', sub: G => { const w = inside(G, G.S.me.room).filter(id => awake(G.S, G.S.npc[id])); return w.length ? `${w.length} ${w.length > 1 ? 'people' : 'person'} would see` : 'Nobody’s about'; }, mins: 0, when: G => G.S.me.hidden, done(G) { G.S.me.hidden = false; G.S.me.pose = 'stand'; } },
 

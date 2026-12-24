@@ -1,0 +1,168 @@
+// What the page says: everything here turns the state of the voyage into HTML and changes nothing.
+import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt } from './ship.js';
+import { TOPICS, HOME_PORT } from './cast.js';
+import { portrait, myLook, YOU } from './figure.js';
+import { VOYAGES, OUTFITS, LEVELS, level, dayOf, hour, today, clock, docked, canEnter, inside, watchers, awake, nameOf } from './world.js';
+import { GOALS, ENDINGS, goalSteps, tipText, advice, endingText, won } from './goals.js';
+import { actsHere, BAG } from './acts.js';
+import { canTalk, feeling, oddsWord } from './talk.js';
+
+export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const GROUND = ['#cfe0d8', '#e8d3c1', '#d3cbe6', '#f0dfae', '#c4dbe2', '#ecc9c3'];
+const ground = id => GROUND[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % GROUND.length];
+export const face = (G, id, size) => portrait(G.P[id].look, ground(id), size || 126);
+
+export const tally = n => {
+  const k = Math.min(100, Math.max(0, n)) / 100, w = d => `<span class="wheel"><b>${d}</b></span>`;
+  return `${w(0)}${w(0)}${w(5)}<span class="wheel last"><span class="strip" style="display:block;transform:translateY(${(-50 * k).toFixed(1)}%)"><b>4</b><b>5</b></span></span>`;
+};
+
+export function whereName(G) {
+  const S = G.S, me = S.me;
+  if (me.room) return ROOMS[me.room].name;
+  if (me.at) return `Outside ${ROOMS[me.at].num ? 'cabin ' + ROOMS[me.at].num : 'the ' + ROOMS[me.at].name}`;
+  if (me.d % 1) return 'On the stairs';
+  return `${DECK_NAMES[Math.round(me.d)]}, in the passage`;
+}
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+function stateLine(G) {
+  const S = G.S, me = S.me, w = watchers(G).length;
+  if (me.asleep) return ['Asleep', ''];
+  if (me.hidden) { const n = inside(G, me.room).filter(id => awake(S, S.npc[id])).length; return [n ? `Hidden. ${plural(n, 'person is', 'people are')} in the room with you` : 'Hidden, and nobody’s about', '']; }
+  const worst = Math.max(0, ...watchers(G).map(id => S.npc[id].ally ? 0 : S.npc[id].sus));
+  if (me.wp.length && me.goal) return [`On your way to ${ROOMS[me.goal].num ? 'cabin ' + ROOMS[me.goal].num : 'the ' + ROOMS[me.goal].name}`, ''];
+  if (!w) return ['Nobody can see you', ''];
+  return [`${plural(w, 'person', 'people')} can see you${worst > 45 ? ', and somebody’s staring' : worst > 20 ? ', and you’ve been noticed' : ''}`, worst > 45 ? 'seen' : ''];
+}
+
+function personRow(G, id) {
+  const S = G.S, n = S.npc[id], p = G.P[id], ok = canTalk(G, id), zed = !awake(S, n);
+  const mood = n.mode === 'report' ? 'On the way to report you' : n.mode ? 'Coming for you' : zed ? 'Asleep' : n.sus >= 70 ? 'Doesn’t believe you' : n.sus > 40 ? 'Suspicious' : n.sus > 14 ? 'Wondering about you' : !p.crew && OUTFITS[S.me.out].k === 'crew' && !n.ally ? 'Hasn’t looked up' : feeling(n);
+  const cls = zed ? '' : n.mode || n.sus > 40 ? 'hot' : n.sus > 14 ? 'wary' : n.ally || n.warm >= 35 ? 'friend' : '';
+  const role = p.crew && n.know.name ? `<small>${esc(p.role)}</small>` : '';
+  return `<button type="button" class="person ${cls}" data-do="talk" data-arg="${id}" ${ok ? '' : 'disabled'}><img alt="" src="${face(G, id)}"><span>${esc(cap(nameOf(G, id)))}<small>${ok && !cls && !n.know.name ? 'Talk to them' : mood}</small></span></button>`;
+}
+export const around = G => {
+  const S = G.S, me = S.me, near = Object.keys(S.npc).filter(id => { const n = S.npc[id]; return n.room !== 'ashore' && (me.room ? n.room === me.room : canTalk(G, id)); });
+  const rank = id => { const n = S.npc[id]; return (n.mode ? 1000 : 0) + (n.ally ? 300 : 0) + (canTalk(G, id) ? 200 : 0) + n.sus * 2 + n.warm; };
+  return near.sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
+};
+
+function bagList(G) {
+  const S = G.S, me = S.me, use = b => b.k === 'food' ? 'Eat' : b.k === 'outfit' ? 'Wear' : '';
+  const items = me.bag.map((b, i) => `<li>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : `<span>${esc(b.n)}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind">×</button>`}</li>`).join('');
+  return `<h3>Wearing: ${esc(OUTFITS[me.out].n.toLowerCase())}${me.hat ? ', sunhat and dark glasses' : ''}</h3>${items ? `<ul class="bag">${items}</ul>` : ''}<h3>${me.bag.length ? `${me.bag.length} of ${BAG} in your bag` : 'There’s nothing in your bag'}</h3>`;
+}
+
+export function herePanel(G, ui) {
+  const S = G.S, me = S.me, [st, cls] = stateLine(G), folk = around(G), acts = actsHere(G);
+  let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>`;
+  if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
+  else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><button type="button" class="act" data-do="getup">Get up</button></div>`;
+  else h += `<p class="advice">${esc(advice(G))}</p>`;
+  if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked${ROOMS[me.at].num ? '. You’d need a pass key, or their card' : ', and not with the kind of lock a pass key opens'}.</p>`;
+  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins} min` : ''].filter(Boolean).join('. '))}</small></button>`).join('')}</div>`;
+  if (folk.length && !me.asleep) { const max = ui.allFolk ? 99 : 6; h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${folk.slice(0, max).map(id => personRow(G, id)).join('')}${folk.length > max ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - max} more</button>` : ''}</div>`; }
+  return h + bagList(G);
+}
+
+export function scenePanel(G) {
+  const s = G.scene, p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
+  const who = p ? `<div class="who"><img alt="" src="${face(G, s.who, 186)}"><div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p></div></div>` : `<h2>The gangway</h2>`;
+  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${s.opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}"><span>${esc(o.t)}</span>${o.p !== undefined ? `<em class="o${o.p >= .7 ? 3 : o.p >= .5 ? 2 : o.p >= .32 ? 1 : 0}">${oddsWord(o.p)}</em>` : ''}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
+}
+
+export function needsBar(G) {
+  const m = G.S.me, one = (n, v) => `<div class="need ${v < 25 ? 'low' : v < 45 ? 'mid' : ''}" role="img" aria-label="${n}: ${Math.round(v)} out of 100">${n}<i style="--v:${Math.max(3, Math.round(v))}"></i></div>`;
+  return one('Food', m.food) + one('Sleep', m.rest) + one('Neat', m.neat);
+}
+
+// ---------- sheets ----------
+export const sheetHead = t => `<header><h2>${t}</h2><button type="button" class="close" data-do="close" aria-label="Close">×</button></header>`;
+
+export function placesSheet(G) {
+  const S = G.S, row = r => {
+    const n = inside(G, r.id).length, here = S.me.room === r.id, locked = r.lock && !canEnter(G, r.id);
+    const sub = here ? 'You’re here' : [locked ? 'Locked' : '', n ? `${n} there` : locked ? '' : 'Empty'].filter(Boolean).join(', ');
+    return `<button type="button" class="${here ? 'here' : ''}" data-do="go" data-arg="${r.id}">${esc(r.num || r.name.replace(/, [AB] Deck$/, ''))}<small>${sub}</small></button>`;
+  };
+  let h = '';
+  for (let d = 7; d >= 0; d--) { const rs = ROOM_LIST.filter(r => r.d === d).sort((a, b) => a.x0 - b.x0), big = rs.filter(r => !r.num), nums = rs.filter(r => r.num); h += `<h3>${DECK_NAMES[d]}</h3>${big.length ? `<div class="deck">${big.map(row).join('')}</div>` : ''}${nums.length ? `<div class="deck nums" style="margin-top:6px">${nums.map(row).join('')}</div>` : ''}`; }
+  return `${sheetHead('Go to…')}<div class="body">${h}</div>`;
+}
+
+const TABS = [['people', 'People'], ['today', 'Today'], ['why', 'Why'], ['count', 'Count']];
+export function notebook(G, tab) {
+  const body = { people: peopleTab, today: todayTab, why: whyTab, count: countTab }[tab](G);
+  return `${sheetHead('Notebook')}<div class="tabs" role="tablist">${TABS.map(([id, n]) => `<button type="button" role="tab" aria-selected="${id === tab}" data-do="tab" data-arg="${id}">${n}</button>`).join('')}</div><div class="body" role="tabpanel">${body}</div>`;
+}
+function peopleTab(G) {
+  const S = G.S, ids = Object.keys(S.npc).filter(id => { const k = S.npc[id].know; return k.name || k.home || k.job; });
+  if (!ids.length) return '<p style="margin-top:12px">You haven’t met anybody yet. What people tell you about themselves goes here, and so does what you’ve told them.</p>';
+  const rank = id => (S.npc[id].mode ? 500 : 0) + (S.npc[id].ally ? 200 : 0) + S.npc[id].warm + S.npc[id].sus * .4 + (S.npc[id].last || 0) / 1e4;
+  return ids.sort((a, b) => rank(b) - rank(a)).map(id => {
+    const p = G.P[id], n = S.npc[id], k = n.know, likes = p.t.filter((_, i) => k['t' + i]).map(t => TOPICS[t].toLowerCase());
+    const facts = [p.crew ? p.role : cap(p.d), k.home && p.home && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
+    const mood = n.sus > 40 && !n.ally ? '<p class="hot">Suspicious of you</p>' : `<p class="${n.ally || n.warm >= 35 ? 'friend' : 'quiet'}">${feeling(n)}</p>`;
+    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.n)}</strong><p>${esc(facts)}</p>${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
+  }).join('');
+}
+const hm = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
+function todayTab(G) {
+  const S = G.S, D = Math.floor(S.t / 1440), day = S.days[Math.max(0, dayOf(S))], h = hour(S) + (D > dayOf(S) ? 24 : 0), L = [];
+  if (dayOf(S) === 0) L.push([16.5, 'Sail from ' + HOME_PORT], [17, 'Lifeboat drill. Every passenger out on deck']);
+  if (day.port) L.push([7.75, `Arrive ${day.port}`], ...(day.last ? [[8.5, 'Passengers go ashore. Gangway in the Lobby'], [13, 'Crew go through every room'], [16, 'Sail again']] : [[17, `Sail from ${day.port}`]]));
+  if (!day.last) { if (dayOf(S)) L.push([7, 'Breakfast, in the Lido until ten']); if (dayOf(S)) L.push([12, 'Lunch, in the Lido until half past two']); if (dayOf(S)) L.push([16, 'Tea, in the Lido']); L.push([19, 'Dinner in the Dining Room, by table'], [21, `${day.show}, in the Theatre`], [22, 'Late supper, in the Lido']); if (day.formal) L.push([18.25, 'Formal night. Captain’s cocktails in the Lobby']); }
+  for (const e of day.events) L.push([e.h, `${e.n}, ${ROOMS[e.room].out ? 'on' : 'in'} the ${ROOMS[e.room].name}`]);
+  if (day.drill) L.push([10.5, 'Crew drill. Half the crew will be out on deck']);
+  L.sort((a, b) => a[0] - b[0]);
+  const next = S.days.slice(dayOf(S) + 1).map((d, i) => [dayOf(S) + 2 + i, d.last ? `${d.port}, and home` : d.port ? `${d.port} until five` : d.formal ? 'At sea. Formal night' : 'At sea']);
+  return `<h3>Day ${dayOf(S) + 1} of ${S.days.length}${day.rough ? '. Rough weather, and the open decks are roped off' : ''}</h3><ul class="lines">${L.map(([t, x]) => `<li class="${t < h - .4 ? 'past' : ''}"><time>${hm(t)}</time><span>${esc(x)}</span></li>`).join('')}</ul>${next.length ? `<h3>After that</h3><ul class="lines">${next.map(([d, x]) => `<li><time>Day ${d}</time><span>${esc(x)}</span></li>`).join('')}</ul>` : ''}<h3>What you’ve picked up</h3>${S.tips.length ? `<ul class="dots">${S.tips.slice().reverse().map(t => `<li>${esc(tipText(S, t))}</li>`).join('')}</ul>` : '<p class="quiet">Nothing yet. Look around rooms, and ask people if they’ve heard anything.</p>'}`;
+}
+function whyTab(G) {
+  const S = G.S, g = GOALS[S.goal.id];
+  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues ? `<h3>${S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered'}</h3>${S.goal.clues.map(c => `<p class="clue">${esc(c)}</p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off the ship on the last day</h3><ul class="dots"><li>The gangway opens in the Lobby at half past eight. The bosun checks cards against faces.</li><li>A card of your own, a borrowed one, or a friend’s arm will get you past him.</li><li>So might leaving with the luggage, or as one of the crew.</li><li>Crew search every room from one o’clock, and she sails again at four.</li></ul>`;
+}
+function countTab(G) {
+  const S = G.S, lv = level(S), byDay = {};
+  for (const e of S.ledger) (byDay[Math.floor((e.t - 240) / 1440)] ||= []).push(e);
+  return `<h3>${LEVELS[lv].n}</h3><p>${LEVELS[lv].d}</p><p class="quiet" style="margin-top:6px">The purser is ${Math.round(S.count)}% sure there’s one more person aboard than there should be. At 100% he musters the ship and searches it. It fades a little on nights when nothing new turns up.</p>${S.ledger.length ? Object.keys(byDay).sort((a, b) => b - a).map(d => `<h3>Day ${+d + 1}</h3><ul class="lines">${byDay[d].slice().reverse().map(e => `<li class="${e.n < 0 ? 'off' : ''}"><time>${clock(e.t)}</time><span>${esc(e.text)}</span><b>${e.n > 0 ? '+' : '−'}${Math.abs(Math.round(e.n))}</b></li>`).join('')}</ul>`).join('') : '<p style="margin-top:12px">Nothing in his ledger so far.</p>'}`;
+}
+
+// The purser's page, last thing at night.
+export function auditSheet(G) {
+  const S = G.S, D = Math.floor(S.t / 1440), es = S.ledger.filter(e => e.t > (S.lastAudit ?? 0) && e.t <= S.t), sum = es.reduce((n, e) => n + e.n, 0);
+  const verdict = ['“Fifty-four,” he writes, and underlines it.', '“Fifty-four,” he writes. Then he counts it again.', '“Fifty-four,” he writes. Then, in pencil, very small: “55?”', '“FIFTY-FIVE,” he writes, and presses so hard that it goes through to tomorrow.'][level(S)];
+  return `${sheetHead('Meanwhile, in the Purser’s Office')}<div class="page"><ul class="ledger body">${es.length ? es.map(e => `<li><span>${esc(e.text)}</span><b>${e.n > 0 ? '+' : '−'}${Math.abs(Math.round(e.n))}</b></li>`).join('') : '<li><span>Day ' + (D + 1) + '. Nothing out of place.</span><b>0</b></li>'}${S.auditNote ? `<li><span class="note">${esc(S.auditNote)}</span><b></b></li>` : ''}<li class="sum"><span>${verdict}</span><b>${Math.round(S.count)}%</b></li></ul></div><footer><button type="button" class="big" data-do="close">Good night, Mr. Finch</button></footer>`;
+}
+
+export function setupSheet(p) {
+  const radio = (name, v, on, inner, label) => `<label><input type="radio" name="${name}" value="${v}" ${on ? 'checked' : ''} ${label ? `aria-label="${label}"` : ''}><span>${inner}</span></label>`;
+  return `${sheetHead('Before you go aboard')}<form class="body" id="setup"><h3>Which one is you?</h3><div class="pick faces">${YOU.map((_, i) => radio('face', i, p.face === i, `<img alt="" src="${portrait(myLook({ face: i, out: 'casual' }), GROUND[i], 150)}">`, `Face ${i + 1}`)).join('')}</div><h3>How long a trip?</h3><div class="pick three">${Object.entries(VOYAGES).map(([k, v]) => radio('voyage', k, p.voyage === k, `${v.n}<small>${v.d}</small>`)).join('')}</div><h3>Why are you aboard?</h3><div class="pick">${Object.entries(GOALS).map(([k, g]) => radio('goal', k, p.goal === k, `${g.n}<small>${g.d}</small>`)).join('')}</div></form><footer><button type="button" class="big" data-do="start">Slip aboard</button></footer>`;
+}
+
+export function albumSheet(found) {
+  const ks = Object.keys(ENDINGS), n = ks.filter(k => found[k]).length;
+  return `${sheetHead('Postcards')}<div class="body"><p>${n ? `You’ve left the ship ${n} of the ${ks.length} ways there are.` : `There are ${ks.length} ways to leave this ship. You get a postcard for each.`}</p><ul class="cards" style="margin-top:13px">${ks.map(k => found[k] ? `<li><strong>${ENDINGS[k].n}</strong>${ENDINGS[k].d}<i>${found[k]}</i></li>` : `<li class="un">${ENDINGS[k].d}</li>`).join('')}</ul></div>`;
+}
+
+export const howSheet = () => `${sheetHead('How it works')}<div class="body"><ul class="dots"><li><b>Tap a room to walk there.</b> Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed beside the picture.</li><li><b>Everybody aboard has a day of their own.</b> They get up, eat, work, go ashore and go to bed, all at once, whether you’re watching or not. Learn when a room is empty.</li><li><b>You need food, sleep and a wash.</b> Run out and you’ll be found on the floor.</li><li><b>People notice things that don’t fit.</b> A bubble over someone’s head is how suspicious they are. When it’s full they’ll come and ask. Have an answer, and remember what you said last time.</li><li><b>What you wear matters.</b> A uniform makes passengers look through you, and makes the people who really wear one look twice.</li><li><b>Friends help.</b> Find out what someone likes and talk about it. They’ll bring you food, lend you a sofa and, if you tell them the truth, lie for you.</li><li><b>The purser is counting.</b> Everything that doesn’t add up goes in his ledger, and the counter at the top creeps from 54 to 55.</li></ul></div>`;
+
+export function endSheet(G, first) {
+  const S = G.S, o = S.over, e = ENDINGS[o.kind], w = won(S), g = S.goal.id, port = o.port || S.days[S.days.length - 1].port;
+  const verdict = w ? (g === 'passage' ? 'You got there' : `You got there, and you did what you came for`) : o.kind === 'caught' ? `Caught on day ${dayOf(S) + 1}` : o.kind === 'again' ? 'Still aboard' : g === 'passage' ? 'Off, but not where you were going' : 'Off, but without what you came for';
+  const n = Object.values(S.npc).filter(x => x.warm >= 60 || x.ally).length;
+  return `<div class="body"><div class="post"><div class="stamp" aria-hidden="true">${esc(port.toUpperCase())}<br>DAY ${dayOf(S) + 1}</div><h2>${e.n}</h2><p class="got ${w ? '' : 'no'}">${verdict}${first ? '. A new postcard' : ''}</p><div class="story">${endingText(G).map(t => `<p>${esc(t)}</p>`).join('')}</div><ul class="stats"><li><b>${Math.round(S.count)}%</b>how sure Mr. Finch was</li><li><b>${S.stats.met}</b>people met</li><li><b>${n}</b>friends made</li><li><b>${S.stats.stories}</b>stories told</li><li><b>${S.stats.meals}</b>meals you didn’t pay for</li><li><b>${S.stats.close}</b>close calls</li></ul><div id="shared"></div></div></div><footer class="two"><button type="button" class="big alt" data-do="share">Copy the result</button><button type="button" class="big" data-do="home">Another voyage</button></footer>`;
+}
+export function shareText(G) {
+  const S = G.S, o = S.over, port = o.port || S.days[S.days.length - 1].port, v = VOYAGES[S.voyage].n.toLowerCase();
+  const how = { card: 'walked off under another name', family: 'walked off on a friend’s arm', borrowed: 'walked off on somebody else’s card', porter: 'carried the bags off and kept walking', trunk: 'left as luggage', lunch: 'walked off while the bosun was at lunch', bluff: 'talked my way off with nothing at all', job: 'got taken on as crew', paid: 'got caught, and a friend paid my fare', early: 'got off early', again: 'am still aboard', caught: 'got caught' }[o.kind];
+  return `Head Count, ${v}: I ${how}${o.kind === 'again' ? '' : o.kind === 'caught' ? ` on day ${dayOf(S) + 1}` : ` at ${port}`}. ${S.stats.met} people met, ${S.stats.stories} stories told, and the purser was ${Math.round(S.count)}% sure.\nhttps://head-count.junkdrawer.works/`;
+}
+export const menuSheet = (sound, inGame) => `${sheetHead('Head Count')}<div class="body"><div class="menu"><button type="button" class="big alt" data-do="sound" aria-pressed="${sound}">Sound is ${sound ? 'on' : 'off'}</button><button type="button" class="big alt" data-do="how">How it works</button><button type="button" class="big alt" data-do="album">Postcards</button>${inGame ? '<button type="button" class="big alt" data-do="home">Save and go to the front page</button><button type="button" class="big alt" data-do="giveup">Give yourself up</button>' : ''}</div><p class="foot quiet" style="text-shadow:none;margin-top:16px"><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> · <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></div>`;
+
+export function titleHTML(save) {
+  return `<div class="name"><h1>Head Count</h1><div class="tally" aria-hidden="true">${tally(0)}</div><p>The manifest says 54 people are aboard the Second Wind. You make 55.</p></div><div><div class="gates">${save ? `<button type="button" class="big" data-do="continue">Carry on: day ${Math.max(0, dayOf(save)) + 1}, ${clock(save.t)}</button><button type="button" class="big alt" data-do="new">New voyage</button>` : '<button type="button" class="big" data-do="new">Slip aboard</button>'}<div class="row"><button type="button" class="big alt" data-do="how">How it works</button><button type="button" class="big alt" data-do="album">Postcards</button></div></div><p class="foot"><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> · <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></div>`;
+}
