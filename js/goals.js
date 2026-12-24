@@ -66,7 +66,7 @@ export const TIPS = {
   finch: () => 'Mr. Finch does the count in his office after nine every night. The ledger’s in there. The door locks behind him.',
   pell: () => 'Old Pell has the bridge from four in the morning, and from five to six he does his thinking with his eyes shut.',
   gil: S => `On the last morning the bosun has the gangway. He goes for his lunch at twenty to twelve and nobody covers.`,
-  trunk: () => 'The bags in the hold go ashore first on the last morning. They’re wheeled off by half past eight, and nobody opens them.',
+  trunk: () => 'The bags in the hold go ashore first on the last morning. Climb into a trunk the night before, any time from nine: the bosun’s in there from six.',
   mint: () => 'Odette in the laundry stops at noon for lunch, and for the day at half past four.',
   dolphins: () => 'First thing in the morning, before anyone’s up, there are sometimes dolphins off the bow.',
 };

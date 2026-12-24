@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
 import { ROOMS, ROOM_LIST } from '../js/ship.js';
-import { start, actsHere, give } from '../js/acts.js';
+import { start, actsHere, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, advice } from '../js/goals.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
-import { notebook, endSheet, dayAndTime, titleHTML, setupSheet, shareText } from '../js/ui.js';
+import { notebook, herePanel, endSheet, dayAndTime, titleHTML, setupSheet, shareText } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -112,4 +112,24 @@ test('the line under the needs says what you came to do, where and by when', () 
     S.id = { n: 'x', cabin: 301 }; assert.equal(past(), true); S.id = null; const pal = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid); S.npc[pal].warm = 60; assert.equal(past(), true); S.npc[pal].warm = 0; give(G, { k: 'card', n: 'a', cabin: 301, who: pal }); assert.equal(past(), true);
   }
   assert.match(setupSheet({ goal: 'passage' }), /Start with this one/); assert.equal(setupSheet({}).match(/class="how"/g).length, 4); assert.match(titleHTML(null), /You’re a stowaway/);
+});
+
+test('the ways out through the hold say how likely they are, and the trunk is there while you hide', () => {
+  const G = fresh(), S = G.S; skip(G, last(G) - 120); put(G, 'bag'); S.me.hidden = true;
+  const trunk = () => actsHere(G).find(a => a.id === 'intrunk'); assert.ok(trunk(), 'hidden behind the trunks, you can’t climb into one'); assert.equal(trunk().p, .9); assert.match(trunk().sub, /Ends the voyage/);
+  assert.match(herePanel(G, {}), /Empty a trunk and climb in<small>[^<]*<\/small><em class="o3">Safe</); S.count = 60; assert.equal(trunk().p, .5); assert.match(herePanel(G, {}), /<em class="o2">Better than even</);
+  // What the button says is what happens.
+  for (const [count, p] of [[0, .9], [60, .5]]) { let off = 0; for (let seed = 1; seed <= 300; seed++) { const G = fresh({ seed }); G.S.count = count; G.S.r = seed * 7919; G.S.t = last(G) - 60; put(G, 'bag'); for (const id in G.S.npc) G.S.npc[id].room = 'ashore'; start(G, 'intrunk'); tick(G, 9); off += G.S.over?.kind === 'trunk'; } assert.ok(Math.abs(off / 300 - p) < .08, `said ${p}, came off ${off} times in 300`); }
+  skip(G, last(G) + 475); S.me.out = 'steward'; put(G, 'bag'); assert.equal(actsHere(G).find(a => a.id === 'porter').p, porterOdds(S)); assert.ok(trunkOdds(S) > 0);
+});
+
+test('lying down says when you’d wake, and says so when that’s too late', () => {
+  for (const [rest, food, room] of [[20, 80, 'bag'], [60, 80, 'linen3'], [30, 14, 'stores'], [0.5, 90, 'engine']]) {
+    const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1330); put(G, room); Object.assign(S.me, { rest, food }); for (const id in S.npc) S.npc[id].room = S.npc[id].room === room ? null : S.npc[id].room;
+    const says = wakesAt(G); assert.match(actsHere(G).find(a => a.id === 'sleep').sub, /Until about \d+:\d\d$/); start(G, 'sleep'); while (S.me.asleep && S.t < says + 60) { tick(G, 1); G.scene = null; }
+    assert.ok(Math.abs(S.t - says) <= 2, `${room}: said ${says}, woke at ${S.t}`);
+  }
+  const G = fresh(), S = G.S; put(G, 'bag'); const sub = (t, rest) => { S.t = t; S.me.rest = rest; return actsHere(G).find(a => a.id === 'sleep').sub; };
+  assert.match(sub(last(G) + 120, 40), /Until about 9:05, after the gangway opens/); assert.match(sub(last(G) + 480, 20), /sleep past 16:00, and she sails/); assert.ok(!/after|past/.test(sub(last(G) - 60, 60)));
+  S.t = 1440 + 780; S.days[1] = { ...S.days[1], last: false }; put(G, 'library'); assert.match(actsHere(G).find(a => a.id === 'nap').sub, /until 14:30/);
 });

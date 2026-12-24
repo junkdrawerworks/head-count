@@ -2,7 +2,7 @@
 import { chance, pick, between } from './rng.js';
 import { ROOMS, CABINS, cabinId, zoneAt } from './ship.js';
 import { LOST } from './cast.js';
-import { OUTFITS, hour, dayOf, today, level, docked, inside, watchers, evidence, say, emit, nameOf, canEnter, enter, end, awake, darkRoom } from './world.js';
+import { OUTFITS, hour, dayOf, today, clock, level, docked, inside, watchers, evidence, say, emit, nameOf, canEnter, enter, end, awake, darkRoom } from './world.js';
 import { challenge, deskScene, gangwayScene, talk } from './talk.js';
 import { SHOTS, TIPS } from './goals.js';
 
@@ -11,7 +11,9 @@ export const BAG = 6;
 const put = (G, item) => { const me = G.S.me; if (me.bag.length >= BAG) { say(G, 'Your bag’s full. Drop something first.', 'warn'); return false; } me.bag.push(item); emit(G, 'bag', {}); return true; };
 export const give = put;
 const feed = (S, v) => { S.me.food = Math.min(100, S.me.food + v); };
-const meal = h => h >= 7 && h < 10 ? 'breakfast' : h >= 12 && h < 14.5 ? 'lunch' : h >= 16 && h < 17.2 ? 'tea' : h >= 22 && h < 23.6 ? 'supper' : null;
+// What's on in the Lido, and from when to when.
+export const MEALS = [['breakfast', 7, 10], ['lunch', 12, 14.5], ['tea', 16, 17.2], ['supper', 22, 23.6]];
+export const meal = h => MEALS.find(([, a, b]) => h >= a && h < b)?.[0] ?? null;
 const once = (S, k) => S.used[k] === undefined;
 const mark = (S, k) => { S.used[k] = S.t; };
 const asPax = S => OUTFITS[S.me.out].k === 'pax';
@@ -60,8 +62,8 @@ export const ACTS = {
     } },
 
   // Sleep
-  nap: { label: () => 'Have a nap', sub: G => 'An hour and a half', mins: 0, when: (G, r) => r && NAPS[r.id] && !today(G.S).last && !(r.id === 'theatre' && hour(G.S) > 20), done(G) { sleep(G, NAPS[G.S.me.room], .3, 90); } },
-  sleep: { label: G => 'Sleep', sub: G => bed(G)[2], mins: 0, when: (G, r) => r && bed(G) && G.S.me.rest < 88, done(G) { const S = G.S, b = bed(G); if (watchers(G).length && !ROOMS[S.me.room].num) { say(G, 'Not with someone watching.', 'warn'); return; } sleep(G, b[0], b[1], 600, !!b[3]); } },
+  nap: { label: () => 'Have a nap', sub: G => `An hour and a half, until ${clock(G.S.t + 90)}`, mins: 0, when: (G, r) => r && NAPS[r.id] && !today(G.S).last && !(r.id === 'theatre' && hour(G.S) > 20), done(G) { sleep(G, NAPS[G.S.me.room], .3, 90); } },
+  sleep: { label: G => 'Sleep', sub: G => bed(G)[2] + '. ' + wakeLine(G), mins: 0, when: (G, r) => r && bed(G) && G.S.me.rest < 88, done(G) { const S = G.S, b = bed(G); if (watchers(G).length && !ROOMS[S.me.room].num) { say(G, 'Not with someone watching.', 'warn'); return; } sleep(G, b[0], b[1], 600, !!b[3]); } },
   makebed: { label: () => 'Make the bed', sub: () => 'So nobody can tell', mins: 8, when: (G, r) => r?.num && G.S.cabins[r.num].slept, done(G) { G.S.cabins[ROOMS[G.S.me.room].num].slept = 0; say(G, 'Hospital corners.'); } },
   sick: { label: () => 'Say you feel faint', sub: () => 'A real bed, some broth, a few questions', mins: 0, when: (G, r) => r?.id === 'medical' && inside(G, 'medical').includes('weiss') && once(G.S, 'sick') && asPax(G.S),
     done(G) { const S = G.S; mark(S, 'sick'); feed(S, 25); sleep(G, 13, 0, 200, false); if (!S.id) evidence(G, 6, 'Sick Bay: a passenger treated for exhaustion. No file under the name they gave.'); } },
@@ -119,12 +121,15 @@ export const ACTS = {
   // Getting off
   desk: { label: () => 'Tell the desk you’ve lost your key card', sub: G => `${G.P[deskAt(G)]?.n} is on`, mins: 1, when: (G, r) => r?.id === 'lobby' && deskAt(G) && !G.S.id && asPax(G.S) && !(G.S.used.desk > G.S.t - 40), done(G) { const id = deskAt(G); mark(G.S, 'desk'); if (id) G.scene = deskScene(G, id); } },
   gangway: { label: G => 'Go down the gangway', sub: G => G.S.npc.gil.room === 'lobby' && G.S.npc.gil.what === 'gate' ? 'The bosun’s checking cards' : 'Nobody’s on it', mins: 1, when: (G, r) => r?.id === 'lobby' && docked(G.S) && (!today(G.S).last || hour(G.S) >= 8.5), done(G) { G.scene = gangwayScene(G); } },
-  intrunk: { label: () => 'Empty a trunk and climb in', sub: () => 'And wait to be carried ashore', mins: 8, when: (G, r) => { const S = G.S, D = Math.floor(S.t / 1440); return r?.id === 'bag' && ((D === S.days.length - 2 && hour(S) >= 21) || (S.days[D]?.last && hour(S) < 8)); },
-    done(G) { const S = G.S; if (watchers(G).length) { say(G, 'Not while someone’s looking.', 'warn'); return; } S.t = (S.days.length - 1) * 1440 + 520; if (chance(S, level(S) >= 2 ? .5 : .9)) end(G, 'trunk'); else end(G, 'caught', { trunk: 1 }); } },
-  porter: { label: () => 'Carry bags ashore with the porters', sub: () => 'Nobody looks at the person with the bags', mins: 10, when: (G, r) => r?.id === 'bag' && today(G.S).last && hour(G.S) >= 7.7 && hour(G.S) < 9 && ['steward', 'boiler'].includes(G.S.me.out), done(G) { const S = G.S; if (chance(S, .9 - level(S) * .14 - (S.npc.gil.sus > 40 ? .3 : 0))) end(G, 'porter'); else G.scene = challenge(G, 'gil'); } },
+  intrunk: { label: () => 'Empty a trunk and climb in', sub: () => 'Ends the voyage. You go ashore with the bags', p: G => trunkOdds(G.S), mins: 8, when: (G, r) => { const S = G.S, D = Math.floor(S.t / 1440); return r?.id === 'bag' && ((D === S.days.length - 2 && hour(S) >= 21) || (S.days[D]?.last && hour(S) < 8)); },
+    done(G) { const S = G.S; if (watchers(G).length) { say(G, 'Not while someone’s looking.', 'warn'); return; } S.t = (S.days.length - 1) * 1440 + 520; if (chance(S, trunkOdds(S))) end(G, 'trunk'); else end(G, 'caught', { trunk: 1 }); } },
+  porter: { label: () => 'Carry bags ashore with the porters', sub: () => 'Nobody looks at the person with the bags', p: G => porterOdds(G.S), mins: 10, when: (G, r) => r?.id === 'bag' && today(G.S).last && hour(G.S) >= 7.7 && hour(G.S) < 9 && ['steward', 'boiler'].includes(G.S.me.out), done(G) { const S = G.S; if (chance(S, porterOdds(S))) end(G, 'porter'); else G.scene = challenge(G, 'gil'); } },
   signon: { label: () => 'Ask Mr. Santos about the job', sub: () => 'He needs a steward', mins: 2, when: (G, r) => G.S.flags.job && today(G.S).last && r && G.S.npc.santos.room === r.id, done(G) { end(G, 'job'); } },
   talked: { done() {} }, knockdown: { done() {} },
 };
+// How likely the two ways out through the hold are to come off. The buttons say so in a word, like anything you'd say.
+export const trunkOdds = S => level(S) >= 2 ? .5 : .9;
+export const porterOdds = S => .9 - level(S) * .14 - (S.npc.gil.sus > 40 ? .3 : 0);
 const offShift = S => { const h = hour(S); return (h > 13.2 && h < 18.4) || h > 21 || h < 7.2; };
 const deskAt = G => ['bea', 'finch'].find(id => G.S.npc[id].room === 'lobby' && G.S.npc[id].what === 'desk');
 function bed(G) {
@@ -133,6 +138,12 @@ function bed(G) {
   if (r.num) return [13, 0, S.id?.cabin === r.num ? 'In your own bed. Listen to that' : S.sofa?.cabin === r.num ? 'On the sofa. They’ve left you a blanket' : S.cabins[r.num].party?.length ? 'In somebody else’s bed' : S.cabins[r.num].leak ? 'With a towel under the drip' : 'In a real bed', 1];
   if (r.bunk) return [12, .1, 'In somebody’s bunk', 1];
   return null;
+}
+// When you'd wake if you lay down now: rested, hungry, or ten hours on, whichever comes first.
+export function wakesAt(G, q = bed(G)?.[0] ?? 8.5) { const { t, me } = G.S; return t + Math.max(0, Math.min(600, (100 - me.rest) / q * 60, (me.food - 6) / 1.5 * 60)); }
+function wakeLine(G) {
+  const S = G.S, t = wakesAt(G), last = (S.days.length - 1) * 1440, at = clock(Math.round(t / 5) * 5);
+  return t > last + 960 ? 'You’d sleep past 16:00, and she sails' : t > last + 510 ? `Until about ${at}, after the gangway opens` : `Until about ${at}`;
 }
 function sleep(G, q, dirt, mins, inBed) {
   const S = G.S, me = S.me, r = ROOMS[me.room];
@@ -176,8 +187,8 @@ export function actsHere(G) {
   const S = G.S, me = S.me, out = [];
   if (me.busy || me.asleep || G.scene || S.over) return out;
   const r = !me.wp.length && me.room ? ROOMS[me.room] : null, num = !me.wp.length && me.at ? ROOMS[me.at].num : null;
-  const push = (id, arg) => { const a = ACTS[id]; out.push({ id, arg, label: a.label(G, arg), sub: a.sub(G, arg), mins: a.mins, off: a.off?.(G) }); };
-  if (me.hidden) { if (r) { for (const id of ['sleep', 'unhide', 'eatitem']) { if (id === 'eatitem') { const i = me.bag.findIndex(b => b.k === 'food'); if (i >= 0) push(id, i); } else if (ACTS[id].when(G, r)) push(id); } } return out; }
+  const push = (id, arg) => { const a = ACTS[id]; out.push({ id, arg, label: a.label(G, arg), sub: a.sub(G, arg), p: a.p?.(G), mins: a.mins, off: a.off?.(G) }); };
+  if (me.hidden) { if (r) { for (const id of ['sleep', 'intrunk', 'unhide', 'eatitem']) { if (id === 'eatitem') { const i = me.bag.findIndex(b => b.k === 'food'); if (i >= 0) push(id, i); } else if (ACTS[id].when(G, r)) push(id); } } return out; }
   for (const id in ACTS) {
     const a = ACTS[id];
     if (!a.when || id === 'unhide') continue;

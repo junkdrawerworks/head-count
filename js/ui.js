@@ -57,6 +57,8 @@ function bagList(G) {
   return `<h3>Wearing: ${esc(OUTFITS[me.out].n.toLowerCase())}${me.hat ? ', sunhat and dark glasses' : ''}</h3>${items ? `<ul class="bag">${items}</ul>` : ''}<h3>${me.bag.length ? `${me.bag.length} of ${BAG} in your bag` : 'There’s nothing in your bag'}</h3>`;
 }
 
+// How likely something is to come off, in a word.
+const odds = p => p === undefined ? '' : `<em class="o${p >= .7 ? 3 : p >= .5 ? 2 : p >= .32 ? 1 : 0}">${oddsWord(p)}</em>`;
 export function herePanel(G, ui) {
   const S = G.S, me = S.me, [st, cls] = stateLine(G), folk = around(G), acts = actsHere(G);
   let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>`;
@@ -64,7 +66,7 @@ export function herePanel(G, ui) {
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><button type="button" class="act" data-do="getup">Get up</button></div>`;
   else h += `<p class="advice">${esc(advice(G))}</p>`;
   if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked${ROOMS[me.at].num ? '. You’d need a pass key, or their card' : ', and not with the kind of lock a pass key opens'}.</p>`;
-  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small></button>`).join('')}</div>`;
+  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;
   if (folk.length && !me.asleep) { const max = ui.allFolk ? 99 : 6; h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${folk.slice(0, max).map(id => personRow(G, id)).join('')}${folk.length > max ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - max} more</button>` : ''}</div>`; }
   return h + bagList(G);
 }
@@ -72,7 +74,7 @@ export function herePanel(G, ui) {
 export function scenePanel(G) {
   const s = G.scene, p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
   const who = p ? `<div class="who"><img alt="" src="${face(G, s.who, 186)}"><div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p></div></div>` : `<h2>The gangway</h2>`;
-  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${s.opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}"><span>${esc(o.t)}</span>${o.p !== undefined ? `<em class="o${o.p >= .7 ? 3 : o.p >= .5 ? 2 : o.p >= .32 ? 1 : 0}">${oddsWord(o.p)}</em>` : ''}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
+  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${s.opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}"><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
 export const aimLine = G => esc(goalLine(G));

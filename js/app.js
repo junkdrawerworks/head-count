@@ -72,7 +72,7 @@ function happened() {
     if (e.type === 'say') { feedLine(e.text, e.tone); if (e.tone === 'warn' || e.tone === 'bad') { waiting = 0; if (speed > 1) speed = 1; play(e.tone); } else if (e.tone === 'good') play('good'); }
     else if (e.type === 'count') { play('click'); if (e.text) feedLine(e.text, '', e.n); }
     else if (e.type === 'tip' || e.type === 'ally') unread = 1;
-    else if (e.type === 'newday') { const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. Time to get off` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
+    else if (e.type === 'newday') { const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
     else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; }
     else if (e.type === 'over') { toEnd = performance.now() + 700; }
     if (HEAR[e.type]) play(HEAR[e.type]);
