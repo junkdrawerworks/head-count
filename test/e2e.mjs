@@ -54,6 +54,29 @@ await until(() => page.isVisible('.ledger'), 15000, 'the purser never wrote up h
 await tap('[data-do=menu]'); await tap('[data-do=giveup]'); await tap('[data-do=giveup]'); await until(() => page.isVisible('.post'), 5000, 'no ending'); await fits('the ending'); await tap('.sheet [data-do=home]');
 assert.equal(await page.isVisible('[data-do=continue]'), false, 'a finished voyage was still there'); await tap('.gates [data-do=album]'); assert.equal(await page.locator('.cards li:not(.un)').count(), 1); await fits('the postcards');
 
+// The yellow box: it takes you to the room it names, puts the button first and rings it, and leaves the pressing to you.
+const scene = (o = {}) => page.evaluate(({ t = 1440 + 768, room = 'library', goal = 'letter', me = {} }) => {
+  const h = headcount, G = h.newGame({ seed: 8, voyage: 'cruise', goal }), S = G.S, r = h.rooms[room];
+  while (S.t < t) { Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: true }); S.count = 0; h.tick(G, Math.min(5, t - S.t)); G.scene = null; S.audit = false; }
+  Object.assign(S.me, { room, d: r.d, x: r.cx + 14, lane: .75, wp: [], hidden: false, food: 41, rest: 70, neat: 83, ...me }); G.out.length = 0; h.begin(G);
+}, o);
+const inView = q => page.evaluate(q => { const b = document.querySelector(q)?.getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return !!b && b.top >= p.top - 1 && b.bottom <= p.bottom + 1; }, q);
+for (const how of ['box', 'arrow', 'T']) {
+  await scene(); assert.match(await page.textContent('.step'), /^Go to the Lido Buffet and press “Have lunch”.*Take me there$/); assert.ok(await page.isVisible('#point'), 'the Lido is out of the picture, and no arrow');
+  if (how === 'box') await tap('.step'); else if (how === 'arrow') await tap('#point'); else await page.keyboard.press('t');
+  assert.equal(await S('S.me.goal'), 'lido', `${how} didn’t set off`); await until(async () => /On your way$/.test(await page.textContent('.step')), 3000, 'it doesn’t say you’re on your way');
+}
+await tap('#speed'); await wait("S.me.room === 'lido' && !S.me.wp.length", 'never got to the Lido Buffet'); await tap('#pause'); await until(async () => /^Press “Have lunch”/.test(await page.textContent('.step')), 3000, 'the box didn’t name the button');
+assert.match(await page.textContent('.acts .act:first-child'), /^Have lunch/); assert.ok(await page.isVisible('.act.next:first-child'), 'the button isn’t ringed'); assert.equal(await page.isVisible('#point'), false);
+for (const [width, height] of [[390, 844], [360, 640], [844, 390], [1280, 800]]) {
+  await page.setViewportSize({ width, height }); await page.waitForTimeout(200); await tap('.step'); assert.equal(await S('!!S.me.busy'), false, 'the box pressed the button itself'); await page.waitForTimeout(100); assert.ok(await inView('.act.next'), `the button is out of sight at ${width} by ${height}`);
+  assert.ok(await page.evaluate(() => { const c = document.getElementById('clock'); return c.scrollWidth <= c.parentElement.clientWidth; }), `the time is cut off at ${width} by ${height}`); await fits(`the box at ${width}`);
+}
+await page.setViewportSize({ width: 390, height: 844 }); await tap('.act.next'); assert.equal(await S('S.me.busy.label'), 'Have lunch');
+// With nothing to do it's the Wait button, and waiting stops when there's something to do again.
+await scene({ t: 1440 + 690, me: { food: 59, hidden: true }, goal: 'passage', room: 'bag' }); await page.evaluate(() => { headcount.G.S.stats.met = 20; headcount.G.S.id = { n: headcount.G.S.noshow.n, cabin: headcount.G.S.noshow.cabin }; headcount.refresh(true); });
+assert.match(await page.textContent('.step'), /Press “Wait an hour”/); assert.ok(await page.isVisible('#wait.next')); await tap('#wait'); await until(async () => await page.textContent('#wait') === 'Wait an hour', 15000, 'never stopped waiting'); assert.ok(await S('S.t') < 1440 + 735, 'waited straight through the start of lunch');
+
 assert.deepEqual(problems, [], 'problems while playing');
 await browser.close(); server.close();
 console.log('all good');

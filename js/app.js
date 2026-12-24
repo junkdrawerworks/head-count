@@ -4,6 +4,7 @@ import { newGame, restore, tick, goTo, evidence, wake, stopBusy, end, hour, toda
 import { won } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
+import { guide, there } from './guide.js';
 import { talk, canTalk, feeling, challenge } from './talk.js';
 import { makeView } from './draw.js';
 import { play, setSound, wakeSound, ambience, piano } from './sound.js';
@@ -19,7 +20,7 @@ const keep = () => store(PREFS, prefs);
 
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
-let G = null, view = 'title', speed = 1, paused = false, waiting = 0, tab = 'people', open = null, allFolk = false, unread = 0;
+let G = null, view = 'title', speed = 1, paused = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
 let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0;
 
 setSound(prefs.sound);
@@ -71,6 +72,7 @@ function happened() {
     if (view !== 'game') continue;
     if (e.type === 'say') { feedLine(e.text, e.tone); if (e.tone === 'warn' || e.tone === 'bad') { waiting = 0; if (speed > 1) speed = 1; play(e.tone); } else if (e.tone === 'good') play('good'); }
     else if (e.type === 'count') { play('click'); if (e.text) feedLine(e.text, '', e.n); }
+    else if (e.type === 'bells') waiting = 0;
     else if (e.type === 'tip' || e.type === 'ally') unread = 1;
     else if (e.type === 'newday') { const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
     else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; }
@@ -102,6 +104,9 @@ function refresh(force) {
   put($('pause'), stopped ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
   text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed: ${speed} of 3`);
   text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep;
+  // Where the box is pointing. If it said to wait, waiting stops as soon as it has something better.
+  const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (waiting > 0 && idle && s.do && !s.wait) waiting = 0;
+  $('wait').classList.toggle('next', !!s.wait && !(waiting > 0));
   $('unread').hidden = !unread;
   const [sx, sy] = V.toScreen(m.x, floorY(m.d) - 20); $('findme').hidden = sx > -10 && sy > -10 && sx < V.w + 10 && sy < V.h + 10;
   if (held && !force) return;                                  // don't move a button that's being pressed
@@ -130,12 +135,18 @@ function frame(now) {
     if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 - V.y) * k; V.clamp(); }
   }
   if (G.out.length) happened();
-  V.draw(G, dt);
+  V.draw(G, dt); point();
   if (view === 'game') {
     if (toEnd && now > toEnd) finish();
     if ((beat += dt) > .14) { beat = 0; refresh(); ambient(); }
     const c = S.npc.coral; piano(dt, c.pose === 'piano' && !c.wp.length && m.room === 'obs' && !paused && !sheet.open);
   }
+}
+// An arrow at the edge of the picture when the place the box names is out of sight.
+function point() {
+  const p = $('point'), s = view === 'game' && !G.S.over && V.hint, off = s && s.do && !there(G, s) && ROOMS[s.room]; if (!off) { p.hidden = true; return; }
+  const [x, y] = V.toScreen(off.cx, floorY(off.d) - 34), out = x < 0 || y < 0 || x > V.w || y > V.h; p.hidden = !out; if (!out) return;
+  const px = Math.max(26, Math.min(V.w - 26, x)), py = Math.max(26, Math.min(V.h - 26, y)); p.style.transform = `translate(${Math.round(px - 22)}px, ${Math.round(py - 22)}px)`; p.firstElementChild.style.transform = `rotate(${Math.round(Math.atan2(y - py, x - px) * 180 / Math.PI)}deg)`;
 }
 function ambient() { const m = G.S.me, r = m.room && ROOMS[m.room], d = Math.round(m.d); ambience(r?.out ? 1 : d < 2 ? .1 : .3, d === 0 ? 1 : d === 1 ? .62 : d === 2 ? .3 : .1); }
 
@@ -155,8 +166,15 @@ const DO = {
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
   giveup: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to hand yourself in'; return; } sheet.close(); G.scene = null; end(G, 'caught'); },
   pause: () => { paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; paused = false; refresh(); },
-  wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; paused = false; refresh(); }, findme: () => { follow = true; },
+  wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (!G.scene) show('places', placesSheet(G)); }, go: (b, arg) => { sheet.close(); go(arg); },
+  // The yellow box: to the room or the person, and once you're there, to the button it names. Pressing that is up to you.
+  step: () => {
+    const m = G.S.me; if (G.scene || G.S.over || m.busy || m.asleep) return;
+    const s = guide(G); if (!there(G, s)) { if (m.goal === s.room && m.wp.length) { follow = true; paused = false; } else go(s.room); return; }
+    if (s.tab) { tab = s.tab; show('notebook', notebook(G, tab)); return; }
+    const b = s.wait ? $('wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
+  },
   why: () => { tab = 'why'; show('notebook', notebook(G, tab)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
   talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o) { play('tap'); step(o.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
@@ -214,7 +232,7 @@ addEventListener('keydown', e => {
   const pan = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
   if (pan && idle) { follow = false; V.x += pan[0] * 90 / V.z; V.y += pan[1] * 72 / V.z; V.clamp(); e.preventDefault(); }
   else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; paused = false; refresh(); }
-  else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
+  else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 't') DO.step(); else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.scene) save(); }); addEventListener('pagehide', () => { if (G && !G.scene) save(); });
 new ResizeObserver(() => { if (view === 'title') frameTitle(); else V.size(); }).observe(canvas);

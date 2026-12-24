@@ -30,6 +30,12 @@ export function walk(G, id) {
   for (const [k, v] of route(me, r, { x: r.cx }, pax(S) ? -1 : 1)) { if (k === 'x') { n += Math.abs(v - x) / 60; x = v; } else if (k === 'd') { n += Math.abs(v - d) * 2; d = v; } }
   return n / ((me.food < 15 || me.rest < 15 ? .72 : 1) * (today(S).rough ? .88 : 1));
 }
+// Whether the way to a room goes past somebody.
+function past(G, id, who) {
+  const { me, npc } = G.S, n = npc[who], r = ROOMS[id]; let x = me.x, d = me.d;
+  for (const [k, v] of route(me, r, { x: r.cx }, pax(G.S) ? -1 : 1)) { if (k === 'x') { if (Math.abs(n.d - d) < .5 && n.x > Math.min(x, v) - 14 && n.x < Math.max(x, v) + 14) return true; x = v; } else if (k === 'd') { if (Math.abs(n.x - x) < 30 && n.d > Math.min(d, v) - .5 && n.d < Math.max(d, v) + .5) return true; d = v; } }
+  return false;
+}
 const near = (G, rooms) => rooms.slice().sort((a, b) => walk(G, a) - walk(G, b))[0];
 const up = (G, id) => { const n = G.S.npc[id]; return n.room !== 'ashore' && awake(G.S, n); };
 const upIn = (G, room) => inside(G, room).filter(id => up(G, id));
@@ -72,7 +78,7 @@ const roomy = S => S.me.bag.length < BAG;
 const HIDES = ['laundry', 'stores', 'bag', 'linen3', 'linen2', 'engine', 'boat'];
 const hideAt = (G, room, o) => at(G, room, 'hide', o);
 function hideSpot(G, o) {
-  const S = G.S, me = S.me, ok = HIDES.filter(r => r !== me.room && empty(G, r, 2) && !(S.hot[r] > S.t));
+  const S = G.S, me = S.me, all = HIDES.filter(r => r !== me.room && empty(G, r, 2) && !(S.hot[r] > S.t)), clear = S.chase ? all.filter(r => !past(G, r, S.chase)) : all, ok = clear.length ? clear : all;
   return me.room && ROOMS[me.room].hide && !watchers(G).length && hideAt(G, me.room, o) || ok.length && hideAt(G, near(G, ok), o) || null;
 }
 // Where fewest people would see you, crew least of all.
@@ -356,5 +362,7 @@ export function guide(G) {
   }
   G.hint = { s: now, t: S.t }; return now;
 }
+// Whether you're where the box wants you, so that all that's left is the button.
+export const there = (G, s) => { const { me, npc } = G.S; return s.who ? canTalk(G, s.who) || !!me.room && npc[s.who].room === me.room : !s.room || me.room === s.room || me.at === s.room; };
 // The same in one line, for the simulated players and the tests.
 export const advice = G => { const s = guide(G); return `${s.do} ${s.why}`.trim(); };

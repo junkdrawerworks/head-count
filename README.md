@@ -15,13 +15,14 @@
 ## How it plays
 
 - **Tap a room to walk there.** Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed under the picture, or beside it on a wide screen. The Go to button has every room as a list.
+- **The yellow box says what to do next,** where, and with which button. Tap it and you walk there. The button is outlined when you arrive, and pressing it is up to you.
 - **Everybody has a timetable.** Twenty-four crew work shifts, thirty passengers have breakfast and hobbies and a dinner table. Cabins are empty when the people in them are at the show, so the game is mostly about knowing where everyone is.
 - **People wonder about things that don't fit:** the wrong clothes, the wrong deck, the same face too often. When the bubble over someone's head fills up, they come and ask. You can name a cabin, but remember which one. They will.
 - **What you wear matters.** Passengers look through a uniform. The people who really wear one look twice.
 - **Friends help.** Find out what someone likes and talk about it. They'll bring you a plate, lend you a shower or a sofa, and if you tell them the truth, some of them will lie for you.
 - **The purser is counting.** Every missing sandwich goes in his ledger, and the counter in the corner rolls from 54 towards 55. When he's sure, there's a full muster and a search.
 - **Four reasons to be aboard,** three lengths of voyage, and twelve ways off the ship. You get a postcard for each. Every voyage deals a different set of passengers into different cabins.
-- On a computer: Space pauses, 1 to 3 set the speed, the arrow keys look around, G lists the rooms, N opens the notebook, W waits an hour and F finds you.
+- On a computer: Space pauses, 1 to 3 set the speed, the arrow keys look around, G lists the rooms, T takes you where the yellow box says, N opens the notebook, W waits an hour and F finds you.
 - No account and no server. Your voyage and postcards stay in your browser. It works offline and installs to a phone's home screen.
 
 ## Running it

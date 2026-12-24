@@ -8,7 +8,7 @@ import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
 import { advice, guide, fits } from '../js/guide.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
-import { notebook, herePanel, endSheet, dayAndTime, titleHTML, setupSheet, shareText } from '../js/ui.js';
+import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -153,4 +153,31 @@ test('the box never knows more than you do', () => {
   // A cabin to use somebody's name for, only while they really are missing.
   const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1120); Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); put(G, 'library'); assert.ok(!advice(G).includes(S.noshow.n)); Object.assign(S.flags, { noshow: 1, nohome: 1, wired: 1 }); G.hint = null;
   assert.match(advice(G), new RegExp(`Lobby.*Say you’re ${S.noshow.n}, from ${S.noshow.home}`)); S.flags.wire = 1; G.hint = null; assert.ok(!advice(G).includes(S.noshow.n)); S.flags.wire = 0; S.flags.joined = 1; G.hint = null; assert.ok(!advice(G).includes(S.noshow.n));
+});
+
+test('chased, the box sends you somewhere to hide that isn’t past whoever’s after you, and the list of rooms says where you can', () => {
+  for (const side of [-120, 120]) {
+    const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 768); put(G, 'prom'); for (const id in S.npc) if (S.npc[id].room === 'boat') S.npc[id].room = null;
+    Object.assign(S.npc.dragan, { room: 'prom', d: S.me.d, x: S.me.x + side, wp: [], mode: 'chase', since: S.t, hold: S.t + 3 }); S.chase = 'dragan'; const s = guide(G);
+    assert.ok(s.hot && s.act === 'hide' && ROOMS[s.room].hide, s.do); assert.match(s.why, /chief of security is after you/); if (side < 0) assert.notEqual(s.room, 'boat', 'the lifeboat is on the far side of him');
+    assert.match(placesSheet(G), /You can hide here/); S.chase = null; assert.doesNotMatch(placesSheet(G), /You can hide here/);
+  }
+});
+
+test('somebody going to report you is named, and the box gives up once they’ve stopped listening', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 768); put(G, 'library'); const id = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid && S.npc[id].room !== 'ashore'), n = S.npc[id];
+  Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 60, mode: 'report', dest: 'lobby', wp: [['x', S.me.x + 400], ['d', 3], ['x', 900]], talkedDown: 0 });
+  const s = guide(G); assert.equal(s.id, 'report'); assert.equal(s.who, id); assert.match(s.do, /before they reach the Lobby/); assert.match(s.why, /purser’s ledger/);
+  n.talkedDown = 2; G.hint = null; assert.notEqual(guide(G).id, 'report');
+});
+
+test('on the last day the box waits for a way off that works', () => {
+  // Nothing to show and nobody to walk off with: out of sight until the bosun's lunch, and named only if you've heard about it.
+  const G = fresh(), S = G.S; skip(G, last(G) + 530); put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); const says = () => { G.hint = null; return advice(G); };
+  assert.match(says(), /You’ve no card and no friend to walk off with\. The bosun won’t stand there all day/); assert.doesNotMatch(says(), /gangway/i); S.tips.push('gil'); assert.match(says(), /At 11:40 the bosun goes for his lunch/);
+  // With a card, straight down, and it says what to press when you get there.
+  S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; assert.match(says(), /Go to the Lobby and press “Go down the gangway”\. Then “[^”]+”\./);
+  // The night before: a trunk from nine, unless they're looking for you.
+  const N = fresh(), Q = N.S; skip(N, last(N) - 150); put(N, 'library'); Object.assign(Q.me, { food: 90, rest: 90, neat: 90, bag: [] }); const now = () => { N.hint = null; return advice(N); };
+  assert.match(now(), /Baggage Hold and press “Empty a trunk and climb in”\. It ends the voyage/); Q.count = 60; assert.doesNotMatch(now(), /trunk/);
 });

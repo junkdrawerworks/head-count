@@ -5,7 +5,7 @@ import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, nameOf } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won } from './goals.js';
 import { actsHere, BAG } from './acts.js';
-import { guide } from './guide.js';
+import { guide, there, the } from './guide.js';
 import { canTalk, feeling, oddsWord } from './talk.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -34,17 +34,17 @@ function stateLine(G) {
   if (me.asleep) return ['Asleep', ''];
   if (me.hidden) { const n = inside(G, me.room).filter(id => awake(S, S.npc[id])).length; return [n ? `Hidden. ${plural(n, 'person is', 'people are')} in the room with you` : 'Hidden, and nobody’s about', '']; }
   const worst = Math.max(0, ...watchers(G).map(id => S.npc[id].ally ? 0 : S.npc[id].sus));
-  if (me.wp.length && me.goal) return [`On your way to ${ROOMS[me.goal].num ? 'cabin ' + ROOMS[me.goal].num : 'the ' + ROOMS[me.goal].name}`, ''];
+  if (me.wp.length && me.goal) return [`On your way to ${the(me.goal)}`, ''];
   if (!w) return ['Nobody can see you', ''];
   return [`${plural(w, 'person', 'people')} can see you${worst > 45 ? ', and somebody’s staring' : worst > 20 ? ', and you’ve been noticed' : ''}`, worst > 45 ? 'seen' : ''];
 }
 
-function personRow(G, id) {
+function personRow(G, id, next) {
   const S = G.S, n = S.npc[id], p = G.P[id], ok = canTalk(G, id), zed = !awake(S, n);
   const mood = n.mode === 'report' ? 'On the way to report you' : n.mode ? 'Coming for you' : zed ? 'Asleep' : n.sus >= 70 ? 'Doesn’t believe you' : n.sus > 40 ? 'Suspicious' : n.sus > 14 ? 'Wondering about you' : !p.crew && OUTFITS[S.me.out].k === 'crew' && !n.ally ? 'Hasn’t looked up' : feeling(n);
   const cls = zed ? '' : n.mode || n.sus > 40 ? 'hot' : n.sus > 14 ? 'wary' : n.ally || n.warm >= 35 ? 'friend' : '';
   const role = p.crew && n.know.name ? `<small>${esc(p.role)}</small>` : '';
-  return `<button type="button" class="person ${cls}" data-do="talk" data-arg="${id}" ${ok ? '' : 'disabled'}><img alt="" src="${face(G, id)}"><span>${esc(cap(nameOf(G, id)))}<small>${ok && !cls && !n.know.name ? 'Talk to them' : mood}</small></span></button>`;
+  return `<button type="button" class="person ${cls}${next ? ' next' : ''}" data-do="talk" data-arg="${id}" ${ok ? '' : 'disabled'}><img alt="" src="${face(G, id)}"><span>${esc(cap(nameOf(G, id)))}<small>${ok && !cls && !n.know.name ? 'Talk to them' : mood}</small></span></button>`;
 }
 export const around = G => {
   const S = G.S, me = S.me, near = Object.keys(S.npc).filter(id => { const n = S.npc[id]; return n.room !== 'ashore' && (me.room ? n.room === me.room : canTalk(G, id)); });
@@ -52,24 +52,30 @@ export const around = G => {
   return near.sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
 };
 
-function bagList(G) {
+function bagList(G, next) {
   const S = G.S, me = S.me, use = b => b.k === 'food' ? 'Eat' : b.k === 'outfit' ? 'Wear' : '';
-  const items = me.bag.map((b, i) => `<li>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : `<span>${esc(b.n)}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind">×</button>`}</li>`).join('');
+  const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : `<span>${esc(b.n)}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind">×</button>`}</li>`).join('');
   return `<h3>Wearing: ${esc(OUTFITS[me.out].n.toLowerCase())}${me.hat ? ', sunhat and dark glasses' : ''}</h3>${items ? `<ul class="bag">${items}</ul>` : ''}<h3>${me.bag.length ? `${me.bag.length} of ${BAG} in your bag` : 'There’s nothing in your bag'}</h3>`;
 }
 
 // How likely something is to come off, in a word.
 const odds = p => p === undefined ? '' : `<em class="o${p >= .7 ? 3 : p >= .5 ? 2 : p >= .32 ? 1 : 0}">${oddsWord(p)}</em>`;
+// The yellow box. Pressing it takes you there, or shows you the button once you're there. It never presses that for you.
+function stepBox(G, s) {
+  const me = G.S.me, on = there(G, s), go = on ? s.tab ? 'Open the Notebook' : '' : me.goal === s.room && me.wp.length ? 'On your way' : 'Take me there';
+  return `<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}</button>`;
+}
 export function herePanel(G, ui) {
-  const S = G.S, me = S.me, [st, cls] = stateLine(G), folk = around(G), acts = actsHere(G);
+  const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), first = (a, is) => a.sort((x, y) => is(y) - is(x)), nextAct = a => a.id === s.act && a.arg === s.arg;
+  const folk = first(around(G), id => id === s.who), acts = first(actsHere(G), nextAct);
   let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><button type="button" class="act" data-do="getup">Get up</button></div>`;
-  else { const s = guide(G); h += `<p class="advice${s.hot ? ' hot' : ''}"><strong>${esc(s.do)}</strong> ${esc(s.why)}</p>`; }
+  else h += stepBox(G, s);
   if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked${ROOMS[me.at].num ? '. You’d need a pass key, or their card' : ', and not with the kind of lock a pass key opens'}.</p>`;
-  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;
-  if (folk.length && !me.asleep) { const max = ui.allFolk ? 99 : 6; h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${folk.slice(0, max).map(id => personRow(G, id)).join('')}${folk.length > max ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - max} more</button>` : ''}</div>`; }
-  return h + bagList(G);
+  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act${nextAct(a) ? ' next' : ''}" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;
+  if (folk.length && !me.asleep) { const max = ui.allFolk ? 99 : 6; h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${folk.slice(0, max).map(id => personRow(G, id, id === s.who)).join('')}${folk.length > max ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - max} more</button>` : ''}</div>`; }
+  return h + bagList(G, s.use ?? (s.act === 'eatitem' ? s.arg : undefined));
 }
 
 export function scenePanel(G) {
@@ -90,7 +96,7 @@ export const sheetHead = t => `<header><h2>${t}</h2><button type="button" class=
 export function placesSheet(G) {
   const S = G.S, row = r => {
     const n = inside(G, r.id).length, here = S.me.room === r.id, locked = r.lock && !canEnter(G, r.id);
-    const sub = here ? 'You’re here' : [locked ? 'Locked' : '', n ? `${n} there` : locked ? '' : 'Empty'].filter(Boolean).join(', ');
+    const sub = here ? 'You’re here' : S.chase && r.hide && !locked && !n ? 'Empty. You can hide here' : [locked ? 'Locked' : '', n ? `${n} there` : locked ? '' : 'Empty'].filter(Boolean).join(', ');
     return `<button type="button" class="${here ? 'here' : ''}" data-do="go" data-arg="${r.id}">${esc(r.num || r.name.replace(/, [AB] Deck$/, ''))}<small>${sub}</small></button>`;
   };
   let h = '';
@@ -153,7 +159,7 @@ export function albumSheet(found) {
   return `${sheetHead('Postcards')}<div class="body"><p>${n ? `You’ve left the ship ${n} of the ${ks.length} ways there are.` : `There are ${ks.length} ways to leave this ship. You get a postcard for each.`}</p><ul class="cards" style="margin-top:13px">${ks.map(k => found[k] ? `<li><strong>${ENDINGS[k].n}</strong>${ENDINGS[k].d}<i>${found[k]}</i></li>` : `<li class="un">${ENDINGS[k].d}</li>`).join('')}</ul></div>`;
 }
 
-export const howSheet = () => `${sheetHead('How it works')}<div class="body"><ul class="dots"><li><b>You’re a stowaway.</b> Do what you came for, then get off at the last port without being caught. The strip at the top says what and by when, and the yellow box says what to do next.</li><li><b>Tap a room to walk there.</b> Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed under the picture, or beside it on a wide screen.</li><li><b>Everybody aboard has a day of their own.</b> They get up, eat, work, go ashore and go to bed, all at once, whether you’re watching or not. Learn when a room is empty.</li><li><b>You need food, sleep and a wash.</b> Run out and you’ll be found on the floor.</li><li><b>People notice things that don’t fit.</b> A bubble over someone’s head is how suspicious they are. When it’s full they’ll come and ask. Have an answer, and remember what you said last time.</li><li><b>What you wear matters.</b> A uniform makes passengers look through you, and makes the people who really wear one look twice.</li><li><b>Friends help.</b> Find out what someone likes and talk about it. They’ll bring you food, lend you a sofa and, if you tell them the truth, lie for you.</li><li><b>The purser is counting.</b> Everything that doesn’t add up goes in his ledger, and the counter at the top creeps from 54 to 55. At 100% he musters everyone and searches the ship.</li></ul></div>`;
+export const howSheet = () => `${sheetHead('How it works')}<div class="body"><ul class="dots"><li><b>You’re a stowaway.</b> Do what you came for, then get off at the last port without being caught. The strip at the top says what and by when, and the yellow box says what to do next. Tap the box and you’ll walk there.</li><li><b>Tap a room to walk there.</b> Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed under the picture, or beside it on a wide screen.</li><li><b>Everybody aboard has a day of their own.</b> They get up, eat, work, go ashore and go to bed, all at once, whether you’re watching or not. Learn when a room is empty.</li><li><b>You need food, sleep and a wash.</b> Run out and you’ll be found on the floor.</li><li><b>People notice things that don’t fit.</b> A bubble over someone’s head is how suspicious they are. When it’s full they’ll come and ask. Have an answer, and remember what you said last time.</li><li><b>What you wear matters.</b> A uniform makes passengers look through you, and makes the people who really wear one look twice.</li><li><b>Friends help.</b> Find out what someone likes and talk about it. They’ll bring you food, lend you a sofa and, if you tell them the truth, lie for you.</li><li><b>The purser is counting.</b> Everything that doesn’t add up goes in his ledger, and the counter at the top creeps from 54 to 55. At 100% he musters everyone and searches the ship.</li></ul></div>`;
 
 export function endSheet(G, first) {
   const S = G.S, o = S.over, e = ENDINGS[o.kind], w = won(S), g = S.goal.id, port = o.port || S.days[S.days.length - 1].port;
