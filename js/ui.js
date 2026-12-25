@@ -7,7 +7,7 @@ import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GR
 import { actsHere, full, BAG, MEALS, wakeTime } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
-import { canTalk, feeling, oddsWord } from './talk.js';
+import { canTalk, feeling, met, oddsWord } from './talk.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = s => s[0].toUpperCase() + s.slice(1), low = s => s[0].toLowerCase() + s.slice(1);
@@ -141,12 +141,13 @@ export function notebook(G, tab, folded) {
   return `${sheetHead('Notebook')}<div class="tabs" role="tablist">${TABS.map(([id, n]) => `<button type="button" role="tab" aria-selected="${id === tab}" data-do="tab" data-arg="${id}">${n}</button>`).join('')}</div><div class="body" role="tabpanel">${body}</div>`;
 }
 const cluesHead = S => S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered';
-// While you're looking for somebody, the clues are at the top, and people are in with whoever else it could or couldn't be.
+// People you've met come before people you've only heard about. While you're looking for somebody, the clues are at the top,
+// and people are in with whoever else it could or couldn't be.
 function peopleTab(G, folded) {
   const S = G.S, g = S.goal, seek = g.clues && !g.done, ids = Object.keys(S.npc).filter(id => { const k = S.npc[id].know; return k.name || k.home || k.job; });
   const clues = seek ? `<details class="fold"${folded ? '' : ' open'}><summary>${cluesHead(S)}</summary>${g.clues.map(c => `<p>${esc(c)}</p>`).join('')}</details>` : '';
   if (!ids.length) return `${clues}<p style="margin-top:12px">You haven’t met anybody yet. What people tell you about themselves goes here, and so does what you’ve told them.</p>`;
-  const rank = id => (S.npc[id].mode ? 500 : 0) + (S.npc[id].ally ? 200 : 0) + S.npc[id].warm + S.npc[id].sus * .4 + (S.npc[id].last || 0) / 1e4;
+  const rank = id => (met(S.npc[id]) ? 1000 : 0) + (S.npc[id].mode ? 500 : 0) + (S.npc[id].ally ? 200 : 0) + S.npc[id].warm + S.npc[id].sus * .4 + (S.npc[id].last || 0) / 1e4;
   const row = (id, note = '') => {
     const p = G.P[id], n = S.npc[id], k = n.know, likes = p.t.filter((_, i) => k['t' + i]).map(t => TOPICS[t].toLowerCase());
     const facts = [p.crew ? p.role : cap(p.d), k.home && p.home && !note.startsWith('From') && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');

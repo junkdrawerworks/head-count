@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, end as end_, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
-import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene } from '../js/talk.js';
-import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson, waysOff } from '../js/goals.js';
+import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
+import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
 import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
@@ -679,4 +679,27 @@ test('a friend never offers you less for liking you more: every favour you’ve 
     }
   }
   assert.ok(most === 4 && folded > 50, `${most}, ${folded}`);
+});
+
+test('hearing about somebody isn’t meeting them: they still introduce themselves, and it’s only then that you’ve met', () => {
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S), told = new Set();
+  // However you came by the name: gossip, serving their table, going through their cabin, or an afternoon folding sheets beside them.
+  const heard = {
+    gossip: (G, i) => { G.S.r = i * 7919; const id = pal(G); beside(G, id); G.S.npc[id].met = G.S.npc[id].know.name = 1; const c = talk(G, id), was = Object.keys(G.S.npc).filter(o => G.S.npc[o].know.name); G.S.tips = Object.keys(TIPS); c.opts.find(o => /Heard anything/.test(o.t)).f(); return Object.keys(G.S.npc).find(o => G.S.npc[o].know.name && !was.includes(o)); },
+    uniform: G => { const id = pal(G); beside(G, id); G.S.me.out = 'steward'; for (let i = 0; i < 2; i++) { G.S.npc[id].know = {}; talk(G, id).opts[0].f(); } G.S.me.out = 'casual'; delete G.S.npc[id].met; G.S.stats.met = 0; return id; },
+    search: G => { const id = pal(G); put(G, 'c' + G.P[id].cabin); ACTS.ransack.done(G); return id; },
+    work: G => { put(G, 'galley'); G.S.me.out = 'cook'; const id = inside(G, 'galley').find(id => G.P[id].crew); ACTS.work.done(G); G.S.me.out = 'casual'; return id; },
+  };
+  for (const [how, f] of Object.entries(heard)) for (let i = 1; i <= (how === 'gossip' ? 60 : 1); i++) {
+    const G = restore(JSON.parse(kept)), S = G.S, id = f(G, i); assert.ok(id, how); const p = G.P[id], n = S.npc[id], met = S.stats.met; told.add(id); assert.ok(n.know.name, how);
+    assert.equal(feeling({ ...n, warm: 0 }), how === 'work' ? 'Barely knows you' : 'Heard about, not met', how); S.t = 1440 + 700; beside(G, id, { warm: 0, hold: 0 });
+    // The Notebook has them, after everybody you've met.
+    const other = Object.keys(S.npc).find(o => o !== id && !S.npc[o].know.name && !G.P[o].crew), html = () => notebook(G, 'people'); S.npc[other].know.name = S.npc[other].met = 1; n.sus = how === 'work' ? 0 : 20; if (how !== 'work') { assert.ok(html().indexOf(G.P[other].n) < html().indexOf(p.n), 'above somebody you’ve met'); assert.match(html(), /Heard about, not met/); } n.sus = 0;
+    const c = talk(G, id); assert.equal(c.text.split('\n')[0], `“${p.hi}”`, `${how}: ${p.n} didn’t say hello`); assert.equal(S.stats.met, met + 1); assert.equal(feeling(n), 'Barely knows you');
+    talk(G, id); assert.equal(S.stats.met, met + 1, 'met twice'); assert.notEqual(talk(G, id).text, `“${p.hi}”`);
+  }
+  assert.ok(told.size > 15, `${told.size}`);
+  // The yellow box counts the people you haven't met, and not the ones you have.
+  const G = restore(JSON.parse(kept)), S = G.S; Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); S.flags.passkey = 1; S.id = { n: 'x', cabin: 301 }; put(G, 'laundry'); let s = guide(G); assert.equal(s.id, 'meet'); const k = +s.do.match(/There are (\d+) people there you haven’t met\.$/)[1], ids = inside(G, s.room);
+  for (const id of ids.slice(0, 3)) S.npc[id].met = 1; G.hint = null; assert.ok(guide(G).do.includes(`There are ${k - 3} people`), guide(G).do); for (const id in S.npc) S.npc[id].met = 1; G.hint = null; assert.match(guide(G).do, /There’s somebody there you don’t know much about\.$/);
 });

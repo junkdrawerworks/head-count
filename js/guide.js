@@ -8,7 +8,7 @@ import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, OFF, PORTER } from './goals.js';
-import { gangwayScene, canTalk } from './talk.js';
+import { gangwayScene, canTalk, met } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
 import { reason } from './noticed.js';
 
@@ -183,8 +183,8 @@ function meet(G, why) {
   const S = G.S, me = S.me; if (!pax(S)) return civvies(G);
   const here = me.room ? inside(G, me.room).filter(id => unmet(G, id) && !chatted(G, id) && canTalk(G, id)).sort((a, b) => Math.abs(S.npc[a].x - me.x) - Math.abs(S.npc[b].x - me.x))[0] : null;
   if (here) return { who: here, do: `Tap ${whom(G, here)} and talk. Ask “Where’s home?” and “What do you do?”`, why };
-  const n = r => inside(G, r).filter(id => unmet(G, id) && !chatted(G, id)).length, r = CHAT.filter(r => r !== me.room && !wary(G, r) && !(r === 'theatre' && hour(S) >= 20.5 && hour(S) < 22)).sort((a, b) => n(b) - n(a) || walk(G, a) - walk(G, b))[0], k = n(r);
-  return k ? { room: r, some: 1, do: `Go to ${the(r)}. ${k > 1 ? `There are ${k} people` : 'There’s somebody'} there you haven’t met.`, why } : null;
+  const n = r => inside(G, r).filter(id => unmet(G, id) && !chatted(G, id)).length, r = CHAT.filter(r => r !== me.room && !wary(G, r) && !(r === 'theatre' && hour(S) >= 20.5 && hour(S) < 22)).sort((a, b) => n(b) - n(a) || walk(G, a) - walk(G, b))[0], k = inside(G, r).filter(id => unmet(G, id) && !met(S.npc[id])).length;
+  return n(r) ? { room: r, some: 1, do: `Go to ${the(r)}. ${k > 1 ? `There are ${k} people` : 'There’s somebody'} there you ${k ? 'haven’t met' : 'don’t know much about'}.`, why } : null;
 }
 // Somebody whose subject you know, in a room you can walk into.
 function friend(G) {

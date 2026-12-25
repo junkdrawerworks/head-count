@@ -16,7 +16,9 @@ const clamp = p => Math.max(.02, Math.min(.98, p));
 const warm = (n, d) => { n.warm = Math.max(0, Math.min(100, n.warm + d)); };
 const calm = (n, to = 0) => { n.sus = Math.min(n.sus, to); };
 const first = p => /^(Sister|Colonel|Captain|Dr\.|Old|Little|Big|Staff)/.test(p.n) ? p.n : p.n.split(' ')[0];
-export const feeling = n => n.ally ? 'Knows the truth, and is on your side' : n.warm >= 60 ? 'A friend' : n.warm >= 35 ? 'Likes you' : n.warm >= 15 ? 'On nodding terms' : n.know.name ? 'Barely knows you' : 'Stranger';
+// You can know who somebody is without ever having said a word to them. Working beside them counts.
+export const met = n => !!(n.met || n.worked);
+export const feeling = n => n.ally ? 'Knows the truth, and is on your side' : n.warm >= 60 ? 'A friend' : n.warm >= 35 ? 'Likes you' : n.warm >= 15 ? 'On nodding terms' : met(n) ? 'Barely knows you' : n.know.name ? 'Heard about, not met' : 'Stranger';
 const isCrewNow = S => OUTFITS[S.me.out].k === 'crew';
 
 export function canTalk(G, id) {
@@ -161,10 +163,10 @@ export function talk(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   if (n.mode === 'report') return intercept(G, id);
   if (n.mode === 'approach' || (n.sus >= 70 && S.t > n.cool && !n.ally)) return challenge(G, id);
-  const c = { left: 3 + (n.warm > 40 ? 1 : 0), n: 0 }, fresh = !n.know.name;
+  const c = { left: 3 + (n.warm > 40 ? 1 : 0), n: 0 }, fresh = !n.met;
   n.hold = S.t + 2; n.spoke = S.t;
   let text = fresh ? '“' + p.hi + '”' : '“' + pick(S, n.warm >= 30 ? AGAIN : COOLER) + '”';
-  if (fresh) { n.know.name = 1; S.stats.met++; if (p.crew || p.cabin === null) n.know.job = 1; }
+  if (fresh) { n.met = n.know.name = 1; S.stats.met++; if (p.crew || p.cabin === null) n.know.job = 1; }
   if (isCrewNow(S) && !p.crew) text = pick(S, ['They hold out an empty glass without looking up.', '“Oh, good. Could we get another chair?”', 'They carry on talking as if you were a lamp.']);
   const l = S.lost.find(l => l.who === id && l.got !== 2);
   if (l && !isCrewNow(S) && n.warm >= 15 && !l.asked) { l.asked = 1; text += `\n“${LOST.find(x => x.id === l.id).ask}”`; }
