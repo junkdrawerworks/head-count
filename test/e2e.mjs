@@ -77,6 +77,14 @@ await scene({ t: 1440 + 660, me: { food: 20 } }); await until(async () => /^Pres
 await scene({ t: 1440 + 690, me: { food: 59, hidden: true }, goal: 'passage', room: 'bag' }); await page.evaluate(() => { headcount.G.S.stats.met = 20; headcount.G.S.id = { n: headcount.G.S.noshow.n, cabin: headcount.G.S.noshow.cabin }; headcount.refresh(true); });
 assert.match(await page.textContent('.step'), /Press “Wait an hour”/); assert.ok(await page.isVisible('#wait.next')); await tap('#wait'); await until(async () => await page.textContent('#wait') === 'Wait an hour', 15000, 'never stopped waiting'); assert.ok(await S('S.t') < 1440 + 735, 'waited straight through the start of lunch');
 
+// However busy the day, the purser's page fits, with what he makes of it and the button in view.
+for (const [width, height, n] of [[360, 640, 10], [390, 664, 10], [390, 844, 16], [844, 390, 10], [360, 640, 1]]) {
+  await page.setViewportSize({ width, height }); await scene({ t: 1440 + 1379, room: 'bag', goal: 'passage', me: { hidden: true } }); await page.evaluate(n => { const { G, evidence } = headcount; G.S.lastAudit = G.S.t - 1; for (let i = 0; i < n; i++) evidence(G, 3, 'Theo Blum, 312: a person in day clothes who couldn’t say where they belonged.'); }, n);
+  await until(() => page.isVisible('.ledger'), 9000, 'no page'); await page.waitForTimeout(200); const m = await page.evaluate(() => { const at = q => document.querySelector(q).getBoundingClientRect(), d = at('#sheet'), p = document.querySelector('.page'); return { in: ['.sheet .big', '.sum'].every(q => at(q).bottom <= d.bottom && at(q).top >= at('.page').top), screen: d.bottom <= innerHeight && d.top >= 0, scrolls: p.scrollHeight > p.clientHeight + 1, lines: document.querySelectorAll('.ledger li').length }; });
+  assert.deepEqual(m, { in: true, screen: true, scrolls: n > 1, lines: n }, `${n} entries at ${width} by ${height}`); await fits('a long purser’s page'); await settle(); await tap('.sheet .big');
+}
+await page.setViewportSize({ width: 390, height: 844 });
+
 // A tap on its way to something else, as a question comes up, isn't your answer. Nor is a finger that was already down, or a number.
 const comes = () => page.evaluate(() => { const { G } = headcount, m = G.S.me; m.wp = []; Object.assign(G.S.npc.dragan, { room: m.room, d: m.d, x: m.x + 18, lane: m.lane, wp: [], mode: 'approach', since: G.S.t, follow: 0, hold: 0, sus: 90, cool: 0 }); return new Promise(ok => { const look = () => G.scene ? ok(G.scene.text) : requestAnimationFrame(look); look(); }); });
 const said = () => page.evaluate(() => headcount.G.scene?.text ?? null);

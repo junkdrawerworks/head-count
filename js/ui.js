@@ -147,11 +147,11 @@ function countTab(G) {
   return `<h3>${LEVELS[lv].n}</h3><p>${LEVELS[lv].d}</p><p class="quiet" style="margin-top:6px">The purser is ${Math.round(S.count)}% sure there’s one more person aboard than there should be. At 100% he musters the ship and searches it. It fades a little on nights when nothing new turns up.</p>${S.ledger.length ? Object.keys(byDay).sort((a, b) => b - a).map(d => `<h3>Day ${+d + 1}</h3><ul class="lines">${byDay[d].slice().reverse().map(e => `<li class="${e.n < 0 ? 'off' : ''}"><time>${clock(e.t)}</time><span>${esc(e.text)}</span><b>${e.n > 0 ? '+' : '−'}${Math.abs(Math.round(e.n))}</b></li>`).join('')}</ul>`).join('') : '<p style="margin-top:12px">Nothing in his ledger so far.</p>'}`;
 }
 
-// The purser's page, last thing at night.
+// The purser's page, last thing at night. The list scrolls if it's been a busy day; what he makes of it is always in view.
 export function auditSheet(G) {
   const S = G.S, es = S.ledger.filter(e => e.t > (S.lastAudit ?? 0) && e.t <= S.t), sum = es.reduce((n, e) => n + e.n, 0);
   const verdict = ['“Fifty-four,” he writes, and underlines it.', '“Fifty-four,” he writes. Then he counts it again.', '“Fifty-four,” he writes. Then, in pencil, very small: “55?”', '“FIFTY-FIVE,” he writes, and presses so hard that it goes through to tomorrow.'][level(S)];
-  return `${sheetHead('Meanwhile, in the Purser’s Office')}<div class="page"><ul class="ledger body">${es.length ? es.map(e => `<li><span>${esc(e.text)}</span><b>${e.n > 0 ? '+' : '−'}${Math.abs(Math.round(e.n))}</b></li>`).join('') : '<li><span>Day ' + dayNo(S) + '. Nothing out of place.</span><b>0</b></li>'}${S.auditNote ? `<li><span class="note">${esc(S.auditNote)}</span><b></b></li>` : ''}<li class="sum"><span>${verdict}</span><b>${Math.round(S.count)}%</b></li></ul></div><footer><button type="button" class="big" data-do="close">Good night, Mr. Finch</button></footer>`;
+  return `${sheetHead('Meanwhile, in the Purser’s Office')}<div class="page"><ul class="ledger body">${es.length ? es.map(e => `<li><span>${esc(e.text)}</span><b>${e.n > 0 ? '+' : '−'}${Math.abs(Math.round(e.n))}</b></li>`).join('') : '<li><span>Day ' + dayNo(S) + '. Nothing out of place.</span><b>0</b></li>'}${S.auditNote ? `<li><span class="note">${esc(S.auditNote)}</span><b></b></li>` : ''}</ul></div><footer><p class="sum"><span>${verdict}</span><b>${Math.round(S.count)}%</b></p><button type="button" class="big" data-do="close">Good night, Mr. Finch</button></footer>`;
 }
 
 export const overLine = old => `You have a voyage on day ${dayNo(old)}. Slipping aboard again ends it.`;
