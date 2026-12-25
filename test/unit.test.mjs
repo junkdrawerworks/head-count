@@ -606,7 +606,7 @@ test('each clue says how to check it, and the letter and the receipt open the pa
     if (goal === 'letter') assert.match(chips(G).find(c => /The letter/.test(c)), /data-do="why"><em>Read<\/em> The letter<\/button><\/li>/);
     skip(G, 1440 + 700); const n = S.npc[w.id]; put(G, 'library');
     // The box, in a room with somebody you haven't met, asks only what the clues can use.
-    { for (const id in S.npc) Object.assign(S.npc[id], { room: 'dining', d: 4, sus: 0, mode: null }); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], hold: S.t + 60 }); G.hint = null; assert.match(advice(G), goal === 'ring' ? /and talk\. Ask “Where’s home\?”, and find what they like to talk about\./ : /and talk\. Ask “Where’s home\?” and “What do you do\?”/); }
+    { for (const id in S.npc) Object.assign(S.npc[id], { room: 'dining', d: 4, sus: 0, mode: null }); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], hold: S.t + 60 }); G.hint = null; assert.match(advice(G), goal === 'ring' ? /and talk\. Ask “Where’s home\?”, then “Talk about…” until you find what they like\./ : /and talk\. Ask “Where’s home\?” and “What do you do\?”/); }
     Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 30, told: 'vague', what: 'sit', pose: 'sit' }); let c = talk(G, w.id); for (const q of asks) { assert.equal(c.opts.filter(o => asks.includes(o.t)).map(o => o.t).join(), q); c = c.opts.find(o => o.t === q).f(); }
   }
   // Go to… says whose cabin it is, once you know both.
@@ -931,6 +931,15 @@ test('a conversation says what you’re after, how long they’ll stay, and whet
   const G = restore(JSON.parse(kept)), S = G.S, id = pal(G), n = beside(G, id); S.me.out = 'steward'; assert.equal(talk(G, id).hint, ''); S.me.out = 'casual'; n.used = [...G.P[id].t]; assert.equal(talk(G, id).hint, 'They’ve time for 3 more.');
   // Giving back what they'd lost is the rightest thing of all. Going into the favours and out again isn't.
   const l = S.lost.find(l => !G.P[l.who].kid); S.t = 1440 + 990; S.me.neat = 40; beside(G, l.who, { warm: 40 }); S.me.bag = [{ k: 'lost', id: l.id, n: 'It' }]; l.got = 1; const c = talk(G, l.who).opts[0].f(); assert.ok(c.heart); assert.ok(!c.opts.find(o => o.t === 'Ask a favour').f().opts.at(-1).f().heart);
+});
+
+test('the box says how a friend is made, and a player who does only that makes one', () => {
+  // The words are the ones on the buttons. With the letter still to deliver, what somebody does is a clue, so it asks that.
+  for (const goal of ['passage', 'letter', 'ring', 'log']) for (const done of [false, true]) {
+    const G = fresh({ goal, voyage: 'cruise' }), S = G.S; skip(G, 1440 + 700); Object.assign(S.goal, { done, shots: { control: 1, bridge: 1, capt: 1 } }); S.id = { n: 'x', cabin: 301 }; for (const id in S.npc) Object.assign(S.npc[id], { room: 'dining', d: 4, sus: 0, mode: null, know: {} }); S.me.bag.push({ k: 'passkey', n: 'Pass key' }); const id = pal(G); beside(G, id); G.hint = null; const s = guide(G), c = talk(G, id), can = c.opts.map(o => o.t).join();
+    assert.equal(s.who, id, s.do); if (goal === 'letter' && !done) assert.match(s.do, /and talk\. Ask “Where’s home\?” and “What do you do\?”$/); else { assert.match(s.do, /and talk\. Ask “Where’s home\?”, then “Talk about…” until you find what they like\.$/); assert.match(can, /Talk about /); assert.match(c.hint, /^Find something they like to talk about\./); } assert.match(can, /“Where’s home\?”/);
+  }
+  for (const [voyage, few] of [['weekend', 1], ['cruise', 5]]) { let n = 0; for (let i = 1; i <= 6; i++) { const { G } = play({ seed: i * 13 + 7, voyage, goal: 'passage', style: 'box' }); n += Object.keys(G.S.npc).some(id => !G.P[id].crew && G.S.npc[id].warm >= 60); } assert.ok(n >= few, `${voyage}: a friend in ${n} of 6`); }
 });
 
 test('something somebody’s lost is written down when they tell you, and nobody’s named who hasn’t', () => {

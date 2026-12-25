@@ -143,6 +143,7 @@ function searcher(G) {
   if (me.room !== room) { if (me.goal !== room || !me.wp.length) goTo(G, room); return tick(G, .5); }
   if (me.wp.length || !doit(G, 'ransack')) tick(G, .5);
 }
+// Asks what the box says to ask: where home is, and what they do if that's a clue, and then one subject after another.
 function boxOpt(G) {
   const { tense, who } = G.scene, opts = G.scene.opts.filter(o => !o.off), S = G.S, f = re => opts.find(o => re.test(o.t));
   G.turns = (G.turns || 0) + 1;
@@ -151,7 +152,7 @@ function boxOpt(G) {
   if (f(/this is for you/) && fits(G).includes(who)) return f(/this is for you/);
   if (tense || opts.some(o => o.p && !/truth|ring from/.test(o.t))) return opts.filter(o => !/truth|ring from my/.test(o.t) || o.p > .8).sort((a, b) => best(b) - best(a))[0];
   if (S.told && f(new RegExp(`^“${S.told}`))) return f(new RegExp(`^“${S.told}`));
-  return f(/^“\d/) || f(/Is this yours/) || opts.find(o => /truth/.test(o.t) && o.p > .8) || opts.find(o => /^You know/.test(o.s || '')) || f(/Where’s home/) || f(/What do you do/) || (S.goal.id !== 'passage' && opts.find(o => o.topic)) || opts.find(o => o.bye) || opts[opts.length - 1];
+  return f(/^“\d/) || f(/Is this yours/) || opts.find(o => /truth/.test(o.t) && o.p > .8) || opts.find(o => /^You know/.test(o.s || '')) || f(/Where’s home/) || S.goal.id === 'letter' && !goalDone(S) && f(/What do you do/) || opts.find(o => o.topic) || opts.find(o => o.bye) || opts[opts.length - 1];
 }
 
 export function play({ seed, voyage, goal, style, max = 15000, check }) {
