@@ -96,6 +96,12 @@ for (const [width, height] of [[390, 844], [390, 664], [360, 640]]) {
   await scene({ t: 1440 + 660, me: { food: 20 } }); await tap('#pause'); assert.deepEqual(await under(), ok('use'), `the sandwich at ${width} by ${height}`);
 }
 await page.setViewportSize({ width: 390, height: 844 });
+// All the way there the box stays where it is, and the line over it is one line, whichever way you go.
+for (const [width, height] of [[390, 844], [360, 640], [844, 390]]) for (const [from, to] of [['bag', 'lido'], ['library', 'linen3'], ['engine', 'capt']]) {
+  await page.setViewportSize({ width, height }); await scene({ room: from, me: { food: 90 } }); await tap('#pause');
+  const seen = await page.evaluate(to => { const { G, go, tick, refresh } = headcount, S = G.S, at = {}; for (const id in S.npc) S.npc[id].room = 'ashore'; go(to); for (let i = 0; i < 400 && S.me.wp.length; i++) { tick(G, .25); G.scene = null; refresh(true); if (S.me.wp.length) at[document.querySelector('.step').getBoundingClientRect().top] = document.querySelector('.panel h2').textContent; } return { at, there: S.me.room || S.me.at }; }, to);
+  assert.equal(seen.there, to); assert.equal(Object.keys(seen.at).length, 1, `the box moved on the way from ${from} to ${to}, at ${width}: ${JSON.stringify(seen.at)}`);
+}
 // “Go to…” opens at the room the box means, marked, wherever that is on the list, or at the one you're in.
 for (const [width, height] of [[360, 640], [390, 844], [844, 390]]) for (const [room, at, o, means] of [['library', 1440 + 768, {}, 'lido'], ['library', 1440 + 840, { neat: 20, food: 90 }, 'spa'], ['library', 1440 + 1380, { food: 90, rest: 30, card: 1 }, 'card'], ['bag', 1440 + 768, { hidden: true, food: 90, card: 1 }, null]]) {
   await page.setViewportSize({ width, height }); await scene({ t: at, room, goal: 'passage', me: { food: 41, rest: 70, neat: 83, ...o } }); if (o.card) await page.evaluate(() => { const { S } = headcount.G; S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; S.stats.met = 12; headcount.G.hint = null; headcount.refresh(true); }); await tap('#pause'); await tap('[data-do=places]');

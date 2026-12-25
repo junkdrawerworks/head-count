@@ -27,7 +27,7 @@ export function whereName(G) {
   if (me.room) return ROOMS[me.room].name;
   if (me.at) return `Outside ${ROOMS[me.at].num ? 'cabin ' + ROOMS[me.at].num : 'the ' + ROOMS[me.at].name}`;
   if (me.d % 1) return 'On the stairs';
-  return `${DECK_NAMES[Math.round(me.d)]}, in the passage`;
+  return DECK_NAMES[Math.round(me.d)];
 }
 export const dayAndTime = S => `${dayName(S)}, ${clock(S.t)}`;
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -37,9 +37,11 @@ function stateLine(G) {
   if (me.asleep) return ['Asleep', ''];
   if (me.hidden) { const n = inside(G, me.room).filter(id => awake(S, S.npc[id])).length; return [n ? `Hidden. ${plural(n, 'person is', 'people are')} in the room with you` : 'Hidden, and nobody’s about', '']; }
   const worst = Math.max(0, ...watchers(G).map(id => S.npc[id].ally ? 0 : S.npc[id].sus));
-  if (me.wp.length && me.goal) return [`On your way to ${the(me.goal)}`, ''];
+  // The heading's the deck and this is the rest of it, a line each, so that the yellow box stays where it is all the way there.
+  const passage = !me.room && !me.at && !(me.d % 1);
+  if (me.wp.length && me.goal) { const way = `n your way to ${the(me.goal).replace(/ on [AB] Deck$/, '')}`; return passage ? [`o${way}`, '', 'In the passage, '] : [`O${way}`, '']; }
   if (me.room && darkRoom(S, me.room)) return [`${S.dark > S.t ? 'The lights are out' : 'It’s dark'}. Nobody can see you`, ''];
-  const off = outOfPlace(S) ? `${outOfPlace(S)}. ` : '';
+  const off = `${passage ? 'In the passage. ' : ''}${outOfPlace(S) ? `${outOfPlace(S)}. ` : ''}`;
   if (!w) return [`${off}Nobody can see you`, ''];
   return [`${off}${plural(w, 'person', 'people')} can see you${worst > 45 ? ', and somebody’s staring' : worst > 20 ? ', and you’ve been noticed' : ''}`, worst > 45 ? 'seen' : ''];
 }
@@ -113,14 +115,14 @@ export const namedHere = (G, s) => s.who && there(G, s) && around(G).includes(s.
 // data-live marks the few words that change from one minute to the next: app.js changes those where they are, and leaves
 // the rest of the panel alone.
 export function herePanel(G, ui) {
-  const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), up = namedHere(G, s), bag = up ? undefined : s.use ?? (s.act === 'eatitem' ? s.arg : undefined);
+  const S = G.S, me = S.me, [st, cls, lead] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), up = namedHere(G, s), bag = up ? undefined : s.use ?? (s.act === 'eatitem' ? s.arg : undefined);
   const folk = ui.folk || around(G).filter(id => id !== up), all = actsHere(G), next = !up && bag === undefined && s.do && there(G, s) && all.find(a => a.id === s.act && a.arg === s.arg), acts = all.filter(a => a !== next);
   const actRow = a => `<button type="button" class="act${a === next ? ' next' : ''}" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}><span>${esc(a.label)}${a.cost && (ui.counted ?? S.ledger.length) ? ` <b title="What it adds to the purser’s count">+${a.cost}</b>` : ''}</span><small data-live="${a.id}${a.arg ?? ''}">${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`;
   const item = me.bag[bag], named = up ? personRow(G, up, true) : item ? `<button type="button" class="act next" data-do="use" data-arg="${bag}"><span>${item.k === 'food' ? 'Eat' : 'Wear'} ${esc(item.n)}</span><small>From your bag</small></button>` : next ? actRow(next) : '';
   const no = me.wp.length || me.busy || me.asleep || me.hidden ? '' : shut(G);
   // Why you've stopped at a door is the first thing you'd ask, so it comes before who can see you there.
   const locked = me.at && !canEnter(G, me.at) ? `It’s locked. ${ROOMS[me.at].num ? 'You’d need a pass key, or their card.' : `An officer’s key ring opens it. ${S.tips.includes('sauna') ? 'Staff Captain Vane leaves his in the Spa from about 17:15 to 18:00.' : 'Officers carry them.'}`}` : '';
-  let h = `<h2>${esc(whereName(G))}</h2>${locked ? `<p class="state locked">${locked}</p>` : ''}<p class="state ${cls}" data-live="seen">${esc(st)}</p>${no ? `<p class="state">${esc(no)}</p>` : ''}`;
+  let h = `<h2>${esc(whereName(G))}</h2>${locked ? `<p class="state locked">${locked}</p>` : ''}<p class="state ${cls}" data-live="seen">${lead ? `<span class="lead">${lead}</span>` : ''}${esc(st)}</p>${no ? `<p class="state">${esc(no)}</p>` : ''}`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><p>${esc(sleeping(G)[0])}</p><button type="button" class="act" data-do="getup">Get up</button>${sleeping(G)[1] ? `<p>${esc(sleeping(G)[1])}</p>` : ''}</div>`;
   else h += stepBox(G, s, named, ui.ticked);
