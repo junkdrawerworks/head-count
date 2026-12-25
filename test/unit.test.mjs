@@ -385,7 +385,7 @@ test('the ways out through the hold say how likely they are, and the trunk is th
 test('lying down says when you’d wake, and says so when that’s too late', () => {
   for (const [rest, food, room] of [[20, 80, 'bag'], [60, 80, 'linen3'], [30, 14, 'stores'], [0.5, 90, 'engine']]) {
     const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1330); put(G, room); Object.assign(S.me, { rest, food }); for (const id in S.npc) S.npc[id].room = S.npc[id].room === room ? null : S.npc[id].room;
-    const says = wakesAt(G); assert.match(actsHere(G).find(a => a.id === 'sleep').sub, /Until about \d+:\d\d$/); start(G, 'sleep'); while (S.me.asleep && S.t < says + 60) { tick(G, 1); G.scene = null; }
+    const says = wakesAt(G); assert.match(actsHere(G).find(a => a.id === 'sleep').sub, /Until about \d+:\d\d(\. You’ll wake up grubbier)?$/); start(G, 'sleep'); while (S.me.asleep && S.t < says + 60) { tick(G, 1); G.scene = null; }
     assert.ok(Math.abs(S.t - says) <= 2, `${room}: said ${says}, woke at ${S.t}`);
   }
   const G = fresh(), S = G.S; put(G, 'bag'); const sub = (t, rest) => { S.t = t; S.me.rest = rest; return actsHere(G).find(a => a.id === 'sleep').sub; };
@@ -875,4 +875,23 @@ test('a room says when it’s crew only, shut, or has a tray outside, before you
   { let G = at('lobby', 15, {}, ['bea']); assert.equal(shutLine(G), 'Nobody’s on the desk. Bea’s on it from 18:00 until 22:00.'); G = at('lobby', 15, { id: { n: 'x', cabin: G0.S.noshow.cabin } }); assert.equal(shutLine(G), ''); G = at('lobby', 19); Object.assign(G.S.npc.bea, { room: 'lobby', what: 'desk' }); assert.equal(shutLine(G), ''); for (const [d, h] of [[3, 23], [4, 7]]) { G = at('lobby', 0, {}, ['bea']); G.S.t = d * 1440 + h * 60; assert.equal(shutLine(G), 'Nobody’s on the desk.'); } }
   // The list again: what's on, until when, unless you've had it; and trays.
   { const G = at('library', 13), S = G.S; assert.match(tile(G, 'lido'), /^Lunch until 14:30/); S.used.buffetlunch = 1; assert.doesNotMatch(tile(G, 'lido'), /Lunch/); S.t = 1440 + 11 * 60; delete S.used.buffetlunch; assert.doesNotMatch(tile(G, 'lido'), /until/); S.trays = { 303: 'Half a sandwich' }; assert.match(tile(G, 'c303'), /[Tt]ray outside/); assert.doesNotMatch(tile(G, 'c304'), /tray/i); }
+});
+
+test('small lines agree with what’s on the screen: Keith, sleeping where you can be seen or in a wardrobe, and grime', () => {
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 840); const kept = JSON.stringify(G0.S), again = () => restore(JSON.parse(kept));
+  // “Keith’s right there”, only if he is.
+  const said = where => { const all = new Set(); for (let i = 1; i < 120; i++) { const G = again(), S = G.S; S.r = i * 7919; S.me.out = 'steward'; put(G, 'laundry'); Object.assign(S.npc.keith, { room: where === 'here' ? 'laundry' : where === 'asleep' ? 'k12' : where, arrived: true, what: where === 'asleep' ? 'asleep' : 'work', pose: where === 'asleep' ? 'lie' : 'stand', wp: [] }); const c = challenge(G, 'odette').opts.find(o => /covering for Keith/.test(o.t)).f(); if (/Keith/.test(c.text) && S.npc.odette.mode === 'report') all.add(c.text); } return [...all]; };
+  assert.deepEqual(said('here'), ['“Keith’s right there.”']); assert.deepEqual(said('mess'), ['“Keith’s on shift. I just saw him.”']); for (const w of ['asleep', 'ashore']) assert.deepEqual(said(w), ['“Nobody told me Keith was off.”']);
+  // Sleep's no more use than Hide with somebody looking, except in a cabin, where it's your bed or theirs.
+  const sleepIn = (room, o = {}) => { const G = again(), S = G.S; for (const n of Object.values(S.npc)) if (n.room === room) n.room = 'sun'; put(G, room); Object.assign(S.me, { rest: 40, food: 90, neat: 90, ...o }); if (o.who) Object.assign(S.npc[o.who], { room, d: S.me.d, x: S.me.x + 20, wp: [], what: 'work', pose: 'stand' }); return [G, actsHere(G).find(a => a.id === 'sleep')]; };
+  for (const room of ['bag', 'linen3', 'stores', 'laundry', 'engine', 'k10']) { let [G, a] = sleepIn(room); assert.ok(!a.off, room); [G, a] = sleepIn(room, { who: 'santos' }); assert.ok(a.off, room); assert.equal(a.sub, 'Someone’s watching'); if (room !== 'k10') assert.equal(actsHere(G).find(a => a.id === 'hide').sub, 'Someone’s watching'); }
+  { const [, a] = sleepIn('c303', { who: 'santos' }); assert.ok(!a.off); }
+  // Out of the wardrobe, and then to bed. Not with somebody in the room.
+  { const [G, a] = sleepIn('c303', { hidden: true }); assert.ok(!a.off); start(G, 'sleep'); assert.ok(G.S.me.asleep && !G.S.me.hidden, 'in the wardrobe and in the bed'); }
+  { const [G, a] = sleepIn('c303', { hidden: true, who: 'santos' }); assert.ok(a.off); assert.equal(a.sub, 'Someone’s in here'); const [B, b] = sleepIn('bag', { hidden: true, who: 'santos' }); assert.ok(!b.off); start(B, 'sleep'); assert.ok(B.S.me.asleep && B.S.me.hidden); }
+  // Where it's dirty, it says so before you lie down, and the first time it's got to you.
+  for (const [room, dirty] of [['bag', 1], ['boat', 1], ['engine', 1], ['linen3', 0], ['laundry', 0], ['c303', 0]]) {
+    const [G, a] = sleepIn(room), S = G.S; assert.equal(/\. You’ll wake up grubbier$/.test(a.sub), !!dirty, a.sub); start(G, 'sleep'); const was = S.me.neat; for (let i = 0; i < 40 && S.me.asleep; i++) { for (const n of Object.values(S.npc)) { n.sus = 0; if (n.mode) n.mode = null; if (n.room === room) n.room = 'sun'; } tick(G, 10); G.scene = null; } assert.equal(S.me.neat < was - 5, !!dirty, `${room}: ${was - S.me.neat}`);
+    const [B] = sleepIn(room, { neat: 45.1, hidden: room !== 'c303' }), lines = () => B.out.splice(0).filter(e => /It’s grimy/.test(e.text || '')).map(e => e.text); lines(); const speed = () => { const n = B.S.me.neat; tick(B, 5); B.scene = null; return n - B.S.me.neat; }; const got = speed(); assert.deepEqual(lines(), dirty ? ['It’s grimy in here. You get scruffy three times as fast.'] : []); if (dirty) { B.S.me.neat = 46; tick(B, 30); assert.deepEqual(lines(), [], 'said it twice'); put(B, 'library'); assert.ok(Math.abs(got / speed() - 3) < .1); }
+  }
 });

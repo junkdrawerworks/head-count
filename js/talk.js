@@ -86,7 +86,7 @@ export function challenge(G, id, why) {
   const kind = ASK[why] ? why : (theirs ? 'cabin' : !p.crew ? 'pax' : p.sec ? 'security' : crewMe && own ? dept : crewMe && p.dept === 'officer' ? 'zone' : room && ['crew', 'galley', 'engine', 'office', 'bridge'].includes(room.zone) ? 'zone' : crewMe ? (ASK[dept] ? dept : 'zone') : 'security');
   const asks = !n.spoke && n.challenged < 2 ? kind : kind === 'security' ? 'again' : kind === 'pax' ? typeof n.told === 'number' ? 'told' : 'met' : kind;
   const drag = p.strict * .12 + lv * .07 + (me.neat < 40 ? .14 : 0) + (n.challenged - 1) * .13 + (why === 'muster' ? .22 : 0) + (theirs ? .12 : 0) - n.warm * .003;
-  const opts = [], used = n.usedLine = n.usedLine || {};
+  const opts = [], used = n.usedLine = n.usedLine || {}, keith = S.npc.keith;
   const win = (text, after) => { calm(n, 18); n.saw = null; n.cool = S.t + 280; n.seen[0] *= .15;  n.hold = S.t + 1; S.stats.stories++; after?.(); return { who: id, text, opts: [{ t: me.busy ? 'Carry on eating' : 'Go', f() {} }] }; };
   const lose = text => { const hint = stopBusy(G, 1); n.hold = 0; if (p.sec) return caughtScene(G, id, 'card', text); n.sus = 100; startReport(G, id); return { who: id, text, hint, opts: [{ t: 'Say nothing', s: 'They walk off, quickly', f() {} }] }; };
   const roll = (o, base, yes, no, after) => { const p = clamp(base - drag); opts.push({ ...o, p, f: () => { if (o.key) used[o.key] = 1; return chance(S, p) ? win(pick(S, yes), after) : lose(pick(S, no)); } }); };
@@ -96,7 +96,7 @@ export function challenge(G, id, why) {
   else if (card && !crewMe) roll({ t: 'Show the card you’ve borrowed', s: card.n, key: 'card' + card.cabin }, .92 - (p.crew && p.rank >= 1.5 ? .16 : 0) - (n.know.cabin ? 0 : 0), ['It’s barely a glance. “Thank you.”'], ['“That’s odd. I had breakfast with them this morning.”']);
   if (crewMe) {
     if (!used.fresh) roll({ t: `“I’m new. Mr. Santos took me on at ${START_PORT}.”`, key: 'fresh' }, id === 'santos' ? .02 : .82 - (own ? .16 : 0) - (p.rank >= 1.5 ? .1 : 0), ['“He never tells us anything. Well. Welcome aboard. It doesn’t get better.”', '“Another one. All right. Don’t touch the big tap.”'], [`“That’s funny. I was with Mr. Santos at ${START_PORT}.”`, '“Did he. I’ll ask him.”']);
-    if (!used.cover) roll({ t: '“I’m covering for Keith.”', key: 'cover' }, id === 'keith' ? .01 : .68, ['A long sigh. “Somebody always is.”', '“Course you are. Tell him he owes me a shift.”'], id === 'keith' ? ['“I’m Keith.”'] : ['“Keith’s right there.”']);
+    if (!used.cover) roll({ t: '“I’m covering for Keith.”', key: 'cover' }, id === 'keith' ? .01 : .68, ['A long sigh. “Somebody always is.”', '“Course you are. Tell him he owes me a shift.”'], [id === 'keith' ? '“I’m Keith.”' : !awake(S, keith) || ['ashore', G.P.keith.bed].includes(keith.room) ? '“Nobody told me Keith was off.”' : keith.room && keith.room === me.room ? '“Keith’s right there.”' : '“Keith’s on shift. I just saw him.”']);
     roll({ t: 'Pick something up and keep walking', s: 'Works on most people, for a while' }, .5 - n.challenged * .06, ['They watch you go, and then somebody calls them, and they forget.'], ['“Oi. Put the lamp down.”']);
   } else {
     // A cabin number. Whether it holds depends on who's asking and who's really in there.

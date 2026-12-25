@@ -477,6 +477,8 @@ export function stopBusy(G, refused) {
   if (a?.ask && refused) return a.refused(G);
   const sat = b.total - b.left; if (a?.ask && b.asked) a.done(G, b.arg, b.at ?? G.S.t - sat, sat / b.total);
 }
+// Where you get dirty just by being there.
+export const GRIMY = ['engine', 'boat', 'bag'];
 function needs(G, dt) {
   const S = G.S, me = S.me, h = dt / 60;
   if (me.asleep) {
@@ -485,7 +487,9 @@ function needs(G, dt) {
     if (S.t >= me.asleep.until || (me.rest >= 100 && !me.asleep.lie)) wake(G, me.rest > 85 ? 'You wake up properly rested.' : 'You wake up.');
     else if (me.food < 6) wake(G, 'You wake up hungry.');
   } else {
-    me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(0, me.food - 4.1 * h); me.neat = Math.max(0, me.neat - 1.7 * h * (['engine', 'boat', 'bag'].includes(me.room) ? 3 : 1));
+    me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(0, me.food - 4.1 * h);
+    const was = me.neat, grimy = GRIMY.includes(me.room); me.neat = Math.max(0, was - 1.7 * h * (grimy ? 3 : 1));
+    if (grimy && was >= 45 && me.neat < 45 && !S.flags.grimy) { S.flags.grimy = 1; say(G, 'It’s grimy in here. You get scruffy three times as fast.'); }
     if (me.food <= 0 || me.rest <= 0) {
       stopBusy(G); halt(me); me.goal = null;
       G.scene = collapseScene(G, me.food <= 0 ? 'food' : 'rest');
