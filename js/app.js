@@ -23,7 +23,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
-let G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
+let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
 let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false;
 
 setSound(prefs.sound);
@@ -81,13 +81,17 @@ function fresh(b) {
 }
 
 // ---------- what just happened ----------
-const feedLine = (text, tone = '', n = 0) => {      // n: what it added to the purser's count
-  const f = $('feed'), p = document.createElement('p'); p.className = tone; p.innerHTML = (n ? `<b>Purser ${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}%</b>` : '') + esc(text); f.append(p);
-  while (f.children.length > (V.h < 260 ? 2 : 3)) f.firstChild.remove();
+// n is what it added to the purser's count. A small picture has room for two of these, or one, and what makes way first is
+// the oldest that isn't a warning. The last few are kept in the Notebook, under Today.
+const small = () => V.w < 700 && V.h < 700 || V.h < 500;
+const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9) => {
+  if (view === 'game') { const said = G.S.said ||= []; said.push({ t: G.S.t, n: Math.round(n), text }); if (said.length > 3) said.shift(); }
+  const f = $('feed'), p = document.createElement('p'); p.className = tone; if (loud) p.dataset.loud = 1; p.innerHTML = (n ? `<b>Purser ${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}%</b>` : '') + esc(text); f.append(p);
+  while (f.children.length > (small() ? V.h < 260 ? 1 : 2 : 3)) ([...f.children].find(c => !c.dataset.loud) || f.firstChild).remove();
   const life = 3200 + text.length * 62; setTimeout(() => p.classList.add('out'), life); setTimeout(() => p.remove(), life + 500);
 };
 // Things that are only explained the first time they happen to you, ever. prefs.seen remembers which.
-const once = (k, text, tone) => { if (prefs.seen[k]) return; prefs.seen[k] = 1; keep(); feedLine(text, tone); };
+const once = (k, text, tone) => { if (prefs.seen[k]) return; prefs.seen[k] = 1; keep(); feedLine(text, tone, 0, true); };
 function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
 const HEAR = { hid: 'hide', ate: 'eat', washed: 'water', changed: 'cloth', horn: 'horn', bells: 'bells', dark: 'dark', purr: 'purr', goal: 'goal', ally: 'good', id: 'good' };
 function happened() {
@@ -179,13 +183,13 @@ function frame(now) {
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
     if (!prefs.seen.mark && !G.scene && Object.values(S.npc).some(n => n.sees && n.sus > 14 && !n.ally && !n.mode)) once('mark', 'A question mark over someone means they’re wondering about you. If it fills up, they come and ask. Leave, and it fades.', 'warn');
     if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G, !prefs.seen.page), true); prefs.seen.page = prefs.seen.count = 1; keep(); play('click'); save(); }
-    if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 - V.y) * k; V.clamp(); }
+    if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 + (small() ? feedTall / 2 / V.z : 0) - V.y) * k; V.clamp(); }      // clear of the captions
   }
   if (G.out.length) happened();
-  V.draw(G, dt); point();
+  V.draw(G, dt); point(); if (view === 'game' && !$('label').hidden && !V.hover) place();
   if (view === 'game') {
     if (toEnd && now > toEnd) finish();
-    if ((beat += dt) > .14) { beat = 0; refresh(); ambient(); }
+    if ((beat += dt) > .14) { beat = 0; feedTall = $('feed').childElementCount ? $('feed').offsetHeight : 0; refresh(); ambient(); }
     const c = S.npc.coral; piano(dt, c.pose === 'piano' && !c.wp.length && m.room === 'obs' && !paused && !sheet.open);
   }
 }
@@ -246,29 +250,34 @@ panel.addEventListener('pointerdown', () => { held = true; }); addEventListener(
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = early = false; }, 60));
 
 // ---------- fingers on the ship ----------
-const fingers = new Map(); let pinch = 0, moved = 0, downAt = 0;
+const fingers = new Map(); let pinch = 0, moved = 0, downAt = 0, from = [0, 0], holding = false;
 const spot = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const zoom = (k, px, py) => { const [wx, wy] = V.toWorld(px, py); V.z *= k; V.clamp(); V.x = wx - (px - V.w / 2) / V.z; V.y = wy - (py - V.h / 2) / V.z; V.clamp(); V.busy = true; clearTimeout(zoom.t); zoom.t = setTimeout(() => { V.busy = false; }, 180); };
-canvas.addEventListener('pointerdown', e => { if (view !== 'game' || (e.pointerType === 'mouse' && e.button)) return; canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, spot(e)); if (fingers.size === 1) { moved = 0; downAt = performance.now(); } else { moved = 99; pinch = 0; } });
+canvas.addEventListener('pointerdown', e => { if (view !== 'game' || (e.pointerType === 'mouse' && e.button)) return; canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, spot(e)); clearTimeout(hold.t); if (fingers.size === 1) { moved = 0; downAt = performance.now(); from = spot(e); holding = false; if (e.pointerType !== 'mouse') hold.t = setTimeout(hold, 450); } else { moved = 99; pinch = 0; } });
+// Keep a finger still on a room or a person and it says who or what they are, and you don't go anywhere.
+function hold() { if (fingers.size !== 1 || moved > 10 || view !== 'game') return; const [x, y] = V.toWorld(...from), who = V.personAt(G, x, y), r = V.roomAt(x, y); if (!who && !r) return; holding = true; tag(r, who); clearTimeout(tag.t); }
+canvas.addEventListener('contextmenu', e => { if (fingers.size) e.preventDefault(); });
 canvas.addEventListener('pointermove', e => {
   if (view !== 'game') return;
   const p = spot(e), was = fingers.get(e.pointerId);
   if (!was) { if (e.pointerType === 'mouse') hover(p); return; }
   if (fingers.size === 1) {
-    moved += Math.hypot(p[0] - was[0], p[1] - was[1]);
-    if (moved > 7) { V.drag = true; follow = false; canvas.classList.add('drag'); $('label').hidden = true; V.x -= (p[0] - was[0]) / V.z; V.y -= (p[1] - was[1]) / V.z; V.clamp(); }
+    moved = Math.max(moved, Math.hypot(p[0] - from[0], p[1] - from[1]));      // how far from where it came down, not how much it shook on the way
+    if (moved > 10) { holding = false; V.drag = true; follow = false; canvas.classList.add('drag'); $('label').hidden = true; V.x -= (p[0] - was[0]) / V.z; V.y -= (p[1] - was[1]) / V.z; V.clamp(); }
   }
   fingers.set(e.pointerId, p);
   if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { follow = false; zoom(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } pinch = d; }
 });
 const up = e => {
-  const tap = fingers.delete(e.pointerId) && !fingers.size && moved <= 7 && e.type === 'pointerup' && performance.now() - downAt < 700;
+  const tap = fingers.delete(e.pointerId) && !fingers.size && moved <= 10 && !holding && e.type === 'pointerup' && performance.now() - downAt < 700; clearTimeout(hold.t);
+  if (holding && !fingers.size) { holding = false; tag.t = setTimeout(() => { $('label').hidden = true; }, 1500); }
   if (!fingers.size) { V.drag = false; canvas.classList.remove('drag'); } pinch = 0;
   if (tap) pressed(spot(e), e.pointerType === 'mouse');
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { if (view !== 'game') return; e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), ...spot(e)); else { V.x += e.deltaX / V.z; V.clamp(); } if (V.z > V.fit() * 1.02) follow = false; }, { passive: false });
-canvas.addEventListener('pointerleave', () => { V.hover = null; $('label').hidden = true; });
+// A finger leaves the picture every time it lifts, so only a mouse takes the name away with it.
+canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; V.hover = null; $('label').hidden = true; });
 function pressed(p) {
   if (G.scene || G.S.over) return;
   const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r = V.roomAt(x, y);
@@ -278,10 +287,11 @@ function pressed(p) {
 // The name of a room, or a person, by the pointer.
 function tag(r, who) {
   const l = $('label'); if (!r && !who) { l.hidden = true; return; }
-  const n = who && G.S.npc[who], [x, y] = who ? V.toScreen(n.x, floorY(n.d) - 46) : V.toScreen(r.cx, floorY(r.d) - 66);
+  const n = who && G.S.npc[who]; tag.of = { r, who };
   put(l, who ? `${esc(called(G, who))}<small>${!awake(G.S, n) ? 'Asleep' : n.sus > 40 ? 'Suspicious' : n.know.name || G.P[who].crew ? feeling(n) : 'You haven’t met'}</small>` : esc(r.name));
-  l.hidden = false; const w = l.offsetWidth / 2 + 4; l.style.left = Math.max(w, Math.min(V.w - w, x)) + 'px'; l.style.top = Math.max(52, y) + 'px'; clearTimeout(tag.t); if (!V.hover) tag.t = setTimeout(() => { l.hidden = true; }, 1500);
+  l.hidden = false; place(); clearTimeout(tag.t); if (!V.hover) tag.t = setTimeout(() => { l.hidden = true; }, 1500);
 }
+function place() { const l = $('label'), { r, who } = tag.of, n = who && G.S.npc[who], [x, y] = who ? V.toScreen(n.x, floorY(n.d) - 46) : V.toScreen(r.cx, floorY(r.d) - 66), w = l.offsetWidth / 2 + 4; l.style.left = Math.max(w, Math.min(V.w - w, x)) + 'px'; l.style.top = Math.max(52, y) + 'px'; }
 function hover(p) { const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r = V.roomAt(x, y); V.hover = r && r.id !== G.S.me.room && !who ? r.id : null; canvas.style.cursor = r || who ? 'pointer' : 'grab'; tag(r, who); }
 
 addEventListener('keydown', e => {

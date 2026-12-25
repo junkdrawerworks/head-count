@@ -336,6 +336,12 @@ test('the page at the end fits how it ended, and one of anything is one', () => 
   assert.match(endSheet(at('passage', 'caught', sea)), /AT SEA<br>/); for (const s of ['1</b>person met', '1</b>friend made', '1</b>story told', '1</b>meal you', '1</b>close call<']) assert.ok(h.includes(s), s); assert.match(shareText(G), /1 person met, 1 story told/);
 });
 
+test('the timetable greys what’s over, and not what’s still on', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S, past = re => notebook(G, 'today').match(new RegExp(`<li class="(past|)"><time>[^<]*</time><span>${re}`))[1] === 'past';
+  for (const [t, what, over] of [[760, 'Lunch', false], [880, 'Lunch', true], [500, 'Breakfast', false], [620, 'Breakfast', true], [1190, 'Dinner', false], [1190, 'Tea', true]]) { S.t = 1440 + t; assert.equal(past(what), over, `${what} at ${t}`); }
+  assert.doesNotMatch(notebook(G, 'today'), /What just happened/); S.said = [{ t: 1500, n: 0, text: 'One.' }, { t: 1501, n: 3, text: 'Two.' }]; assert.match(notebook(G, 'today'), /What just happened<\/h3>.*Two\.<\/span><b>\+3<.*One\./);
+});
+
 test('the day has one number everywhere, and the small hours belong to the night before', () => {
   const G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }), S = G.S;
   for (const [t, says, n] of [[1439, 'Day 1, 23:59', 1], [1441, 'Night 1, 0:01', 1], [1485, 'Night 1, 0:45', 1], [1679, 'Night 1, 3:59', 1], [1681, 'Day 2, 4:01', 2], [2 * 1440 + 200, 'Night 2, 3:20', 2]]) {
