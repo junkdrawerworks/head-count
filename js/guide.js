@@ -261,7 +261,7 @@ function papers(G) {
 function next(G) {
   const S = G.S, h = hour(S), f = S.flags, m = nextMeal(S), out = [{ later: m[1], why: `Next: ${m[0]} in the Lido Buffet at ${clock(m[1])}.` }];
   if (S.goal.id === 'log' && !S.goal.done) out.push(...shots(G).filter(s => s.later).map(s => ({ ...s, first: 1 })));
-  if (!S.id && f.nohome && f.wired && !f.wire && !f.joined && (f.burnt || 0) < 2 && !(S.used.desk > S.t) && h < 18.2 && !today(S).last) out.push({ later: Math.floor(S.t / DAY) * DAY + 1095, first: 1, why: `Bea has the front desk from about 18:15. Tell her you’re ${S.noshow.n} and you’ve lost your card.` });
+  if (!S.id && f.nohome && f.wired && !f.wire && !f.joined && (f.burnt || 0) < 2 && !(S.used.desk > S.t) && h < 18.2 && !today(S).last) out.push({ later: Math.floor(S.t / DAY) * DAY + (h < 13 ? 785 : 1095), first: 1, why: `Bea has the front desk from about ${h < 13 ? '13:05' : '18:15'}. Tell her you’re ${S.noshow.n} and you’ve lost your card.` });
   if (today(S).last && h < 8.5) return `The gangway opens at 8:30, in the Lobby.`;
   return out.sort((a, b) => (b.first || 0) - (a.first || 0) || a.later - b.later)[0].why;
 }
