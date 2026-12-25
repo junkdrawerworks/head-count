@@ -92,6 +92,8 @@ export function route(a, room, spot, crewWay = 0) {
   const doorX = room.num || room.linen || room.bunk || room.lock ? room.cx : Math.max(room.x0 + 8, Math.min(room.x1 - 8, spot.x));
   let x = a.x, d = Math.round(a.d);
   if (a.lane > 0) wp.push(['lane', 0]);
+  // Part way up a flight: finish it first, all the way if these stairs go there, or to the nearest deck.
+  if (a.d % 1) { const s = STAIRS.find(s => Math.abs(s.x - x) < 2); if (s && room.d >= s.lo && room.d <= s.hi && !(s.crew && crewWay < 0)) d = room.d; wp.push(['d', d]); }
   if (d !== room.d) {
     let best = null, cost = Infinity;
     for (const s of STAIRS) {

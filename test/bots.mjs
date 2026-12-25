@@ -13,7 +13,7 @@ const pub = ['lido', 'obs', 'library', 'casino', 'pool', 'sun', 'prom', 'theatre
 function randomBot(G, R) {
   const S = G.S, a = actsHere(G).filter(a => !a.off), who = Object.keys(S.npc).filter(id => canTalk(G, id));
   const k = R();
-  if (S.me.wp.length) return tick(G, 1);
+  if (S.me.wp.length) { if (k < .05) goTo(G, ROOM_LIST[Math.floor(R() * ROOM_LIST.length)].id); return tick(G, 1); }   // and changes its mind on the way
   if (k < .3 && a.length) { const x = a[Math.floor(R() * a.length)]; return start(G, x.id, x.arg); }
   if (k < .45 && who.length) { G.scene = talk(G, who[Math.floor(R() * who.length)]); return; }
   if (k < .5 && S.me.bag.length) { const i = Math.floor(R() * S.me.bag.length); if (S.me.bag[i].k === 'outfit') change(G, i); else if (S.me.bag[i].k === 'food') start(G, 'eatitem', i); else if (R() < .1 && S.me.bag[i].k !== 'letter') drop(G, i); return; }

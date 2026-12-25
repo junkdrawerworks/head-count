@@ -2,9 +2,9 @@ import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
-import { ROOMS, ROOM_LIST } from '../js/ship.js';
+import { ROOMS, ROOM_LIST, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
-import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.js';
+import { challenge, gangwayScene, collapseScene, caughtScene, canTalk } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
 import { advice, guide, fits } from '../js/guide.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
@@ -31,6 +31,21 @@ test('every room can be walked to, and only the locked ones stop you at the door
     for (let i = 0; i < 90 && G.S.me.wp.length; i++) { G.S.me.food = G.S.me.rest = 90; for (const id in G.S.npc) G.S.npc[id].sus = 0; tick(G, 1); G.scene = null; }
     if (canEnter(G, r.id)) assert.equal(G.S.me.room, r.id, r.name); else assert.equal(G.S.me.at, r.id, `${r.name} should be locked`);
   }
+});
+
+test('changing your mind on the stairs still gets you there, on a deck, whichever step you’re on', () => {
+  // By the way-points alone: every quarter of a deck, every staircase, every room. You only change deck on stairs that go there.
+  for (const s of STAIRS) for (let d = s.lo; d <= s.hi; d += .25) for (const r of ROOM_LIST) for (const way of [1, -1]) {
+    let x = s.x, now = d; for (const [k, v] of route({ x, d, lane: 0 }, r, { x: r.cx }, way)) { if (k === 'x') { assert.ok(!(now % 1), `off the ${s.name} at deck ${now} on the way to ${r.name}`); x = v; } else if (k === 'd') { const on = STAIRS.find(o => o.x === x); assert.ok(on && Math.min(now, v) >= on.lo && Math.max(now, v) <= on.hi, `no stairs there to ${r.name}`); now = v; } }
+    assert.equal(now, r.d, `${s.name}, deck ${d}, to ${r.name}`);
+  }
+  // And really walking it: you can talk to whoever's there. A save from between two decks puts you on one.
+  for (const [x, d, id] of [[820, 4.62, 'casino'], [820, 5.25, 'lobby'], [460, 2.75, 'lido'], [1135, 6.5, 'library'], [1135, .75, 'bag']]) {
+    const G = fresh(); skip(G, 1440 + 700); Object.assign(G.S.me, { x, d, lane: 0, room: null, at: null, wp: [], food: 90, rest: 90 }); goTo(G, id); for (let i = 0; i < 200 && G.S.me.wp.length; i++) { tick(G, .5); G.scene = null; } assert.deepEqual([G.S.me.room, G.S.me.d], [id, ROOMS[id].d]); G.S.me.hidden = false; const who = inside(G, id).filter(p => canTalk(G, p)); if (['casino', 'lobby', 'lido'].includes(id)) assert.ok(who.length, `nobody to talk to in the ${id}`);
+    Object.assign(G.S.me, { d: 4.78, room: 'casino', wp: [] }); G.S.npc.sal.wp = []; G.S.npc.sal.d = 1.3; const B = restore(JSON.parse(JSON.stringify(G.S))); assert.equal(B.S.me.d, 5); assert.equal(B.S.npc.sal.d, 1);
+  }
+  // Stopped on the stairs by a question, you walk on to the nearest deck afterwards.
+  const G = fresh(), S = G.S; skip(G, 1440 + 700); Object.assign(S.me, { x: 820, d: 4.6, lane: 0, room: null, wp: [['d', 6]] }); Object.assign(S.npc.dragan, { x: 822, d: 4.6, lane: 0, room: null, wp: [], mode: 'approach', since: S.t, follow: 0, hold: 0, sus: 90 }); tick(G, 1); assert.equal(G.scene?.who, 'dragan'); G.scene = null; S.npc.dragan.mode = null; S.npc.dragan.hold = S.t + 30; tick(G, 2); assert.equal(S.me.d, 5);
 });
 
 test('the same start and the same moves give the same voyage, and a save carries on where it left off', () => {

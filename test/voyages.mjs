@@ -33,6 +33,14 @@ export function truth(G, s) {
   if (today(S).last && s.act === 'gangway' && hour(S) < 12.6) is(s.open || s.gate >= .5, 'that’s a long shot, and lunch is coming');
 }
 
+// Nothing left over: whatever just ended has let go of everybody it had hold of. Checked after every step.
+export function clean(G) {
+  const S = G.S, me = S.me, is = (ok, why) => assert.ok(ok, `${why} (minute ${Math.round(S.t)}, in ${me.room || me.at || 'the passage'})`); if (G.scene || S.over) return;
+  is(me.wp.length || !(me.d % 1), 'you’re standing between decks'); is(!(me.room && me.at), 'in a room, and at a door'); is(!(me.wp.length && (me.hidden || me.asleep)), 'walking, and hidden or asleep'); is(!(me.asleep && me.busy), 'asleep, and busy');
+  is(me.wp.length || !me.goal || me.room === me.goal || me.at === me.goal, 'on the way somewhere, and standing still');
+  for (const id in S.npc) { const n = S.npc[id]; is(n.wp.length || !(n.d % 1) || n.mode, `${id} is standing between decks`); is(n.plan.length, `${id} has nothing to do`); }
+}
+
 export function voyages(voyage, seeds) {
   for (const goal of Object.keys(GOALS)) for (const style of ['random', 'shy', 'social', 'box']) test(`${voyage}, ${goal}, ${style}`, () => {
     let wins = 0;
@@ -40,7 +48,7 @@ export function voyages(voyage, seeds) {
       let n = 0; const seen = new Set();
       const read = (what, s) => { if (seen.has(s)) return; seen.add(s); assert.ok(!BAD.test(s), `${what} (seed ${seed}): ${s.match(new RegExp('.{0,80}(' + BAD.source + ').{0,80}'))?.[0]}`); };
       const { G, log } = play({ seed, voyage, goal, style, check(G) {
-        const S = G.S, m = S.me; n++;
+        const S = G.S, m = S.me; n++; clean(G);
         for (const k of ['food', 'rest', 'neat']) assert.ok(m[k] >= 0 && m[k] <= 100, `${k} is ${m[k]}`);
         assert.ok(S.count >= 0 && S.count <= 100 && Number.isFinite(S.t) && Number.isFinite(m.x) && Number.isFinite(m.d), 'the numbers are off');
         for (const id in S.npc) assert.ok(Number.isFinite(S.npc[id].x) && Number.isFinite(S.npc[id].d) && Number.isFinite(S.npc[id].sus), `${id} is nowhere`);

@@ -106,6 +106,7 @@ export const opens = S => S?.v === 1 && Number.isFinite(S.t) && !!(S.days?.lengt
 // Opens a save. Whoever was asking comes and asks again, and whoever was only talking to you gets on with their day.
 export function restore(S) {
   const G = { S, P: people(S), scene: null, out: [] }, k = S.talking, n = k && S.npc[k.id]; delete S.talking;
+  for (const a of [S.me, ...Object.values(S.npc)]) if (!a.wp.length) a.d = Math.round(a.d);       // nobody stands between two decks
   if (!n) return G;
   n.hold = S.t;
   if (typeof k.ask === 'string') G.scene = caughtScene(G, k.id, k.ask);
@@ -221,6 +222,8 @@ export function goTo(G, roomId) {
   me.wp = [...route(me, r, spot, crewy), ['door', roomId]];
   me.spotx = spot;
 }
+// Stop where they are, or on the stairs, at the nearest deck.
+const halt = a => { a.wp = a.d % 1 ? [['d', Math.round(a.d)]] : []; };
 function moveMe(G, dt) {
   const S = G.S, me = S.me;
   if (!me.wp.length) return;
@@ -378,16 +381,16 @@ function think(G, id, dt) {
     const near = Math.abs(n.d - me.d) < .3 && Math.abs(n.x - me.x) < 20 && (n.room || null) === (me.room || null);
     if (n.sees) n.since = S.t;
     if (near && !me.hidden && n.sees) {
-      n.wp = [];
+      halt(n);
       if (n.mode === 'chase') { S.chase = null; n.mode = null; G.scene = caughtScene(G, id, 'chase'); return; }
-      n.mode = null; stopBusy(G); if (me.asleep) wake(G); me.wp = [];
+      n.mode = null; stopBusy(G); if (me.asleep) wake(G); halt(me); me.goal = null;
       S.stats.close++;
       G.scene = challenge(G, id); return;
     }
     const lost = S.t - n.since;
     if (lost > (n.mode === 'chase' ? 7 : 18)) {
       if (n.mode === 'chase') { S.chase = null; say(G, `${nameOf(G, id)} has lost you.`, 'good'); }
-      n.mode = null; n.sus = 55; n.cool = S.t + 45; n.go = true; n.wp = []; return;
+      n.mode = null; n.sus = 55; n.cool = S.t + 45; n.go = true; halt(n); return;
     }
     follow(G, n, dt); move(n, dt, n.mode === 'chase' ? 66 : n.v * 1.12); return;
   }
@@ -435,7 +438,7 @@ function needs(G, dt) {
   } else {
     me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(0, me.food - 4.1 * h); me.neat = Math.max(0, me.neat - 1.7 * h * (['engine', 'boat', 'bag'].includes(me.room) ? 3 : 1));
     if (me.food <= 0 || me.rest <= 0) {
-      stopBusy(G); me.wp = [];
+      stopBusy(G); halt(me); me.goal = null;
       G.scene = collapseScene(G, me.food <= 0 ? 'food' : 'rest');
     }
   }
