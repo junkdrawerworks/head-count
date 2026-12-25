@@ -468,9 +468,9 @@ test('the line under the needs says what you came to do, where and by when', () 
   for (const voyage of Object.keys(VOYAGES)) for (const goal of Object.keys(GOALS)) {
     const G = newGame({ seed: 4, voyage, goal }), S = G.S, end = S.days.length, seen = [], at = t => { S.t = t; const l = goalLine(G); seen.push(l); return l; };
     const sea = 1000, port = S.days.findIndex(d => d.port) * 1440 + 700, last = (end - 1) * 1440;
-    if (goal === 'passage') assert.equal(at(sea), `Get off at ${HOME_PORT} on day ${end}, by 16:00`); else { assert.match(at(sea), new RegExp(`${{ letter: 'Birdie', ring: 'ring', log: '3 pages \\(0 done\\)' }[goal]}.*, then get off`)); if (goal === 'letter') assert.equal(at(last + 480), 'Give Birdie the letter before they go ashore'); else assert.match(at(last + 600), new RegExp(`${{ ring: 'ring', log: '3 pages' }[goal]}.*by 16:00`)); }
+    if (goal === 'passage') assert.equal(at(sea), `Get off at ${HOME_PORT} on day ${end}, by 16:00`); else { assert.match(at(sea), new RegExp(`${{ letter: 'Birdie', ring: 'ring', log: 'pages unseen \\(0/3\\)' }[goal]}.*, then get off`)); if (goal === 'letter') assert.equal(at(last + 480), 'Give Birdie the letter before they go ashore'); else assert.match(at(last + 600), new RegExp(`${{ ring: 'ring', log: 'pages unseen' }[goal]}.*by 16:00`)); }
     if (goal === 'letter') { const b = S.npc[S.goal.who], was = b.room; b.room = 'ashore'; assert.equal(at(last + 600), 'Birdie’s gone ashore. Get off by 16:00'); assert.match(notebook(G, 'why'), /class="gone">Give them the letter\. They’ve gone ashore, so it’s too late</); b.room = was; assert.match(notebook(G, 'why'), new RegExp(`>Give them the letter before they go ashore\\. On day ${end} that’s any time from 8:30<`)); }
-    if (goal === 'log') { S.goal.shots.control = 1; assert.match(at(sea), /1 done/); }
+    if (goal === 'log') { S.goal.shots.control = 1; assert.match(at(sea), /\(1\/3\)/); }
     if (goal !== 'passage') { S.goal.done = true; const has = { letter: 'Birdie has it', ring: 'You have the ring', log: 'You have the pages' }[goal]; assert.equal(at(port), `${has}. Get off here, or by day ${end}`); assert.equal(at(sea), `${has}. Now get off, at any port`); assert.equal(at(last + 300), `${has}. Get off today, by 16:00`); }
     else assert.equal(at(last + 300), 'Get off today. She sails at 16:00');
     for (const l of seen) assert.ok(l.length <= 46, `too long for a phone: ${l}`);
@@ -629,7 +629,7 @@ test('the letter has to be handed over before Birdie goes ashore for good, and y
 
 test('doing what you came for is the first thing you’re told, before what it cost you, and you can see you’ve done it', () => {
   const alone = (G, r) => { for (const id in G.S.npc) if (G.S.npc[id].room === r) Object.assign(G.S.npc[id], { room: 'dining', d: ROOMS.dining.d, x: ROOMS.dining.cx, wp: [] }); put(G, r); G.out.length = 0; }, bag = G => herePanel(G, {}).replace(/^[^]*(?=<h3>Wearing)/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  const good = (G, text) => { const at = f => G.out.findIndex(f), t = at(e => e.type === 'goal'); assert.equal(G.out.filter(e => e.type === 'goal').length, 1); assert.equal(at(e => e.type === 'say' && text.test(e.text) && e.tone === 'good' && e.loud), t + 1, 'it isn’t the first thing you hear'); assert.ok(at(e => e.type === 'count' || e.tone === 'warn') > t + 1, 'what it cost came first'); };
+  const good = (G, text, free) => { const at = f => G.out.findIndex(f), t = at(e => e.type === 'goal'); assert.equal(G.out.filter(e => e.type === 'goal').length, 1); assert.equal(at(e => e.type === 'say' && text.test(e.text) && e.tone === 'good' && e.loud), t + 1, 'it isn’t the first thing you hear'); const cost = at(e => e.type === 'count' || e.tone === 'warn'); assert.ok(free ? cost < 0 : cost > t + 1, free ? 'it cost something' : 'what it cost came first'); };
   for (let seed = 1; seed <= 8; seed++) {
     // The ring: in her cabin, and then on you, not in the bag.
     let G = fresh({ seed, goal: 'ring' }), S = G.S, p = G.P[S.goal.who]; skip(G, 1440 + 700); alone(G, 'c' + p.cabin); assert.doesNotMatch(bag(G), /your grandmother’s ring/); const had = S.me.bag.length; ACTS.ransack.done(G); good(G, /^It’s in a sock/); assert.equal(G.out.filter(e => e.type === 'count').length, 2);
@@ -638,10 +638,10 @@ test('doing what you came for is the first thing you’re told, before what it c
     G = fresh({ seed, goal: 'letter' }); S = G.S; p = G.P[S.goal.who]; const n = S.npc[p.id]; skip(G, 1440 + 700); put(G, 'library'); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 30, what: 'sit', pose: 'sit' }); let c = talk(G, p.id); for (let i = 0; i < 3 && !c.opts.some(o => /this is for you/.test(o.t)); i++) c = c.opts[0].f(); G.out.length = 0;
     c = c.opts.find(o => /this is for you/.test(o.t)).f(); assert.deepEqual([G.out.filter(e => e.type === 'goal').length, c.opts.length, c.opts[0].s], [1, 1, 'They’ll walk down the gangway with you']); assert.ok(notebook(G, 'why').includes(`>Birdie is ${p.n}, cabin ${p.cabin}.<`)); assert.doesNotMatch(bag(G), /The letter/);
     skip(G, last(G) + 520); for (const id in S.npc) if (id !== p.id) S.npc[id].warm = 0; put(G, 'lobby'); if (n.room !== 'ashore') assert.ok(gangwayScene(G).opts.some(o => o.t.includes(p.n.split(' ')[0]) || /Walk|with/.test(o.t)), 'they won’t');
-    // The photographs, with the officer on watch looking on: counted from the first one.
+    // The photographs, with an officer who's a friend looking on: counted from the first one, and nobody minds.
     G = fresh({ seed, goal: 'log' }); S = G.S; skip(G, 1440 + 700); assert.doesNotMatch(bag(G), /Photographs/); let k = 0;
-    for (const r of ['control', 'capt', 'bridge']) { alone(G, r); if (r === 'bridge') Object.assign(S.npc.capt ?? S.npc.finch, { room: r, d: S.me.d, x: S.me.x + 10, wp: [], what: 'work', pose: 'stand', f: -1, ally: 0, warm: 0 }); const sack = S.me.bag.length; ACTS.shoot.done(G); k++; assert.match(bag(G), new RegExp(`Photographs: ${k} of 3`)); assert.equal(S.me.bag.length, sack); if (k < 3) assert.ok(!G.out.some(e => e.type === 'goal')); }
-    good(G, /^Got it\. That’s all three\.$/);
+    for (const r of ['control', 'capt', 'bridge']) { alone(G, r); if (r === 'bridge') Object.assign(S.npc.capt ?? S.npc.finch, { room: r, d: S.me.d, x: S.me.x + 10, wp: [], what: 'work', pose: 'stand', f: -1, ally: 1 }); const sack = S.me.bag.length; ACTS.shoot.done(G); k++; assert.match(bag(G), new RegExp(`Photographs: ${k} of 3`)); assert.equal(S.me.bag.length, sack); if (k < 3) assert.ok(!G.out.some(e => e.type === 'goal')); }
+    good(G, /^Got it\. That’s all three\.$/, true);
   }
 });
 
@@ -711,16 +711,30 @@ test('the photograph button says who’s in the room, and what they’ll do abou
   for (let seed = 1; seed <= 6; seed++) { const G = fresh({ seed, voyage: 'cruise', goal: 'log' }), S = G.S; for (const [h, dark] of [[9.2, 0], [12, 1], [13.5, 0], [16, 0], [19.5, 0], [22.4, 0], [25.5, 0], [29.2, 0], [30, 1]]) for (const room of ['control', 'bridge', 'capt']) {
     for (const id in S.npc) Object.assign(S.npc[id], { mode: null, sus: 0, cool: 0 }); Object.assign(S.goal, { shots: { control: 0, bridge: 0, capt: 0 }, done: false }); Object.assign(S, { dark: 0, chase: null, hot: {}, count: 0, wanted: null }); G.scene = null; skip(G, 1440 + h * 60); put(G, room); Object.assign(S.me, { out: 'casual', food: 90, rest: 90, neat: 90 }); S.dark = dark ? S.t + 40 : 0;
     const here = inside(G, room), up = here.filter(id => S.npc[id].what !== 'doze' && S.npc[id].what !== 'asleep'), says = actsHere(G).find(a => a.id === 'shoot').sub, page = herePanel(G, {});
-    const kind = !here.length ? 'Nobody’s in here' : !up.length ? `${nameOf(G, here[0])}’s asleep` : dark ? 'It’s dark. They won’t see you' : 'They’ll hear it and come over. The photograph still counts'; assert.equal(says, kind, `${seed}, ${room} at ${h}`); assert.equal(says === 'Nobody’s in here', !/<h3>In here<\/h3>/.test(page), 'the button and the list don’t agree');
+    const stop = up.length && !dark, she = id => G.P[id].p === 'she' ? 'she' : 'he', kind = !here.length ? 'Nobody’s in here' : !up.length ? `${nameOf(G, here[0])}’s asleep` : dark ? 'It’s dark. They won’t see you' : up.length > 1 ? 'The crew in here would stop you. Wait until they’re out, or asleep' : `${nameOf(G, up[0])} would stop you. Wait until ${she(up[0])}’s out, or asleep`; assert.equal(says, kind, `${seed}, ${room} at ${h}`); assert.equal(says === 'Nobody’s in here', !/<h3>In here<\/h3>/.test(page), 'the button and the list don’t agree');
     seen[!here.length ? 'nobody' : !up.length ? 'asleep' : dark ? 'dark' : 'up'] = 1;
-    // Then press it. It always counts, and they come over when it said they would, and not when it didn't.
-    ACTS.shoot.done(G); assert.equal(S.goal.shots[room], 1); assert.equal(up.some(id => S.npc[id].sus > 30), up.length > 0 && !dark); let came = false; if (up.length && !dark) { for (let i = 0; i < 40 && !came; i++) { Object.assign(S.me, { food: 90, rest: 90 }); tick(G, 1); came = !!G.scene || up.some(id => S.npc[id].mode); } assert.ok(came, `${seed}, ${room} at ${h}: nobody came`); }
+    // The button won't press while they'd stop you. If they walk in while you're at it you don't get the page, and they come over.
+    assert.equal(!!actsHere(G).find(a => a.id === 'shoot').off, !!stop); assert.equal(/<button type="button" class="act[^"]*"[^>]*data-id="shoot"[^>]*disabled/.test(page), !!stop, 'the button and what it says don’t agree');
+    ACTS.shoot.done(G); assert.equal(S.goal.shots[room], stop ? 0 : 1, `${seed}, ${room} at ${h}`); assert.equal(up.some(id => S.npc[id].sus > 30), up.length > 0 && !dark); assert.equal(G.out.some(e => /saw the camera before you’d taken it/.test(e.text)), !!stop); G.out.length = 0; let came = false; if (up.length && !dark) { for (let i = 0; i < 40 && !came; i++) { Object.assign(S.me, { food: 90, rest: 90 }); tick(G, 1); came = !!G.scene || up.some(id => S.npc[id].mode); } assert.ok(came, `${seed}, ${room} at ${h}: nobody came`); }
   } }
   assert.deepEqual(Object.keys(seen).sort(), ['asleep', 'dark', 'nobody', 'up']);
   // When the box means the page in another room, the button for the one in here isn't ringed.
   { const G = fresh({ goal: 'log', voyage: 'cruise', seed: 8 }); skip(G, 2 * 1440 + 90); put(G, 'capt'); Object.assign(G.S.me, { food: 90, rest: 90, neat: 90 }); const s = guide(G); assert.deepEqual([s.room, s.act], ['control', 'shoot']); const h = herePanel(G, {}); assert.match(h, /data-id="shoot"/); assert.doesNotMatch(h, /class="act next"/); put(G, 'control'); assert.match(herePanel(G, {}), /class="act next" data-do="act" data-id="shoot"/); }
   // Somebody who's on your side doesn't come over, and it doesn't say they will.
-  const G = fresh({ goal: 'log', voyage: 'cruise' }), S = G.S; skip(G, 1440 + 570); put(G, 'bridge'); const up = inside(G, 'bridge'); for (const id of up) Object.assign(S.npc[id], { ally: 1, sus: 0 }); assert.equal(ACTS.shoot.sub(G), 'They like you. They won’t say anything'); ACTS.shoot.done(G); assert.ok(up.length && up.every(id => S.npc[id].sus === 0));
+  const G = fresh({ goal: 'log', voyage: 'cruise' }), S = G.S; skip(G, 1440 + 570); put(G, 'bridge'); const up = inside(G, 'bridge'); for (const id of up) Object.assign(S.npc[id], { ally: 1, sus: 0 }); assert.equal(ACTS.shoot.sub(G), 'They like you. They won’t say anything'); ACTS.shoot.done(G); assert.ok(up.length && up.every(id => S.npc[id].sus === 0)); assert.equal(S.goal.shots.bridge, 1);
+  S.goal.shots.bridge = 0; S.npc[up[0]].ally = 0; S.npc[up[0]].warm = 0; assert.equal(ACTS.shoot.off(G), true, 'one friend doesn’t speak for the rest');
+});
+
+test('all three photographs are there to be had at the times the Notebook gives, on every voyage', () => {
+  // When the Notebook says each room's empty, or Old Pell's asleep. The key ring comes first, for the Captain's Cabin.
+  const times = { control: [[12.75, 14.6], [20.6, 29.5]], bridge: [[5.35, 5.8]], capt: [[8, 12.6], [14.6, 15.2], [19.6, 30]] };
+  for (const voyage of Object.keys(VOYAGES)) for (let seed = 1; seed <= 8; seed++) {
+    const G = fresh({ seed, voyage, goal: 'log' }), S = G.S, why = () => notebook(G, 'why'), said = why(); assert.match(said, /The crew stop you taking a photograph if they’re awake in the room/);
+    assert.match(said, /Empty from about noon until three, and from about eight in the evening until six/); assert.match(said, /shuts his eyes from just after five until six/); assert.match(said, /he leaves it in a Spa locker from about 17:15 to 18:00/);
+    give(G, { k: 'keys', n: 'Officer’s key ring' }); assert.match(why(), /up and in there from about one until two, and from about half past three until seven/);
+    for (let D = 1; D < S.days.length - 1; D++) for (const [room, h] of Object.entries(times).flatMap(([r, w]) => w.flat().map(h => [r, h])).sort((a, b) => a[1] - b[1])) { if (D * 1440 + h * 60 < S.t) continue; skip(G, D * 1440 + h * 60); S.goal.shots[room] = 0; put(G, room); assert.equal(!!ACTS.shoot.off(G), false, `${voyage} ${seed}: ${ACTS.shoot.sub(G)} ${room}, day ${D + 1}, ${h}`); }
+    S.goal.shots.control = 1; assert.doesNotMatch(why(), /Empty from about noon/);
+  }
 });
 
 test('the ways off are open when the Notebook says, ticked when you have what they take, and crossed out when it’s too late', () => {

@@ -27,7 +27,7 @@ const ODD = {
   // What they've seen you do, or heard you say.
   swap: c => [`They’ve seen you dressed as ${c.crew ? 'a passenger' : 'crew'}.`, `They’d seen you dressed as ${c.crew ? 'a passenger' : 'crew'}.`, 'don’t let the same person see you dressed as both'],
   took: both('They saw you take something.', 'wait until nobody’s watching'),
-  camera: both('They heard your camera.', 'wait until the room’s empty'),
+  camera: both('They saw your camera.', 'wait until the room’s empty'),
   papers: both('They saw you at the purser’s papers.', 'wait until the office is empty'),
   cart: both('They caught you at their cart.', 'try it while the count looks right'),
   locker: both('They caught you at the locker.', 'wait until there’s nobody else in the Spa'),

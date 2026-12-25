@@ -316,13 +316,13 @@ function shots(G) {
   const S = G.S, me = S.me, g = S.goal, h = hour(S), out = [], shoot = (room, why) => at(G, room, 'shoot', { why }), later = (t, why) => out.push({ later: t, why });
   const until = (room, night) => { const n = nextIn(G, room); return Number.isFinite(n) ? at5(n) : night; };
   if (!g.shots.control) {
-    const s = (h < 5.5 || h > 11) && empty(G, 'control', 8) && shoot('control', `Nobody’s in there until ${until('control', '6:00')}.`);
+    const s = (h < 5.5 || h > 11) && empty(G, 'control', 8) && shoot('control', `Nobody’s in there to stop you until ${until('control', '6:00')}.`);
     if (s) out.push(s); else { const t = opens(G, 'control'); if (t) later(t + 5, `The Control Room empties at about ${at5(t + 5)}, and there’s a page in it for you.`); }
   }
   if (!g.shots.bridge) {
     // Old Pell shuts his eyes: be there after he's begun and gone before he's done.
     const doze = S.npc.pell.plan.find(s => s.what === 'doze'), end = doze && S.npc.pell.plan.find(s => s.t > doze.t)?.t, t = S.t + walk(G, 'bridge'), others = doze && Object.keys(S.npc).some(id => id !== 'pell' && isUp(planned(S.npc[id], t)) && planned(S.npc[id], t).room === 'bridge');
-    const s = doze && t > doze.t + 1 && t < end - 8 && !others && shoot('bridge', 'Old Pell has the watch, and he shuts his eyes from just after five until six.');
+    const s = doze && t > doze.t + 1 && t < end - 8 && !others && shoot('bridge', 'Old Pell has the watch, and he shuts his eyes from just after five until six. Awake, he’d stop you.');
     if (s) out.push(s); else if (!lastNight(S) || h < 24) later(h < 6 && h >= 4 && doze && S.t < doze.t ? doze.t : (Math.floor((S.t - 300) / DAY) + 1) * DAY + 305, 'There’s always somebody on the Bridge. Old Pell has it before dawn, and shuts his eyes from just after five until six.');
   }
   if (!g.shots.capt) {

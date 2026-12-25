@@ -10,12 +10,13 @@ export const GOALS = {
   passage: { n: 'Just get there', d: 'You need to be where the ship is going, and a ticket costs more than you have.', how: 'Stay fed, rested and unnoticed, then find a way down the last gangway. Start with this one.' },
   letter: { n: 'The letter', d: 'It’s forty years late and it’s for someone aboard. The envelope only says “Birdie”. The letter says a little more than that.', how: 'Talk to passengers until one fits the letter’s three clues, and hand it over. Then get off.' },
   ring: { n: 'What’s yours', d: 'Someone aboard talked your grandmother out of her ring for a tenth of what it was worth. She remembered three things about them.', how: 'Find who fits, search their cabin while they’re out, and get off with the ring.' },
-  log: { n: 'The wrong logbook', d: 'The Second Wind pumps her bilges out at night and writes down that she doesn’t. Three pages would prove it.', how: 'Photograph a page in the Control Room, on the Bridge and in the Captain’s Cabin, each when nobody’s looking. Then get off. The hardest one.' },
+  log: { n: 'The wrong logbook', d: 'The Second Wind pumps her bilges out at night and writes down that she doesn’t. Three pages would prove it.', how: 'Photograph a page in the Control Room, on the Bridge and in the Captain’s Cabin. The crew stop you if they’re awake in the room. Then get off. The hardest one.' },
 };
+// tip: when you could get it, for the Notebook.
 export const SHOTS = {
-  control: { n: 'the oil record book', where: 'Control Room', tip: 'The Control Room is empty from noon until three, and from eight in the evening.' },
-  bridge: { n: 'the bridge log', where: 'Bridge', tip: 'There’s always someone on the bridge. Old Pell has the watch from four in the morning, and shuts his eyes from just after five until six.' },
-  capt: { n: 'the company’s letter', where: 'Captain’s Cabin', tip: 'It’s locked, and the pass key won’t open it. The Staff Captain’s key ring will, and he leaves it in a Spa locker from about 17:15 to 18:00.' },
+  control: { n: 'the oil record book', where: 'Control Room', tip: 'Empty from about noon until three, and from about eight in the evening until six.' },
+  bridge: { n: 'the bridge log', where: 'Bridge', tip: 'There’s always somebody there. Old Pell has the watch from four in the morning, and shuts his eyes from just after five until six.' },
+  capt: { n: 'the company’s letter', where: 'Captain’s Cabin', tip: 'It’s locked, and the pass key won’t open it. The Staff Captain’s key ring will, and he leaves it in a Spa locker from about 17:15 to 18:00.', open: 'You have the key. The captain’s up and in there from about one until two, and from about half past three until seven.' },
 };
 export function setGoal(G, id) {
   const S = G.S, P = Object.values(G.P), g = S.goal = { id, done: false };
@@ -49,7 +50,7 @@ export function goalSteps(G) {
   if (g.id === 'passage') return [{ t: `Stay aboard until ${S.days[end - 1].port}`, done: !!today(S).last }, ...off];
   if (g.id === 'letter') { const gone = birdieGone(S); return [{ t: 'Match somebody to the letter’s three clues', done: g.done, gone }, { t: g.done ? 'Give them the letter' : gone ? 'Give them the letter. They’ve gone ashore, so it’s too late' : `Give them the letter before they go ashore. On day ${end} that’s any time from ${at(OFF.gangway[0])}`, done: g.done, gone }, ...off]; }
   if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Search their cabin while they’re out. You’ll need the pass key, or a door left open', done: g.done }, ...off];
-  return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k] })), ...off];
+  return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k], how: g.shots[k] ? '' : k === 'capt' && S.me.bag.some(b => b.k === 'keys') ? SHOTS[k].open : SHOTS[k].tip })), ...off];
 }
 // Every way off at the last port: what it takes, whether you have that, where and when, and whether it's too late for it. The ids
 // are the endings they come to, and S.aim is the one you've said you're going for, if you have. The bosun's lunch isn't in the
@@ -94,7 +95,7 @@ export function groupOf(G, id) {
 export function goalLine(G) {
   const S = G.S, g = S.goal, end = S.days.length, done = goalDone(S);
   const birdie = g.id === 'letter' && !done && today(S).last; if (birdie) return birdieGone(S) ? 'Birdie’s gone ashore. Get off by 16:00' : 'Give Birdie the letter before they go ashore';
-  const todo = done ? '' : { letter: () => 'Give Birdie the letter', ring: () => 'Get the ring back', log: () => `Photograph 3 pages (${Object.values(g.shots).filter(Boolean).length} done)` }[g.id]();
+  const todo = done ? '' : { letter: () => 'Give Birdie the letter', ring: () => 'Get the ring back', log: () => `Photograph pages unseen (${Object.values(g.shots).filter(Boolean).length}/3)` }[g.id]();
   const have = { letter: 'Birdie has it', ring: 'You have the ring', log: 'You have the pages' }[g.id];
   if (today(S).last) return done ? have ? `${have}. Get off today, by 16:00` : 'Get off today. She sails at 16:00' : `${todo}, ${g.id === 'log' ? '' : 'and be '}off by 16:00`;
   if (g.id === 'passage') return `Get off at ${S.days[end - 1].port} on day ${end}, by 16:00`;

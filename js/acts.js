@@ -21,13 +21,15 @@ export const meal = h => MEALS.find(([, a, b]) => h >= a && h < b)?.[0] ?? null;
 const once = (S, k) => S.used[k] === undefined;
 const mark = (S, k) => { S.used[k] = S.t; };
 const asPax = S => OUTFITS[S.me.out].k === 'pax';
+// Who'd stop you taking a photograph in here: anybody from the crew who's awake, unless they're a friend, or it's too dark to see you.
+const minders = G => G.S.dark > G.S.t ? [] : crewIn(G, G.S.me.room).filter(id => { const n = G.S.npc[id]; return !n.ally && n.warm < 60; });
 // What the photograph button says about whoever's in the room with you. It has to agree with what pressing it does, in ACTS.shoot.
-const whoHears = G => {
-  const S = G.S, here = inside(G, S.me.room), up = here.filter(id => awake(S, S.npc[id]));
+const whoMinds = G => {
+  const S = G.S, here = inside(G, S.me.room), up = here.filter(id => awake(S, S.npc[id])), no = minders(G);
   if (!here.length) return 'Nobody’s in here';
   if (!up.length) return here.length > 1 ? 'They’re all asleep' : `${nameOf(G, here[0])}’s asleep`;
   if (S.dark > S.t) return 'It’s dark. They won’t see you';
-  return up.every(id => S.npc[id].ally || S.npc[id].warm >= 60) ? 'They like you. They won’t say anything' : 'They’ll hear it and come over. The photograph still counts';
+  return no.length ? `${no.length > 1 ? 'The crew in here' : nameOf(G, no[0])} would stop you. Wait until ${no.length > 1 ? 'they’re' : `${G.P[no[0]].p === 'she' ? 'she' : 'he'}’s`} out, or asleep` : 'They like you. They won’t say anything';
 };
 // You've done what you came for. The good news goes first, before anything it adds to the ledger, and there's a banner.
 const got = (G, text) => { G.S.goal.done = true; emit(G, 'goal', {}); emit(G, 'say', { text, tone: 'good', loud: 1 }); };
@@ -143,8 +145,8 @@ export const ACTS = {
   cat: { label: () => 'Stroke the cat', sub: () => 'He’s called Ballast', mins: 2, when: G => { const S = G.S, c = S.cat, me = S.me; return !me.hidden && Math.abs(c.d - me.d) < .1 && Math.abs(c.x - me.x) < 70 && (c.room || null) === (me.room || null) && !(S.used.cat > S.t - 60); }, done(G) { const S = G.S; mark(S, 'cat'); S.stats.cat++; emit(G, 'purr', {}); say(G, pick(S, ['He leans his whole weight on you.', 'He isn’t on the manifest either.', 'He has had, by your count, nine breakfasts.', 'He looks at you as if you’re the one who’ll have to explain.'])); if (S.stats.cat === 3) { S.me.rest = Math.min(100, S.me.rest + 6); } } },
 
   // Why you're here
-  shoot: { label: G => `Photograph ${SHOTS[G.S.me.room].n}`, sub: G => whoHears(G), mins: 4, when: (G, r) => G.S.goal.id === 'log' && r && SHOTS[r.id] && !G.S.goal.shots[r.id],
-    done(G) { const S = G.S, g = S.goal; g.shots[S.me.room] = 1; const left = Object.values(g.shots).filter(x => !x).length; if (left) say(G, `Got it. ${left === 2 ? 'Two' : 'One'} to go.`, 'good'); else got(G, 'Got it. That’s all three.'); if (crewIn(G, S.me.room).length && !(S.dark > S.t)) nosy(G, 80, 'The shutter sounds like a door slamming.', 'camera'); } },
+  shoot: { label: G => `Photograph ${SHOTS[G.S.me.room].n}`, sub: G => whoMinds(G), off: G => minders(G).length > 0, mins: 4, when: (G, r) => G.S.goal.id === 'log' && r && SHOTS[r.id] && !G.S.goal.shots[r.id],
+    done(G) { const S = G.S, g = S.goal, [who] = minders(G); if (who) { nosy(G, 80, `${nameOf(G, who)} saw the camera before you’d taken it. Try again when there’s nobody awake in here.`, 'camera'); return; } g.shots[S.me.room] = 1; const left = Object.values(g.shots).filter(x => !x).length; if (left) say(G, `Got it. ${left === 2 ? 'Two' : 'One'} to go.`, 'good'); else got(G, 'Got it. That’s all three.'); } },
 
   // Getting off
   desk: { label: () => 'Tell the desk you’ve lost your key card', sub: G => G.S.used.desk > G.S.t ? 'Not again today' : `${G.P[deskAt(G)]?.n} is on`, mins: 1, off: G => G.S.used.desk > G.S.t, when: (G, r) => r?.id === 'lobby' && !G.S.id && asPax(G.S) && (G.S.used.desk > G.S.t || deskAt(G) && !(G.S.used.desk > G.S.t - 40)), done(G) { const id = deskAt(G); if (!id) { say(G, 'Nobody’s on the desk now.'); return; } mark(G.S, 'desk'); G.scene = deskScene(G, id); } },
