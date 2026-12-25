@@ -160,7 +160,7 @@ export const ENDINGS = {
 function caughtBy(G) {
   const S = G.S, o = S.over, p = G.P[o.who]; if (o.trunk) return 'Somebody opened the trunk on the quay, to see what weighed so much.'; if (!p) return '';
   const who = formal(p), at = o.at ? inThe(o.at) : 'in the passage', on = OUTFITS[o.odd?.out]?.a || 'day clothes';
-  return { chase: `You ran, and ${who} caught up with you ${at}.`, found: `${who} found you hiding ${at}.`, gate: `${who} stopped you at the gangway.`, collapse: `You collapsed twice. The second time, the doctor sent for ${who}.` }[o.how] || `${who} stopped you ${at}, and didn’t like the answer. You were in ${on}.`;
+  return { chase: `You ran, and ${who} caught up with you ${at}.`, found: `${who} found you hiding ${at}.`, gate: `${who} stopped you at the gangway.`, collapse: `You collapsed twice. The second time, they sent for ${who}.` }[o.how] || `${who} stopped you ${at}, and didn’t like the answer. You were in ${on}.`;
 }
 // What did for you, biggest first: the last thing anybody held against you, and the two worst lines in the purser's book.
 export function gaveAway(G) {

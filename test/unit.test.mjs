@@ -255,6 +255,7 @@ test('getting caught says who, where and why, what gave you away, and one thing 
   }
   let G = at(sea, 'prom'); quietly(caughtScene(G, 'tomasz', 'chase')); assert.equal(endingText(G)[0], 'You ran, and Tomasz Zielinski caught up with you on the Promenade.');
   G = at(sea); G.S.flags.collapsed = 1; quietly(collapseScene(G, 'food')); assert.match(all(G), /collapsed twice.*eat more\. The Lido Buffet serves four times a day/); G = at(sea); G.S.flags.collapsed = 1; quietly(collapseScene(G, 'rest')); assert.match(lesson(G), /lie down before/);
+  for (const ashore of [0, 1]) { G = at(sea); G.S.flags.collapsed = 1; if (ashore) G.S.npc.weiss.room = 'ashore'; quietly(collapseScene(G, 'food')); assert.equal(endingText(G)[0], `You collapsed twice. The second time, they sent for Ms. Dragan.`); }
   G = at(end, 'lobby'); quietly(caughtScene(G, 'dragan', 'gate')); assert.match(all(G), /stopped you at the gangway.*Next time, get a key card/);
   G = at(sea); G.S.count = 80; quietly(caughtScene(G, 'dragan', 'card')); assert.equal(lesson(G), 'Next time, spend less time in crowded rooms until you have a key card.', 'the biggest entry, once he’s 75% sure');
   G = at(end); end_(G, 'caught', { trunk: 1 }); assert.match(all(G), /opened the trunk.*nine times in ten/); G = at(sea); end_(G, 'caught'); assert.match(all(G), /^They’re polite about it/);
@@ -893,7 +894,7 @@ test('going under reads right, puts you in the Sick Bay while they ask, and says
   const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S);
   for (const why of ['food', 'rest']) for (const doctor of [1, 0]) for (const chased of [0, 1]) {
     const G = restore(JSON.parse(kept)), S = G.S, me = S.me, bar = why === 'food' ? 'Food' : 'Sleep', faint = () => { put(G, 'gym'); G.scene = null; Object.assign(me, { food: 60, rest: 60, neat: 60, [why]: .001 }); if (!doctor) S.npc.weiss.room = 'ashore'; for (const n of Object.values(S.npc)) n.sus = 0; tick(G, .5); assert.ok(G.scene, 'still standing'); };
-    if (chased) { S.chase = 'dragan'; Object.assign(S.npc.dragan, { room: null, mode: 'chase', since: S.t, hold: S.t + 20 }); }
+    if (chased) { S.chase = 'dragan'; Object.assign(S.npc.dragan, { room: null, mode: 'chase', since: S.t, hold: S.t + 20 }); startReport(G, doctor ? 'weiss' : 'marisol'); }
     faint(); let c = G.scene; const who = c.who, p = G.P[who], n0 = S.ledger.length; assert.equal(who === 'weiss', !!doctor);
     // The words, and the picture they go with: you, and whoever's looking after you, in the Sick Bay before you've said anything.
     assert.match(c.text, why === 'food' ? /^The floor comes up\. When you open your eyes you’re in the Sick Bay / : /^You shut your eyes for a second, standing up\. When you open them you’re in the Sick Bay /); assert.equal(/The doctor’s ashore/.test(c.text), !doctor); assert.equal(me.room, 'medical'); assert.ok(me.x > ROOMS.medical.x0 && me.x < ROOMS.medical.x1 && me.d === ROOMS.medical.d && !me.hidden && !me.busy && !me.wp.length); assert.equal(S.npc[who].room, 'medical'); assert.equal(S.chase, null); assert.ok(!Object.values(S.npc).some(n => n.mode === 'chase' || n.mode === 'approach'));
@@ -901,6 +902,8 @@ test('going under reads right, puts you in the Sick Bay while they ask, and says
     { const B = restore(JSON.parse(JSON.stringify(keepsake(G)))); tick(B, .5); assert.equal(B.scene?.who, who); assert.equal(B.scene.opts[0].t, c.opts[0].t); assert.ok(!B.S.flags.collapsed && B.S.ledger.length === n0); }
     assert.equal(c.opts.length, 1); assert.equal(c.opts[0].s, `${p.p === 'he' ? 'He' : 'She'} writes it down for the purser`); c = c.opts[0].f(); assert.equal(S.ledger.length, n0 + 1); assert.match(S.ledger.at(-1).text, /Sick Bay/); assert.ok(me.food > 40 && me.rest > 40 && me.room === 'medical');
     assert.equal(c.who, who); assert.ok(c.text.includes(`“I’ll let you go this once,” ${p.p} says. “If you’re carried in here again, I have to call Ms. Dragan.”`), c.text); assert.equal(c.opts[0].f(), undefined); G.scene = null; assert.ok(!S.over);
+    // They've let you go, so if they were on their way to tell on you when you fell, they aren't now.
+    for (let i = 0; i < 8; i++) { for (const n of Object.values(S.npc)) n.sus = 0; tick(G, .25); } assert.equal(S.ledger.length, n0 + 1, S.ledger.at(-1).text); assert.notEqual(S.npc[who].mode, 'report');
     // From then on the box says so, whenever one of them's in the red, and not before.
     const box = v => { put(G, 'prom'); Object.assign(me, { food: 80, rest: 80, neat: 80, bag: [], [why]: v }); G.hint = null; for (const n of Object.values(S.npc)) { n.sus = 0; n.mode = null; } return advice(G); };
     for (const t of [1440 + 720, 1440 + 900, 1440 + 1100]) { S.t = t; for (const v of [24, 5]) { const s = box(v); assert.match(s, /Collapse again and they’ll hand you over\./); assert.match(s, new RegExp(`${bar} runs out`)); S.flags.collapsed = 0; assert.doesNotMatch(box(v), /Collapse again/); S.flags.collapsed = 1; } assert.doesNotMatch(box(60), /Collapse again/); }
