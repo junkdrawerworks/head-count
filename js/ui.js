@@ -141,8 +141,10 @@ export function scenePanel(G) {
   const s = G.scene, opts = s.opts.length ? s.opts : [{ t: 'Go' }], two = pairs(s, opts), p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
   const who = p ? `<div class="who${s.heart ? ' heart' : ''}"><img alt="" src="${face(G, s.who, 186)}">${s.heart ? HEART : ''}<div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p>${s.saw ? `<p class="saw">Why they’re asking: ${esc(low(s.saw))}</p>` : ''}</div></div>` : `<h2>The gangway</h2>`;
   const asks = `${p ? known ? p.n : cap(p.d) : 'The gangway'}: ${[s.text, s.good, s.hint].filter(Boolean).join(' ')}`;
-  return `<div class="ask" role="group" tabindex="-1" aria-label="${esc(asks)}">${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}${s.good ? `<p class="good">${esc(s.good)}</p>` : ''}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ''}</div></div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt${two[i] ? ' half' : ''}" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
+  return `<div class="ask" role="group" tabindex="-1" aria-label="${esc(asks)}">${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}${s.good ? `<p class="good">${esc(s.good)}</p>` : ''}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ''}</div></div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt${two[i] ? ' half' : ''}" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div><button type="button" class="rest" data-do="rest" tabindex="-1" aria-hidden="true" hidden></button>`;
 }
+// How many answers are below the bottom of the panel, for the line that says so.
+export const below = (n, all) => n < 1 ? '' : n === all ? `${n === 1 ? 'The answer is' : `${n} answers`} further down` : `${n} more answer${n === 1 ? '' : 's'}`;
 
 export const aimLine = G => `<span>${esc(goalLine(G))}</span>`;
 export function needsBar(G) {

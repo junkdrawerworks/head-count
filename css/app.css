@@ -161,6 +161,10 @@ canvas.drag { cursor: grabbing; }
 @media (max-width: 559px), (max-width: 699px) and (min-height: 501px) { #app.asking { grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 58%) auto; } }
 @media (max-height: 700px) { .panel.scene { padding-top: 9px; } .who { gap: 9px; } .who img { width: 44px; height: 44px; border-radius: 9px; } .who svg { left: 32px; width: 21px; } .who h2 { line-height: 1; } .who p { display: inline; font-size: 14px; line-height: 1.2; } .who p:not(:empty, :last-child)::after { content: '. '; } .says { margin: 7px 0 9px; font-size: 16px; line-height: 1.32; } .opts { gap: 6px; } .opt { min-height: 44px; padding: 5px 11px 6px; font-size: 15.5px; line-height: 1.18; } .opt small { font-size: 13px; line-height: 1.2; } }
 
+/* How many answers are further down, along the bottom until you've seen them. */
+.rest { position: sticky; bottom: -18px; z-index: 1; display: block; width: calc(100% + 24px); height: 34px; margin: -16px -12px -18px; background: #e0d4e8; font-size: 14.5px; font-weight: 700; text-align: center; box-shadow: 0 -1.5px 0 #c9b9d4; } .rest::before { content: ''; position: absolute; inset: -10px 0 0; }
+.rest::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 10px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
 /* Something that came up by itself: its buttons fade in while they aren't taking taps (see hush in app.js). */
 .panel.fresh .opts, .sheet.fresh > footer { animation: settle .45s ease-in; } @keyframes settle { from { opacity: .12; } 60% { opacity: .4; } }
 

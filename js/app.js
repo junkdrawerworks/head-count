@@ -9,7 +9,7 @@ import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, below, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -212,8 +212,10 @@ function light() {
   const at = flash ? performance.now() - flash.from : 0; if (!flash || at > 1400) { flash = null; return; }
   const i = G.S.me.bag.indexOf(flash.item), li = panel.querySelector(`.bag [data-n="${i}"], .named [data-do="use"][data-arg="${i}"]`); for (const e of li ? [li, li.firstElementChild] : []) e.animate([{ background: '#ffd35c' }, { background: '#ffd35c', offset: .4 }, {}], 1400).currentTime = at;
 }
-// The bottom edge fades while there's more to scroll to.
-const more = () => panel.classList.toggle('below', panel.scrollHeight - panel.scrollTop - panel.clientHeight > 10); panel.addEventListener('scroll', more, { passive: true });
+// The bottom edge fades while there's more to scroll to. If that's answers, a line there says how many.
+const hid = () => { const all = [...panel.querySelectorAll('.opt')], end = panel.getBoundingClientRect().bottom, out = by => all.filter(o => o.getBoundingClientRect().bottom > end - by); return [out(2).length ? out(36) : [], all.length]; };
+function more() { panel.classList.toggle('below', panel.scrollHeight - panel.scrollTop - panel.clientHeight > 10); const b = panel.querySelector('.rest'); if (!b) return; const [out, all] = hid(); b.hidden = !out.length; text(b, below(out.length, all)); }
+panel.addEventListener('scroll', more, { passive: true }); addEventListener('resize', () => more());
 
 // A warning puts you back to 1×. Once it's come to nothing, or it's over, you go back to the speed you'd set.
 let slowed = null, minds = { sus: null, rang: {}, last: 0 }, thump = 0;
@@ -307,7 +309,7 @@ const DO = {
     if (leaving?.it !== it || now - leaving.t > 4000) { leaving = { it, t: now }; setTimeout(() => { if (leaving?.it === it && performance.now() - leaving.t > 3900) { leaving = null; if (view === 'game') refresh(true); } }, 4000); refresh(true); return; }
     if (now - leaving.t < 350) return; leaving = null; drop(G, +i); happened(); refresh(true);
   },
-  stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
+  rest: () => { const o = hid()[0][0]; if (o) panel.scrollBy({ top: o.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8, behavior: still.matches ? 'auto' : 'smooth' }); }, stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
   share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; const box = out.firstChild; box.style.height = `${box.scrollHeight + 4}px`; box.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };
 // A first voyage's clock starts with the first thing you tap, or the first key: not with opening the menu to leave, and not
