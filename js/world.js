@@ -34,6 +34,8 @@ export const dayName = S => `${hour(S) < 4 ? 'Night' : 'Day'} ${dayNo(S)}`;
 export const hour = S => (S.t / 60) % 24;
 export const today = S => S.days[Math.max(0, dayOf(S))];
 export const clock = t => { const m = Math.floor(t % DAY); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+// People keep time to a few minutes, so anything that isn't on the dot is said to the nearest five.
+export const at5 = t => clock(Math.round(t / 5) * 5);
 // The stewards' pass key is on its nail while they're off: the afternoon, and the night.
 export const nailed = S => { const h = hour(S); return !S.flags.passkey && ((h > 13.2 && h < 18.4) || h > 21 || h < 7.2); };
 export const docked = S => { const d = S.days[Math.floor(S.t / DAY)], h = hour(S); return d?.port && h >= 7.75 && (d.last || h < 17) ? d.port : null; };

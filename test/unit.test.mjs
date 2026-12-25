@@ -1223,6 +1223,12 @@ test('small lines agree with what’s on the screen: Keith, sleeping where you c
   }
 });
 
+test('meals finish on a five, wherever it says so', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S, off = /\b\d+:\d[1-46-9]\b/, seen = new Set(); skip(G, 1440 + 400);
+  for (let h = 6.5; h < 24; h += .25) { S.t = 1440 + h * 60; S.used = {}; put(G, 'library'); Object.assign(S.me, { food: 40, rest: 90, neat: 90, hidden: false, bag: [] }); for (const n of Object.values(S.npc)) Object.assign(n, { sus: 0, mode: null, room: n.room === 'lido' ? 'sun' : n.room }); G.hint = null; const lido = placesSheet(G).split('<button').find(b => b.includes('data-arg="lido"')), step = guide(G).do, refused = ACTS.buffet.refused(G); for (const t of [lido, step, refused]) { assert.doesNotMatch(t, off, `at ${h}`); for (const [x] of t.matchAll(/until \d+:\d\d/g)) seen.add(x); } }
+  assert.deepEqual([...seen].sort(), ['until 10:00', 'until 14:30', 'until 17:10', 'until 23:35']);
+});
+
 test('whatever you press, something answers: a line, a sound or somebody talking', () => {
   const seen = new Set(), did = new Set(), saves = []; for (const [goal, ...at] of [['log', 100, 480, 1040], ['ring', 740, 1170]]) for (const t of at) { const G = fresh({ voyage: 'cruise', goal }); skip(G, 1440 + t); saves.push(JSON.stringify(G.S)); }
   for (const t of [-120, 515]) { const G = fresh({ goal: 'log' }); skip(G, last(G) + t); saves.push(JSON.stringify(G.S)); }

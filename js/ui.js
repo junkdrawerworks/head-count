@@ -2,7 +2,7 @@
 import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship.js';
 import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
-import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace } from './world.js';
+import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, at5, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, tipTimes, tipsKept, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG, MEALS, wakeTime, shut, serving } from './acts.js';
 import { guide, there, tour } from './guide.js';
@@ -95,7 +95,7 @@ function sleeping(G) {
   const m = h >= 21 || h < 10 ? MEALS[0] : MEALS.find(m => m[2] > h), up = S.goal.id === 'log' && !S.goal.shots.bridge && (h >= 20 || h < 5.8) ? 'Old Pell shuts his eyes on the Bridge from just after 5:00 until 6:00.'
     : S.t > last - 240 ? S.t < last + 510 ? S.goal.id === 'letter' && !S.goal.done ? `Birdie goes ashore ${h < 12 ? 'this morning' : 'tomorrow'}, any time from 8:30.` : 'The gangway opens at 8:30.' : 'The gangway’s open until 16:00.' : r?.num && r.num === S.sofa?.cabin && r.num !== S.id?.cabin ? 'The sofa’s yours until 9:00.'
     : m && `${cap(m[0])} is on in the Lido Buffet ${h >= m[1] && h < m[2] ? '' : `from ${five(m[1])} `}until ${five(m[2])}.`;
-  return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake about ${clock(Math.round(wakes / 5) * 5)}${safe ? '' : ', or if somebody finds you'}.`, up];
+  return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake about ${at5(wakes)}${safe ? '' : ', or if somebody finds you'}.`, up];
 }
 // While you walk down the gangway there's nothing else to press.
 export function leavePanel(G) {

@@ -5,7 +5,7 @@
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
 import { ROOMS, cabinId, route, lengthOf, zoneAt, the, inThe } from './ship.js';
-import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace } from './world.js';
+import { OUTFITS, hour, dayOf, today, docked, level, clock, at5, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, pastBosun, OFF, PORTER } from './goals.js';
 import { gangwayScene, canTalk, met, pleased, OPENS, LIKES, FRIEND } from './talk.js';
@@ -17,7 +17,6 @@ const has = (S, k) => S.me.bag.some(b => b.k === k);
 const pax = S => OUTFITS[S.me.out].k === 'pax';
 const low = s => s[0].toLowerCase() + s.slice(1);
 const cap = s => s[0].toUpperCase() + s.slice(1);
-const at5 = t => clock(Math.round(t / 5) * 5);                             // people keep time to a few minutes, so say it that way
 
 // A person in the middle of a sentence.
 export const whom = (G, id) => lower(nameOf(G, id));
@@ -131,7 +130,7 @@ function eatBag(G, why) { const i = G.S.me.bag.findIndex(b => b.k === 'food'); r
 // The Lido, if something's on. Once they're checking cards it's safer to take it away than to sit down with it.
 function table(G, why) {
   const S = G.S, w = walk(G, 'lido'), h = hour({ t: S.t + w * .7 }), late = hour({ t: S.t + w * 1.2 }), m = MEALS.find(([, a, b]) => h >= a && late < b); if (!m) return null;
-  const until = `It’s on until ${clock(Math.round(m[2] * 60))}.`, asked = level(S) > 0 && pax(S) && !S.id && !has(S, 'card') && S.npc.ivo.warm < 50;
+  const until = `It’s on until ${at5(m[2] * 60)}.`, asked = level(S) > 0 && pax(S) && !S.id && !has(S, 'card') && S.npc.ivo.warm < 50;
   return !asked && at(G, 'lido', 'buffet', { then: until, why }) || roomy(S) && at(G, 'lido', 'pocket', { then: until, why: asked ? 'The waiters are checking the cards of anyone who sits down to eat.' : why }) || null;
 }
 const nextMeal = S => MEALS.map(([n, a]) => { const d = Math.floor(S.t / DAY) * DAY + a * 60; return [n, d > S.t ? d : d + DAY]; }).sort((a, b) => a[1] - b[1])[0];

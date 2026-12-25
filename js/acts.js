@@ -2,7 +2,7 @@
 import { chance, pick, deal, between } from './rng.js';
 import { ROOMS, CABINS, cabinId, zoneAt } from './ship.js';
 import { LOST, lostThing } from './cast.js';
-import { OUTFITS, GRIMY, nailed, hour, dayOf, today, clock, level, docked, inside, watchers, evidence, say, refuse, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd, comesAboard } from './world.js';
+import { OUTFITS, GRIMY, nailed, hour, dayOf, today, clock, at5, level, docked, inside, watchers, evidence, say, refuse, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd, comesAboard } from './world.js';
 import { challenge, deskScene, gangwayScene, onGate, talk } from './talk.js';
 import { SHOTS, TIPS, OFF, PORTER } from './goals.js';
 
@@ -59,7 +59,7 @@ export const ACTS = {
       const S = G.S, waiter = ['ivo', 'santos'].find(id => S.npc[id].room === 'lido');
       return !S.id && !has(S, 'card') && asPax(S) && level(S) >= 1 && waiter && S.npc[waiter].warm < 50 && chance(S, .25 + .15 * level(S)) ? challenge(G, waiter, 'buffet') : null;
     },
-    refused: G => meal(hour(G.S)) ? `You haven’t eaten. You can sit down again until ${clock(MEALS.find(m => m[0] === meal(hour(G.S)))[2] * 60)}.` : 'You haven’t eaten.',
+    refused: G => meal(hour(G.S)) ? `You haven’t eaten. You can sit down again until ${at5(MEALS.find(m => m[0] === meal(hour(G.S)))[2] * 60)}.` : 'You haven’t eaten.',
     done(G, _, at, part = 1) {
       const S = G.S, m = meal(hour({ t: at }));
       mark(S, 'buffet' + m); feed(S, 48 * part); S.stats.meals++; emit(G, 'ate', {});
@@ -169,7 +169,7 @@ export function shut(G) {
 }
 const showers = S => hour(S) >= 6.5 && hour(S) <= 21.5;
 // What's on in the Lido Buffet, if you haven't had it, for the list of rooms.
-export const serving = S => { const m = MEALS.find(([, a, b]) => hour(S) >= a && hour(S) < b); return m && once(S, 'buffet' + m[0]) ? `${m[0].replace(/^./, c => c.toUpperCase())} until ${clock(m[2] * 60)}` : ''; };
+export const serving = S => { const m = MEALS.find(([, a, b]) => hour(S) >= a && hour(S) < b); return m && once(S, 'buffet' + m[0]) ? `${m[0].replace(/^./, c => c.toUpperCase())} until ${at5(m[2] * 60)}` : ''; };
 const deskAt = G => ['bea', 'finch'].find(id => G.S.npc[id].room === 'lobby' && G.S.npc[id].what === 'desk');
 function bed(G) {
   const S = G.S, r = ROOMS[S.me.room]; if (!r) return null;
@@ -186,7 +186,7 @@ export function wakesAt(G, q = bed(G)?.[0] ?? 8.5) { const { t, me, sofa } = G.S
 // Once you're asleep there's a longest you'll sleep for, as well.
 export const wakeTime = G => Math.min(wakesAt(G, G.S.me.asleep.q), G.S.me.asleep.until);
 function wakeLine(G) {
-  const S = G.S, t = wakesAt(G), last = (S.days.length - 1) * 1440, at = clock(Math.round(t / 5) * 5);
+  const S = G.S, t = wakesAt(G), last = (S.days.length - 1) * 1440, at = at5(t);
   return t > last + 960 ? 'You’d sleep past 16:00, and she sails' : t > last + 510 ? `Until about ${at}, after the gangway opens` : `Until about ${at}`;
 }
 function sleep(G, q, dirt, mins, inBed) {
