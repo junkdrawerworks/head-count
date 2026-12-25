@@ -4,7 +4,7 @@ import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy
 import { won, GOT } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
-import { guide, there, tour } from './guide.js';
+import { guide, there, tour, stopped } from './guide.js';
 import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
@@ -191,7 +191,7 @@ function refresh(force) {
   text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed ${['', '1×', '3×', '9×'][speed]}`);
   text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep || !!G.scene;
   // Where the box is pointing. If it said to wait, waiting stops as soon as it has something better.
-  const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (waiting > 0 && idle && s.do && !s.wait) waiting = 0;
+  const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (waiting > 0 && idle && s.do && !s.wait) { waiting = 0; const why = stopped(G, s); if (why) feedLine(why, '', 0, true, false); }
   const idea = tour(G, s); if (idea?.fresh) S.tour.push(idea.k); if (m.asleep && S.tour?.includes('sleep')) delete S.tour;      // one idea at a time, and the first night's the end of it
   $('wait').classList.toggle('next', !!s.wait && !(waiting > 0));
   $('unread').hidden = !news.tabs.length;

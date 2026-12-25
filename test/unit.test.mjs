@@ -6,7 +6,7 @@ import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
-import { advice, guide, gate, fits, cabins, tour, TOUR } from '../js/guide.js';
+import { advice, guide, gate, fits, cabins, tour, stopped, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
@@ -754,6 +754,28 @@ test('hidden below, you’re not sent out into a passage with the crew in it, un
   const held = G => { const s = guide(G); if (s.id !== 'still') return !s.room && assert.fail(s.do); assert.equal(`${s.do} ${s.why}`, 'Stay hidden. Press “Wait an hour”. There’s somebody from the crew in the passage outside, and passengers aren’t allowed in it.'); return true; };
   assert.ok(held(at(535)), 'breakfast, with a cook outside'); for (const [why, G] of [['a passenger', at(535, {}, pal(fresh()))], ['nearly out of food', at(535, { food: 20 })], ['breakfast’s nearly over', at(560)], ['a uniform', at(535, { out: 'steward' })]]) assert.ok(!held(G), why);
   let G = at(535); G.S.npc.joon.d = 2; assert.ok(!held(G), 'a deck up'); G = at(535); G.S.npc.joon.ally = 1; assert.ok(!held(G), 'a friend'); G = at(535); G.S.npc.joon.room = 'mess'; assert.ok(!held(G), 'behind a door'); G = at(535); G.S.id = { n: 'x', cabin: 301 }; assert.ok(!held(G), 'you’ve a card'); G = at(535); G.S.me.hidden = false; assert.ok(!held(G), 'not hidden');
+});
+
+test('with nothing to do, the box says what you’re waiting for and where you stand, and has you wait somewhere it does no harm', () => {
+  const at = (room, o = {}, t = 1440 + 1110, how = {}) => { const G = fresh({ seed: 3, voyage: 'cruise', ...how }), S = G.S; skip(G, t); G.scene = null; delete S.muster; delete S.wanted; delete S.table; S.count = 0; S.days[Math.floor(t / 1440)].formal = 0; S.stats.met = 20; S.flags.burnt = 2; S.flags.passkey = 1; for (const id in S.npc) Object.assign(S.npc[id], { room: 'ashore', mode: null, sus: 0, warm: 0, ally: 0, wp: [] }); put(G, room); Object.assign(S.me, { food: 90, rest: 90, neat: 90, bag: [], ...o }); return G; };
+  const sees = G => { Object.assign(G.S.npc[pal(G)], { room: G.S.me.room, d: G.S.me.d, x: G.S.me.x + 20, what: 'sit', pose: 'sit' }); return G; }, says = (G, re, why) => { G.hint = null; const s = guide(G); assert.equal(s.id, 'idle'); assert.match(`${s.do} ${s.why}`, re, why); return s; };
+  // What you're waiting for, and what you still lack.
+  const set = 'You’re set until supper at 22:00\\. Press “Wait an hour”\\. ', card = { n: 'x', cabin: 301 }, none = 'You’ve no way past the bosun yet: a card or a friend\\.$';
+  says(at('library'), new RegExp(`^${set}${none}`)); says(at('laundry', { hidden: true }), new RegExp(`^Stay hidden\\. Press “Wait an hour”\\. You’re set until supper at 22:00\\. ${none}`));
+  let G = at('library'); G.S.id = card; says(G, new RegExp(`^${set}You have a card and a cabin\\. All that’s left is staying unnoticed until day 5, when you can get off\\.$`));
+  G = at('library'); G.S.npc[pal(G)].ally = 1; says(G, /You have a friend to walk you off\. All that’s left/); G = at('library'); give(G, { k: 'card', n: 'Mr. X’s card', who: pal(G) }); says(G, /You have a card to show the bosun\. All that’s left/); G.S.count = 90; says(G, /What you have may not get you past the bosun\.$/);
+  G = at('library', {}, 3 * 1440 + 1110); G.S.id = card; says(G, /Tomorrow from 8:30, go down the gangway in the Lobby and press “Hand over your key card”\.$/); G = at('library', {}, 1440 + 1110, { goal: 'ring' }); G.S.goal.done = 1; G.S.id = card; says(G, /until day 3, when you can get off/);
+  // With no card, and somebody to see you, it's out of sight. With one, or in an empty room, it's where you are.
+  let s = says(sees(at('library')), /^Go to .+ and press “Hide .+”\. You’re set until supper at 22:00\. The more people see you about with no card, the more it adds to the purser’s count tonight\.$/); assert.equal(stopped(G, s), 'You stop waiting: somebody can see you.');
+  G = at(s.room); says(G, /^Press “Hide /, 'you’ve got there, and it’s changed its mind'); G.S.me.hidden = true; says(G, /^Stay hidden\./); G = sees(at('library')); G.S.id = card; says(G, new RegExp(`^${set}`));
+  // Nobody waits about where only the crew go.
+  for (const id of [null, card]) { G = at('wardrobe'); G.S.id = id; s = says(G, /^Leave Backstage\. Go to .+ Passengers aren’t allowed backstage\.$/); assert.equal(!!id, ROOMS[s.room].zone === 'pax' && !s.act); }
+  // Sleep getting low, with a bed of your own: that comes before standing about.
+  G = at('library', { rest: 40 }); G.S.id = card; says(G, /^Go to cabin 301 and press “Sleep”\. Sleep is getting low/); G = at('library', { rest: 40 }); says(G, new RegExp(`^${set}`), 'no bed of your own'); G = at('library', { rest: 40 }, 1440 + 960, { goal: 'log' }); G.S.id = card; G.S.goal.shots.control = 1; for (const id in G.S.npc) G.S.npc[id].plan = G.S.npc[id].plan.filter(p => p.room !== 'control'); s = guide(G); assert.notEqual(s.act, 'sleep', 'the Staff Captain’s in the sauna at a quarter past five');
+  // In port with what you came for, you wait where you can get to the gangway.
+  G = at('laundry', { hidden: true }, 2 * 1440 + 600, { goal: 'ring' }); G.S.goal.done = 1; G.S.npc.gil.room = 'lobby'; G.S.npc.gil.what = 'gate'; G.S.npc.gil.d = 4; s = says(G, /^Go to (Lifeboat 4|the Baggage Hold|the Linen Locker on . Deck) and press “Hide .+ You have what you came for\. Stay near the Lobby/); put(G, s.room); G.S.me.hidden = false; says(G, /^Press “Hide /); G.S.me.hidden = true; says(G, /^Stay hidden\./);
+  // Why it's stopped you waiting. Whatever's been announced already isn't said twice.
+  for (const [s, re] of [[{ id: 'stared', stop: 'the man with a cane is wondering about you' }, /the man with a cane is wondering about you/], [{ id: 'stared', stop: 'Passengers aren’t allowed on the Bridge.' }, /passengers aren’t allowed on the Bridge/], [{ id: 'eat', act: 'eatitem' }, /you’re getting hungry/], [{ id: 'goal' }, /there’s something for you to do/]]) assert.match(stopped(G, s), new RegExp(`^You stop waiting: ${re.source}\\.$`)); assert.equal(stopped(G, { id: 'coming' }), '');
 });
 
 test('what you’re told about the drill, the weather and a locked door is so', () => {
