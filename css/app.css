@@ -92,6 +92,7 @@ canvas.drag { cursor: grabbing; }
 .step:active { transform: translateY(2px); box-shadow: inset 0 0 0 1.5px #d9b75c; } .step.hot:active { box-shadow: inset 0 0 0 1.5px var(--red); }
 .acts, .folk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .act { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 7px 10px 8px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line), 0 2px 0 var(--line); font-size: 15px; font-weight: 600; line-height: 1.2; }
+.act b { color: var(--red); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .act small { margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 1.22; color: var(--mute); }
 .act:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .act:disabled { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--mute); }

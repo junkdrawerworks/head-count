@@ -289,6 +289,19 @@ test('asleep, the page says when you’ll wake and what’s worth getting up for
   G = fresh({ voyage: 'cruise' }); skip(G, 1440 + 780); put(G, 'bag'); assert.match(lie(G), /Lunch is on in the Lido Buffet until 14:30\./);
 });
 
+test('a button that always adds to the count says how much, and that’s what it adds', () => {
+  const tried = new Set();
+  for (const [day, h] of [[1, 10.6], [1, 13], [1, 19], [1, 22.2]]) { const then = fresh({ voyage: 'cruise' }); skip(then, day * 1440 + h * 60); const kept = JSON.stringify(then.S); for (const out of ['casual', 'steward']) for (const card of [false, true]) for (const r of ROOM_LIST) {
+    if (r.num && r.num % 100 > 4) continue; const G = restore(JSON.parse(kept)), S = G.S; S.me.out = out; S.me.bag = []; S.npc.ivo.warm = S.npc.santos.warm = 60; if (card) S.id = { n: 'x', cabin: S.noshow.cabin }; give(G, { k: 'passkey', n: 'Pass key' }); if (r.id === 'linen3') S.me.bag = []; put(G, r.id); if (!inside(G, r.id).length || r.num) for (const id in S.npc) if (id !== 'weiss') S.npc[id].room = 'ashore';
+    for (const a of actsHere(G)) {
+      if (a.off || a.id === 'sleep' || a.id === 'nap' || a.id === 'desk' || a.id === 'gangway') continue; const B = restore(JSON.parse(JSON.stringify(S))); B.S.count = 0; for (const id in B.S.npc) B.S.npc[id].sus = 0; ACTS[a.id].done(B, a.arg, B.S.t); const n = B.S.count;
+      if (a.cost) { assert.ok(n === a.cost || n === 0 && B.scene || a.id === 'cart' || n - a.cost === 9, `${a.id} said ${a.cost} and added ${n}`); if (n) tried.add(a.id); const html = herePanel(G, { counted: true }); assert.ok(html.includes(`>+${a.cost}</b>`)); assert.doesNotMatch(herePanel(G, { counted: false }), />\+\d<\/b>/); }
+      else assert.ok(!n || ['pocket', 'trunk', 'sauna', 'cart', 'ledger'].includes(a.id), `${a.label} added ${n} and never said`);
+    }
+  } }
+  for (const id of ['buffet', 'galley', 'messmeal', 'tin', 'dinner', 'sick', 'rack', 'costume', 'hat', 'passkey', 'borrow', 'ransack']) assert.ok(tried.has(id), `never tried ${id}`);
+});
+
 test('the day has one number everywhere, and the small hours belong to the night before', () => {
   const G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }), S = G.S;
   for (const [t, says, n] of [[1439, 'Day 1, 23:59', 1], [1441, 'Night 1, 0:01', 1], [1485, 'Night 1, 0:45', 1], [1679, 'Night 1, 3:59', 1], [1681, 'Day 2, 4:01', 2], [2 * 1440 + 200, 'Night 2, 3:20', 2]]) {
@@ -320,7 +333,7 @@ test('the line under the needs says what you came to do, where and by when', () 
 test('the ways out through the hold say how likely they are, and the trunk is there while you hide', () => {
   const G = fresh(), S = G.S; skip(G, last(G) - 120); put(G, 'bag'); S.me.hidden = true;
   const trunk = () => actsHere(G).find(a => a.id === 'intrunk'); assert.ok(trunk(), 'hidden behind the trunks, you can’t climb into one'); assert.equal(trunk().p, .9); assert.match(trunk().sub, /Ends the voyage/);
-  assert.match(herePanel(G, {}), /Empty a trunk and climb in<small>[^<]*<\/small><em class="o3">Safe</); S.count = 60; assert.equal(trunk().p, .5); assert.match(herePanel(G, {}), /<em class="o2">Better than even</);
+  assert.match(herePanel(G, {}), /Empty a trunk and climb in<\/span><small>[^<]*<\/small><em class="o3">Very likely</); S.count = 60; assert.equal(trunk().p, .5); assert.match(herePanel(G, {}), /<em class="o2">Better than even</);
   // What the button says is what happens.
   for (const [count, p] of [[0, .9], [60, .5]]) { let off = 0; for (let seed = 1; seed <= 300; seed++) { const G = fresh({ seed }); G.S.count = count; G.S.r = seed * 7919; G.S.t = last(G) - 60; put(G, 'bag'); for (const id in G.S.npc) G.S.npc[id].room = 'ashore'; start(G, 'intrunk'); tick(G, 9); off += G.S.over?.kind === 'trunk'; } assert.ok(Math.abs(off / 300 - p) < .08, `said ${p}, came off ${off} times in 300`); }
   skip(G, last(G) + 475); S.me.out = 'steward'; put(G, 'bag'); assert.equal(actsHere(G).find(a => a.id === 'porter').p, porterOdds(S)); assert.ok(trunkOdds(S) > 0);
@@ -406,5 +419,5 @@ test('starving, with nothing on, the box finds the nearest tray and names a butt
   const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1330); put(G, 'library'); Object.assign(S.me, { food: 12, rest: 90, neat: 90, bag: [] }); S.trays = { 303: 'Chips under a silver lid', 309: 'Most of a cheeseboard' }; S.used.supper = S.t + 900;
   for (const k of ['buffet', 'pocket']) S.used[k] = S.t + 900; const lido = Object.keys(S.npc).filter(id => S.npc[id].room === 'lido' && G.P[id].crew); for (const id of lido) S.npc[id].sus = 0;
   S.t = 1440 + 1425; const s = guide(G); assert.equal(s.act, 'tray', s.do); assert.match(s.do, /Go to cabin 309 and press “Take what’s left on the tray”\. It’s outside the door/);
-  Object.assign(S.me, { room: null, at: 'c309', d: ROOMS.c309.d, x: ROOMS.c309.cx, wp: [] }); const now = guide(G); assert.ok(actsHere(G).some(a => a.id === now.act && a.arg === now.arg), now.do); assert.match(herePanel(G, {}), /class="act next"[^>]*>Take what’s left/);
+  Object.assign(S.me, { room: null, at: 'c309', d: ROOMS.c309.d, x: ROOMS.c309.cx, wp: [] }); const now = guide(G); assert.ok(actsHere(G).some(a => a.id === now.act && a.arg === now.arg), now.do); assert.match(herePanel(G, {}), /class="act next"[^>]*><span>Take what’s left/);
 });

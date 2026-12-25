@@ -11,7 +11,7 @@ import { gossipTip, give, full, learn } from './acts.js';
 import { goalDone } from './goals.js';
 import { reason, KEYS } from './noticed.js';
 
-export const oddsWord = p => p >= .9 ? 'Safe' : p >= .7 ? 'Good odds' : p >= .5 ? 'Better than even' : p >= .32 ? 'Risky' : p >= .14 ? 'Long shot' : 'Desperate';
+export const oddsWord = p => p >= .9 ? 'Very likely' : p >= .7 ? 'Good odds' : p >= .5 ? 'Better than even' : p >= .32 ? 'Risky' : p >= .14 ? 'Long shot' : 'Desperate';
 const clamp = p => Math.max(.02, Math.min(.98, p));
 const warm = (n, d) => { n.warm = Math.max(0, Math.min(100, n.warm + d)); };
 const calm = (n, to = 0) => { n.sus = Math.min(n.sus, to); };
@@ -172,7 +172,7 @@ function menu(G, id, c, text) {
   const l = S.lost.find(l => l.who === id && l.got === 1), li = me.bag.findIndex(b => b.k === 'lost' && b.id === l?.id);
   if (li >= 0) opts.push({ t: `“Is this yours?”`, s: `Give back: ${me.bag[li].n.toLowerCase()}`, f: () => { me.bag.splice(li, 1); l.got = 2; warm(n, 46); calm(n); emit(G, 'bag', {}); return again(pick(S, ['They don’t say thank you straight away. They have to hold it for a bit first.', '“Oh. Oh, you found it.” They’ve got hold of your sleeve.', '“I’d given it up,” they say. “I’d honestly given it up.”']), 0); } });
 
-  if (S.goal.id === 'letter' && !S.goal.done && !p.crew && !p.kid && !crewMe && c.n > 0) opts.push({ t: '“I think this is for you.”', s: 'Give them the letter', f: () => {
+  if (S.goal.id === 'letter' && !S.goal.done && !p.crew && !p.kid && !crewMe && c.n > 0) opts.push({ t: '“I think this is for you.”', s: 'If they’re not Birdie, they’ll wonder where you got it', f: () => {
     if (S.goal.who === id) { S.goal.done = true; me.bag = me.bag.filter(b => b.k !== 'letter'); n.ally = 1; n.warm = 100; calm(n); emit(G, 'goal', {}); return { who: id, text: `${first(p)} looks at the envelope and doesn’t open it.\n“Nobody’s called me Birdie since—” and then ${p.p === 'she' ? 'she' : 'he'} does open it, and reads it, and reads it again.\n“How did you get here with this?” So you say.`, opts: [{ t: 'Stay a while', f: () => leave(G, id, { n: 4 }) }] }; }
     n.wrong = 1; warm(n, -12); n.sus = Math.min(100, n.sus + 26); mark(G, id, 'letter', 26); return again('They read the first line, fold it up again and hand it back. “This isn’t for me,” they say. “Where did you get it?”', 2);
   } });
@@ -196,7 +196,7 @@ function menu(G, id, c, text) {
       if (!p.crew && !n.know.home) opts.push({ t: '“Where’s home?”', f: () => { n.know.home = 1; warm(n, 4); return again(`“${p.home}. ${pick(S, ['Have you been? No. Nobody has.', 'You’d know it if you’d been through it.', 'It’s all right. It’s home.', 'Born and stayed.'])}”`); } });
       else if (!p.crew && !n.know.job) opts.push({ t: '“What do you do?”', f: () => { n.know.job = 1; warm(n, 4); return again(p.kid ? '“I’m a kid,” they say, kindly.' : `It turns out ${first(p)} ${p.job}.`); } });
     }
-    if (!n.used.includes('tip')) opts.push({ t: '“Heard anything?”', f: () => { n.used.push('tip'); const t = chance(S, .5) ? null : gossipTip(G); const f = t || learnOther(G, id); return again(f ? `“${f}”` : '“Nothing I’d repeat.” They wait to be asked again, and then the moment’s gone.'); } });
+    if (!n.used.includes('tip')) opts.push({ t: '“Heard anything?”', s: 'Gossip about rooms, keys and people', f: () => { n.used.push('tip'); const t = chance(S, .5) ? null : gossipTip(G); const f = t || learnOther(G, id); return again(f ? `“${f}”` : '“Nothing I’d repeat.” They wait to be asked again, and then the moment’s gone.'); } });
   }
   // Favours
   const fav = [], gift = o => fav.push(full(S) ? { ...o, s: 'Your bag’s full', off: 1 } : o);
@@ -208,7 +208,7 @@ function menu(G, id, c, text) {
       if (n.warm >= 58 && !S.sofa && !today(S).last && (hour(S) > 15 || hour(S) < 3)) fav.push({ t: '“Would you mind if I slept on your sofa?”', s: `Cabin ${p.cabin}, until nine`, f: () => { const D = Math.floor((S.t + 540) / 1440); S.sofa = { cabin: p.cabin, until: D * 1440 + 540 }; n.know.cabin = 1; warm(n, -4); return again(pick(S, ['“Is it the neighbours? It’s always the neighbours. Come whenever. I’ll leave it on the latch.”', '“Snoring?” they say, with deep sympathy.'])); } });
     }
     if (p.crew && !p.sec && n.warm >= 40 && ['roux', 'sal', 'ivo', 'winston', 'anders', 'dee'].includes(id) && n.plate !== dayOf(S)) gift({ t: '“Anything going spare?”', s: 'Food, probably', f: () => { give(G, { k: 'food', n: id === 'anders' ? 'Three warm tomatoes' : id === 'winston' ? 'A bowl of club olives' : id === 'sal' ? 'A baked potato, enormous' : 'Leftovers, in foil', v: 34 }); n.plate = dayOf(S); return again('It appears from under the counter, and nobody mentions it.', 1); } });
-    if (!p.kid && !n.ally && n.warm >= 66 && !(p.sec && p.id === 'dragan') && id !== 'finch') { const pp = clamp(p.strict < .25 ? .97 : 1.04 - p.strict * .85); fav.push({ t: 'Tell them the truth', s: 'You haven’t got a ticket', p: pp, f: () => {
+    if (!p.kid && !n.ally && n.warm >= 66 && !(p.sec && p.id === 'dragan') && id !== 'finch') { const pp = clamp(p.strict < .25 ? .97 : 1.04 - p.strict * .85); fav.push({ t: 'Tell them the truth', s: 'If they take it well, they’ll cover for you from now on', p: pp, f: () => {
       if (chance(S, pp)) { n.ally = 1; n.warm = 100; calm(n); emit(G, 'ally', { id }); if (id === 'santos') S.flags.job = 1; return { who: id, text: TRUE[p.n] || pick(S, YES), opts: [{ t: 'Thank them', s: 'They’ll cover for you from now on', f: () => leave(G, id, c) }] }; }
       n.sus = 100; n.warm = 10; startReport(G, id, 'truth'); return { who: id, text: pick(S, NO), opts: [{ t: 'Oh no', f() {} }] };
     } }); }
@@ -229,7 +229,7 @@ function askCabin(G, id, c, text) {
     if (Math.abs(num - p.cabin) === 1) { const empty = !S.cabins[num].party?.length; n.sus = Math.min(100, n.sus + (empty ? 24 : 38)); mark(G, id, 'next', 24); return menu(G, id, c, empty ? `“Next to us? We thought that was empty.” They think about it. “You’re very quiet.”` : `“But that’s next door to us,” they say. “I thought that was ${G.P[S.cabins[num].party[0]].n.split(' ').pop()}.”`); }
     return menu(G, id, c, pick(S, ['“Oh, nice. Is yours damp?”', '“That’s down by the linen cupboard, isn’t it.”', '“Lovely.” They won’t remember. Or they will.']));
   } });
-  opts.push({ t: '“Oh, down the end somewhere.”', s: 'Say nothing you’d have to remember', f: () => { n.sus = Math.min(100, n.sus + 7 + p.nosy * 12); c.n++; return menu(G, id, c, p.nosy > .6 ? '“Which end?”' : '“They all look the same, don’t they.”'); } });
+  opts.push({ t: '“Oh, down the end somewhere.”', s: 'Nothing to remember, but they’ll wonder a bit', f: () => { n.sus = Math.min(100, n.sus + 7 + p.nosy * 12); c.n++; return menu(G, id, c, p.nosy > .6 ? '“Which end?”' : '“They all look the same, don’t they.”'); } });
   return { who: id, text: text + '\n“And where have they put you?”', opts };
 }
 function learnFact(G, id) {
