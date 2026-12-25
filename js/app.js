@@ -1,6 +1,6 @@
 // Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
 import { ROOMS, floorY } from './ship.js';
-import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayName, docked, level, tag as called, LEVELS, awake } from './world.js';
+import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayName, level, tag as called, awake } from './world.js';
 import { won } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
@@ -9,7 +9,7 @@ import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, around, steady, herePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, around, steady, herePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -81,8 +81,8 @@ function fresh(b) {
 }
 
 // ---------- what just happened ----------
-const feedLine = (text, tone = '', n = 0) => {
-  const f = $('feed'), p = document.createElement('p'); p.className = tone; p.innerHTML = (n ? `<b>${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}</b>` : '') + esc(text); f.append(p);
+const feedLine = (text, tone = '', n = 0) => {      // n: what it added to the purser's count
+  const f = $('feed'), p = document.createElement('p'); p.className = tone; p.innerHTML = (n ? `<b>Purser ${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}%</b>` : '') + esc(text); f.append(p);
   while (f.children.length > (V.h < 260 ? 2 : 3)) f.firstChild.remove();
   const life = 3200 + text.length * 62; setTimeout(() => p.classList.add('out'), life); setTimeout(() => p.remove(), life + 500);
 };
@@ -95,7 +95,7 @@ function happened() {
   for (const e of G.out.splice(0)) {
     if (view !== 'game') continue;
     if (e.type === 'say') { feedLine(e.text, e.tone); if (e.tone === 'warn' || e.tone === 'bad') { waiting = 0; if (speed > 1) speed = 1; play(e.tone); } else if (e.tone === 'good') play('good'); }
-    else if (e.type === 'count') { play('click'); if (e.text) feedLine(e.text, '', e.n); }
+    else if (e.type === 'count') { play('click'); if (e.text) feedLine(e.text, '', e.n); if (!S.audit) once('count', 'Mr. Finch, the purser, writes down anything that doesn’t add up. At 100% he searches the ship.'); }
     else if (e.type === 'bells') waiting = 0;
     else if (e.type === 'tip' || e.type === 'ally') unread = 1;
     else if (e.type === 'newday') { delete S.tour; const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
@@ -134,9 +134,9 @@ const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3
 const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
 const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function refresh(force) {
-  const S = G.S, m = S.me, lv = level(S), port = docked(S);
+  const S = G.S, m = S.me;
   text($('clock'), dayAndTime(S));
-  text($('level'), port && lv < 2 ? `In port: ${port}` : LEVELS[lv].n); $('level').className = lv > 1 ? 'hot' : '';
+  text($('level'), levelLine(S)); $('level').className = level(S) > 1 ? 'hot' : '';
   const t = $('tally'); if (!t.firstChild) t.innerHTML = tally(S.count); t.querySelector('.strip').style.transform = `translateY(${(-S.count / 2).toFixed(1)}%)`; t.setAttribute('aria-label', `The purser’s count: ${Math.round(S.count)}% sure there’s one too many. Open his ledger`);
   put($('needs'), needsBar(G)); put($('aim'), aimLine(G));
   // While somebody's talking to you the ship waits, so there's nothing to pause, nowhere to go and no hour to wait.
@@ -178,7 +178,7 @@ function frame(now) {
     }
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
     if (!prefs.seen.mark && !G.scene && Object.values(S.npc).some(n => n.sees && n.sus > 14 && !n.ally && !n.mode)) once('mark', 'A question mark over someone means they’re wondering about you. If it fills up, they come and ask. Leave, and it fades.', 'warn');
-    if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G), true); play('click'); save(); }
+    if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G, !prefs.seen.page), true); prefs.seen.page = prefs.seen.count = 1; keep(); play('click'); save(); }
     if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 - V.y) * k; V.clamp(); }
   }
   if (G.out.length) happened();

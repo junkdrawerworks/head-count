@@ -21,10 +21,10 @@ export const OUTFITS = {      // a: how you'd say what somebody's in
   boiler: { n: 'Boiler suit', a: 'a boiler suit', k: 'crew', dept: 'boiler' }, officer: { n: 'Officer’s whites', a: 'officer’s whites', k: 'crew', dept: 'officer' },
 };
 export const LEVELS = [
-  { n: 'Nobody’s counting', d: 'The numbers look right to everyone who looks.' },
-  { n: 'The numbers are off', d: 'Mr. Finch is recounting. The waiters check cards at the buffet now and then.' },
-  { n: 'They’re looking', d: 'Security checks the places a person could sleep, and everyone looks at you a little longer.' },
-  { n: 'They’re looking for you', d: 'Every crew member has been told what you were wearing. Change it.' },
+  { n: 'Nobody suspects', d: 'The numbers look right to everyone who looks.' },
+  { n: 'The numbers are off', port: 'numbers are off', d: 'Mr. Finch is recounting. Sit down in the Lido Buffet and a waiter may ask for your card.' },
+  { n: 'They’re looking', port: 'they’re looking', d: 'Security searches the places a person could sleep. Don’t use the same one twice.' },
+  { n: 'Looking for you', port: 'looking for you', d: 'Every crew member has been told what you were wearing. Change it.' },
 ];
 export const level = S => S.count >= 75 ? 3 : S.count >= 50 ? 2 : S.count >= 25 ? 1 : 0;
 export const dayOf = S => Math.floor((S.t - 240) / DAY);                  // days turn over at four

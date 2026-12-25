@@ -93,10 +93,26 @@ assert.match(await page.textContent('.step'), /Press “Wait an hour”/); asser
 const marked = async () => { await scene({ room: 'library' }); await page.evaluate(() => { const { G } = headcount, m = G.S.me, n = G.S.npc.sal; Object.assign(n, { room: m.room, d: m.d, x: m.x + 20, lane: .5, wp: [], hold: G.S.t + 60, sus: 30, cool: 0 }); }); await page.waitForTimeout(400); return (await page.textContent('#feed')).split('A question mark over someone').length - 1; };
 await page.evaluate(() => { const k = 'head-count.prefs', p = JSON.parse(localStorage.getItem(k)); p.seen = {}; localStorage.setItem(k, JSON.stringify(p)); }); await page.reload(); assert.equal(await marked(), 1, 'the first one wasn’t explained'); assert.equal(await marked(), 0, 'explained twice');
 
+// How sure he is fits in its corner, at every level and in every port, and in port you can still tell.
+const ports = await page.evaluate(() => import('./js/cast.js').then(c => [c.HOME_PORT, ...c.PORTS])); assert.ok(ports.length > 4);
+for (const [width, height] of [[360, 640], [390, 844], [844, 390], [1280, 800]]) {
+  await page.setViewportSize({ width, height }); await scene({ t: 1440 + 700, room: 'bag', goal: 'passage', me: { hidden: true } });
+  for (const port of [null, ...ports]) for (const [count, says] of [[0, 'Nobody suspects'], [30, 'numbers are off'], [60, 'hey’re looking'], [80, 'ooking for you']]) {
+    const l = await page.evaluate(([port, count]) => { const { G, refresh } = headcount, S = G.S; S.days[1].port = port; S.count = count; refresh(true); const e = document.getElementById('level'); return { t: e.textContent, over: e.scrollWidth - e.clientWidth }; }, [port, count]);
+    assert.ok(l.over <= 0, `“${l.t}” is cut off at ${width}`); assert.ok(l.t.includes(port && !count ? port : says), l.t); assert.equal(l.t.includes('ort: '), !!port, l.t);
+  }
+}
+// The first time the count goes up there's a line about what it is, and the first night's page says it too. Then neither does.
+await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { const k = 'head-count.prefs', p = JSON.parse(localStorage.getItem(k)); p.seen = {}; localStorage.setItem(k, JSON.stringify(p)); }); await page.reload();
+for (const first of [true, false]) {
+  await scene({ t: 1440 + 700, room: 'bag', goal: 'passage', me: { hidden: true } }); await page.evaluate(() => { document.getElementById('feed').innerHTML = ''; headcount.evidence(headcount.G, 3, 'Laundry: a jacket short.'); }); await until(async () => /Purser \+3%/.test(await page.textContent('#feed')), 3000, 'nothing said what it added');
+  assert.equal(/Mr\. Finch, the purser.*At 100% he searches the ship/.test(await page.textContent('#feed')), first);
+  await scene({ t: 1440 + 1379, room: 'bag', goal: 'passage', me: { hidden: true } }); await until(() => page.isVisible('.ledger'), 9000, 'no page'); assert.match(await page.textContent('.sure'), first ? /^\d+% sure there’s one too many\. At 100% he counts everyone and searches every room\.$/ : /^\d+% sure there’s one too many\.$/); await settle(); await tap('.sheet .big');
+}
 // However busy the day, the purser's page fits, with what he makes of it and the button in view.
 for (const [width, height, n] of [[360, 640, 10], [390, 664, 10], [390, 844, 16], [844, 390, 10], [360, 640, 1]]) {
   await page.setViewportSize({ width, height }); await scene({ t: 1440 + 1379, room: 'bag', goal: 'passage', me: { hidden: true } }); await page.evaluate(n => { const { G, evidence } = headcount; G.S.lastAudit = G.S.t - 1; for (let i = 0; i < n; i++) evidence(G, 3, 'Theo Blum, 312: a person in day clothes who couldn’t say where they belonged.'); }, n);
-  await until(() => page.isVisible('.ledger'), 9000, 'no page'); await page.waitForTimeout(200); const m = await page.evaluate(() => { const at = q => document.querySelector(q).getBoundingClientRect(), d = at('#sheet'), p = document.querySelector('.page'); return { in: ['.sheet .big', '.sum'].every(q => at(q).bottom <= d.bottom && at(q).top >= at('.page').top), screen: d.bottom <= innerHeight && d.top >= 0, scrolls: p.scrollHeight > p.clientHeight + 1, lines: document.querySelectorAll('.ledger li').length }; });
+  await until(() => page.isVisible('.ledger'), 9000, 'no page'); await page.waitForTimeout(200); const m = await page.evaluate(() => { const at = q => document.querySelector(q).getBoundingClientRect(), d = at('#sheet'), p = document.querySelector('.page'); return { in: ['.sheet .big', '.sum', '.sure'].every(q => at(q).bottom <= d.bottom && at(q).top >= at('.page').top), screen: d.bottom <= innerHeight && d.top >= 0, scrolls: p.scrollHeight > p.clientHeight + 1, lines: document.querySelectorAll('.ledger li').length }; });
   assert.deepEqual(m, { in: true, screen: true, scrolls: n > 1, lines: n }, `${n} entries at ${width} by ${height}`); await fits('a long purser’s page'); await settle(); await tap('.sheet .big');
 }
 await page.setViewportSize({ width: 390, height: 844 });
