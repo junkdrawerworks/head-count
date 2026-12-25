@@ -187,7 +187,7 @@ function searchCabin(G, r) {
 export function actsHere(G) {
   const S = G.S, me = S.me, out = [];
   if (me.busy || me.asleep || G.scene || S.over) return out;
-  const r = !me.wp.length && me.room ? ROOMS[me.room] : null, num = !me.wp.length && me.at ? ROOMS[me.at].num : null;
+  const r = !me.wp.length && me.room ? ROOMS[me.room] : null, num = me.wp.length ? null : ROOMS[me.at || me.room]?.num;      // the cabin you're outside, or just inside the door of
   const push = (id, arg) => { const a = ACTS[id]; out.push({ id, arg, label: a.label(G, arg), sub: a.sub(G, arg), p: a.p?.(G), mins: a.mins, off: a.off?.(G) }); };
   if (me.hidden) { if (r) { for (const id of ['sleep', 'intrunk', 'unhide', 'eatitem']) { if (id === 'eatitem') { const i = me.bag.findIndex(b => b.k === 'food'); if (i >= 0) push(id, i); } else if (ACTS[id].when(G, r)) push(id); } } return out; }
   for (const id in ACTS) {

@@ -56,9 +56,9 @@ const opens = (G, room) => { const S = G.S, end = (dayOf(S) + 1) * DAY + 240; fo
 // What a button would say if you walked into the room now, or nothing if it wouldn't be there.
 export function offer(G, room, act, arg) {
   const S = G.S, me = S.me, t = S.t, r = ROOMS[room], a = ACTS[act], here = me.room === room || me.at === room, more = walk(G, room);
-  if (a.door ? canEnter(G, room) : !canEnter(G, room)) return null;
+  const inn = canEnter(G, room); if (!a.door && !inn) return null;            // with a key you walk straight in, and a tray's still just outside
   try {
-    S.me = { ...me, room: a.door ? null : room, at: a.door ? room : null, wp: [], hidden: false, busy: null, asleep: null, ...(here ? {} : { d: r.d, x: r.cx, lane: .55 }) };
+    S.me = { ...me, room: inn ? room : null, at: inn ? null : room, wp: [], hidden: false, busy: null, asleep: null, ...(here ? {} : { d: r.d, x: r.cx, lane: .55 }) };
     S.t = t + more;
     return a.when(G, r, r.num) && (!a.args || a.args(G).includes(arg)) && !a.off?.(G) ? a.label(G, arg) : null;
   } finally { S.me = me; S.t = t; }
@@ -105,7 +105,7 @@ function table(G, why) {
 }
 const nextMeal = S => MEALS.map(([n, a]) => { const d = Math.floor(S.t / DAY) * DAY + a * 60; return [n, d > S.t ? d : d + DAY]; }).sort((a, b) => a[1] - b[1])[0];
 function starving(G) {
-  const S = G.S, room = roomy(S), trays = has(S, 'passkey') || !room ? [] : Object.keys(S.trays).map(cabinId).filter(r => offer(G, r, 'tray')).sort((a, b) => walk(G, a) - walk(G, b));
+  const S = G.S, room = roomy(S), trays = !room ? [] : Object.keys(S.trays).map(cabinId).filter(r => offer(G, r, 'tray') && (!canEnter(G, r) || empty(G, r))).sort((a, b) => walk(G, a) - walk(G, b));
   const m = nextMeal(S);
   return eatBag(G, FALLS) || table(G, FALLS)
     || trays.length && at(G, trays[0], 'tray', { arg: ROOMS[trays[0]].num, then: 'It’s outside the door.', why: FALLS })

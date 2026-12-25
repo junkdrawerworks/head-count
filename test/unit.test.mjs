@@ -2,7 +2,7 @@ import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
-import { ROOMS, ROOM_LIST, STAIRS, route } from '../js/ship.js';
+import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
@@ -105,6 +105,19 @@ test('somebody off to report you goes straight away, and describes what they saw
     assert.deepEqual(S.wanted, { out: 'casual' }, 'it’s what you had on when they saw you'); assert.match(S.ledger.at(-1).text, /a person in day clothes who couldn’t/);
     const line = G.out.filter(e => e.type === 'count').at(-1).text; assert.ok(line.includes(`has told ${desk} about someone in day clothes. ${swap ? 'You’ve changed since. Good.' : 'Wear something else.'}`), line);
   }
+});
+
+test('a tray’s there for the taking with the pass key or without, and so’s the key on a steward’s cart', () => {
+  const walk = (G, id) => { goTo(G, id); for (let i = 0; i < 90 && G.S.me.wp.length; i++) { Object.assign(G.S.me, { food: 90, rest: 90 }); for (const n in G.S.npc) G.S.npc[n].sus = 0; tick(G, 1); G.scene = null; } return actsHere(G); };
+  for (const key of [0, 1]) for (const c of CABINS) {
+    const G = fresh(), S = G.S; skip(G, 1440 + 560); S.trays = { [c.num]: 'Toast, with one bite gone' }; S.me.bag = key ? [{ k: 'passkey', n: 'Pass key' }] : []; put(G, 'lobby');
+    const a = walk(G, c.id).find(a => a.id === 'tray'); assert.ok(a, `no tray at ${c.num}${key ? ' with the key' : ''}`); S.me.food = 30; start(G, 'tray', a.arg); for (let i = 0; i < 4; i++) { for (const n in S.npc) S.npc[n].sus = 0; tick(G, 1); G.scene = null; } assert.ok(S.me.bag.some(b => b.n === 'Toast, with one bite gone')); assert.deepEqual(S.trays, {});
+  }
+  // Any cabin a steward's in the middle of cleaning. They've propped the door, so you're inside with them.
+  let carts = 0; for (const t of [560, 620, 680, 740]) { const G = fresh(), S = G.S; skip(G, 1440 + t); S.me.bag = []; const id = Object.keys(S.npc).find(id => S.npc[id].what === 'clean' && S.npc[id].arrived && ROOMS[S.npc[id].room]?.num); if (!id) continue; const r = S.npc[id].room; put(G, r); carts++; const a = actsHere(G).find(a => a.id === 'cart'); assert.ok(a, `no cart in ${r}`); assert.equal(a.arg, ROOMS[r].num); S.npc[id].room = 'mess'; assert.ok(!actsHere(G).some(a => a.id === 'cart'), 'a cart, and no steward'); } assert.ok(carts > 1, `${carts} being cleaned`);
+  // And when you're starving, with the key, the box sends you to one, but not into a cabin with somebody in it.
+  const G = fresh(), S = G.S; skip(G, 1440 + 660); put(G, 'lobby'); S.me.bag = [{ k: 'passkey', n: 'Pass key' }]; S.me.food = 12; const busy = CABINS.find(c => inside(G, c.id).length), free = CABINS.find(c => !inside(G, c.id).length && !Object.values(S.npc).some(n => n.plan.slice(0, 3).some(p => p.room === c.id)));
+  assert.ok(busy && free); S.trays = { [free.num]: 'Toast, with one bite gone' }; let s = guide(G); assert.equal(s.act, 'tray'); assert.equal(s.room, free.id); S.trays = { [busy.num]: 'Toast, with one bite gone' }; s = guide(G); assert.notEqual(s.act, 'tray');
 });
 
 test('the same start and the same moves give the same voyage, and a save carries on where it left off', () => {
