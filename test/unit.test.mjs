@@ -59,6 +59,19 @@ test('a question always has two answers or more, whatever you’ve used up and w
   assert.ok(some > 20);
 });
 
+test('a chase ends when the bells do, and a borrowed sofa ends at nine', () => {
+  const chased = () => { const G = fresh(), S = G.S; skip(G, 1440 + 700); Object.assign(S.me, { food: 95, rest: 95, room: 'bag', d: ROOMS.bag.d, x: ROOMS.bag.cx, wp: [] }); Object.assign(S.npc.dragan, { mode: 'chase', since: S.t, follow: 0, hold: 0, room: 'lido', d: 6, wp: [] }); S.chase = 'dragan'; return G; };
+  let G = chased(), S = G.S; S.muster = { from: S.t + 1, to: S.t + 96 }; S.q.unshift({ t: S.t + 1, id: 'muster' }); tick(G, 3); assert.equal(S.npc.dragan.mode, null); assert.equal(S.chase, null, 'still running from somebody who’s stopped'); assert.ok(G.out.some(e => /The bells stop her/.test(e.text || '')), 'nobody said so');
+  // Whatever stops her, you stop running; and with two of them after you, losing one isn't losing both.
+  G = chased(); S = G.S; S.npc.dragan.mode = null; tick(G, 1); assert.equal(S.chase, null);
+  G = chased(); S = G.S; Object.assign(S.npc.tomasz, { mode: 'chase', since: S.t + 60, follow: 0, hold: 0, room: 'lobby', wp: [] }); S.npc.dragan.since = S.t - 9; tick(G, 1); assert.equal(S.chase, 'tomasz');
+  // The sofa. Asleep on it, awake in the cabin, and nowhere near it.
+  for (const how of ['asleep', 'awake', 'away']) {
+    G = fresh(); S = G.S; skip(G, 2 * 1440 + 480); Object.assign(S.me, { food: 95, rest: 20, out: 'casual' }); S.sofa = { cabin: 312, until: 2 * 1440 + 540 }; for (const id in S.npc) S.npc[id].warm = 90; put(G, how === 'away' ? 'bag' : 'c312'); if (how === 'asleep') { assert.ok(wakesAt(G) <= 2 * 1440 + 540, 'it says you’d sleep past nine'); start(G, 'sleep'); assert.ok(S.me.asleep); }
+    for (let i = 0; i < 62; i++) { tick(G, 1); G.scene = null; } assert.equal(S.sofa, null); assert.equal(S.me.asleep, null); assert.equal(G.out.some(e => /want their sofa back/.test(e.text || '')), how !== 'away', how);
+  }
+});
+
 test('the same start and the same moves give the same voyage, and a save carries on where it left off', () => {
   const run = save => {
     let G = fresh({ goal: 'letter' });

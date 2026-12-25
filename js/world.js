@@ -477,7 +477,6 @@ const DUE = {
     S.count = Math.max(0, S.count - (quiet ? 9 : 4));
     S.used = {}; S.table = null;
     for (const id in S.npc) { S.npc[id].used = []; S.npc[id].worked = 0; S.npc[id].seen = S.npc[id].seen.map(x => x * .5); }
-    if (S.sofa && S.sofa.until < S.t) S.sofa = null;
     emit(G, 'newday', { D });
   },
   audit: G => {
@@ -504,8 +503,9 @@ const DUE = {
     S.vacant = S.vacant.filter(n => n !== S.noshow.cabin); S.cabins[S.noshow.cabin].party = [];
   },
   muster: G => {
-    const S = G.S, m = S.muster; emit(G, 'bells', {});
+    const S = G.S, m = S.muster, c = S.chase; emit(G, 'bells', {});
     say(G, 'Full muster. Everyone on deck. Stay out of the way of the search until it’s over.', 'bad');
+    if (c) { S.chase = null; say(G, `The bells stop ${G.P[c].p === 'he' ? 'him' : 'her'}. Even whoever’s chasing you is wanted on deck.`, 'good'); }
     const searchers = ['dragan', 'tomasz', 'santos', 'gil'];
     const rooms = shuffle(S, ['boat', 'linen3', 'linen2', 'bag', 'laundry', 'stores', 'engine', 'theatre', 'library', 'wardrobe', 'lido', 'galley', 'casino', ...CABINS.map(c => c.id)]);
     for (const id in S.npc) {
@@ -519,7 +519,7 @@ const DUE = {
       n.plan = [...mine, { ...later, t: m.to }, ...after]; n.go = true;
     }
   },
-  musterlook: G => { const S = G.S, r = S.me.room; if (['prom', 'sun', 'lobby'].includes(r) && !S.me.hidden && !S.id) { const f = S.npc.finch; Object.assign(f, { room: r, d: ROOMS[r].d, x: S.me.x - 14, lane: .5, wp: [], go: true }); S.me.wp = []; stopBusy(G); G.scene = challenge(G, 'finch', 'muster'); } },
+  musterlook: G => { const S = G.S, r = S.me.room; if (['prom', 'sun', 'lobby'].includes(r) && !S.me.hidden && !S.id) { const f = S.npc.finch; Object.assign(f, { room: r, d: ROOMS[r].d, x: S.me.x - 14, lane: .5, wp: [], go: true }); halt(S.me); S.me.goal = null; stopBusy(G); G.scene = challenge(G, 'finch', 'muster'); } },
   musterover: G => { const S = G.S; S.muster = null; S.count = 58; S.ledger.push({ t: S.t, n: -42, text: 'Full muster. Counted 54. It should have been 55. Counted again. 54.' }); emit(G, 'count', { n: -42 }); say(G, 'The muster’s over. They counted 54, twice, and Mr. Finch is not satisfied.', 'good'); },
   turnaround: G => { const S = G.S; if (!S.over) end(G, 'again'); },
 };
@@ -543,10 +543,17 @@ function catStep(G, dt) {
   move(c, dt, c.v);
 }
 
+// Who's after you, if anybody still is. Whatever took their mind off it (the bells, the Sick Bay), it's over.
+function chased(S) { if (S.npc[S.chase]?.mode !== 'chase') S.chase = Object.keys(S.npc).find(id => S.npc[id].mode === 'chase') || null; }
+// A borrowed sofa is yours until nine, asleep or not.
+function sofaOver(G) { const S = G.S, m = S.me, on = m.room && ROOMS[m.room].num === S.sofa.cabin && S.id?.cabin !== S.sofa.cabin; S.sofa = null; if (on) { stopBusy(G); if (m.asleep) wake(G); say(G, 'It’s nine. They’ll want their sofa back.', 'warn'); } }
+
 function step(G, dt) {
   const S = G.S;
   S.t += dt;
   while (S.q.length && S.q[0].t <= S.t) { const e = S.q.shift(); DUE[e.id]?.(G); if (S.over) return; }
+  if (S.sofa && S.sofa.until <= S.t) sofaOver(G);
+  chased(S);
   needs(G, dt); if (G.scene || S.over) return;
   busyStep(G, dt); if (G.scene || S.over) return;
   moveMe(G, dt);

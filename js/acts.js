@@ -139,8 +139,8 @@ function bed(G) {
   if (r.bunk) return [12, .1, 'In somebody’s bunk', 1];
   return null;
 }
-// When you'd wake if you lay down now: rested, hungry, or ten hours on, whichever comes first.
-export function wakesAt(G, q = bed(G)?.[0] ?? 8.5) { const { t, me } = G.S; return t + Math.max(0, Math.min(600, (100 - me.rest) / q * 60, (me.food - 6) / 1.5 * 60)); }
+// When you'd wake if you lay down now: rested, hungry, ten hours on, or when they want their sofa back, whichever comes first.
+export function wakesAt(G, q = bed(G)?.[0] ?? 8.5) { const { t, me, sofa } = G.S, till = sofa && ROOMS[me.room]?.num === sofa.cabin && G.S.id?.cabin !== sofa.cabin ? sofa.until - t : 600; return t + Math.max(0, Math.min(600, till, (100 - me.rest) / q * 60, (me.food - 6) / 1.5 * 60)); }
 function wakeLine(G) {
   const S = G.S, t = wakesAt(G), last = (S.days.length - 1) * 1440, at = clock(Math.round(t / 5) * 5);
   return t > last + 960 ? 'You’d sleep past 16:00, and she sails' : t > last + 510 ? `Until about ${at}, after the gangway opens` : `Until about ${at}`;
