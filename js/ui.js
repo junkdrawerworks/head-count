@@ -79,7 +79,7 @@ function stepBox(G, s) {
 function sleeping(G) {
   const S = G.S, r = ROOMS[S.me.room], h = hour(S), wakes = wakeTime(G), last = (S.days.length - 1) * 1440, five = x => clock(Math.floor(x * 12) * 5), safe = r?.id === 'medical' || r?.num && [S.id?.cabin, S.sofa?.cabin].includes(r.num);
   const m = h >= 21 || h < 10 ? MEALS[0] : MEALS.find(m => m[2] > h), up = S.goal.id === 'log' && !S.goal.shots.bridge && (h >= 20 || h < 5.8) ? 'Old Pell shuts his eyes on the Bridge from just after 5:00 until 6:00.'
-    : S.t > last - 240 ? S.t < last + 510 ? 'The gangway opens at 8:30.' : 'The gangway’s open until 16:00.' : r?.num && r.num === S.sofa?.cabin && r.num !== S.id?.cabin ? 'The sofa’s yours until 9:00.'
+    : S.t > last - 240 ? S.t < last + 510 ? S.goal.id === 'letter' && !S.goal.done ? `Birdie goes ashore ${h < 12 ? 'this morning' : 'tomorrow'}, any time from 8:30.` : 'The gangway opens at 8:30.' : 'The gangway’s open until 16:00.' : r?.num && r.num === S.sofa?.cabin && r.num !== S.id?.cabin ? 'The sofa’s yours until 9:00.'
     : m && `${cap(m[0])} is on in the Lido Buffet ${h >= m[1] && h < m[2] ? '' : `from ${five(m[1])} `}until ${five(m[2])}.`;
   return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake about ${clock(Math.round(wakes / 5) * 5)}${safe ? '' : ', or if somebody finds you'}.`, up];
 }
@@ -160,7 +160,7 @@ function todayTab(G) {
 }
 function whyTab(G) {
   const S = G.S, g = GOALS[S.goal.id];
-  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues ? `<h3>${S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered'}</h3>${S.goal.clues.map(c => `<p class="clue">${esc(c)}</p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off the ship on the last day</h3><ul class="dots"><li>The gangway opens in the Lobby at half past eight. The bosun checks cards against faces.</li><li>A card of your own, a borrowed one, or a friend’s arm will get you past him.</li><li>So might leaving with the luggage, or as one of the crew.</li><li>Crew search every room from one o’clock, and she sails again at four.</li></ul>`;
+  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues ? `<h3>${S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered'}</h3>${S.goal.clues.map(c => `<p class="clue">${esc(c)}</p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : s.gone ? 'gone' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off the ship on the last day</h3><ul class="dots"><li>The gangway opens in the Lobby at half past eight. The bosun checks cards against faces.</li><li>A card of your own, a borrowed one, or a friend’s arm will get you past him.</li><li>So might leaving with the luggage, or as one of the crew.</li><li>Crew search every room from one o’clock, and she sails again at four.</li></ul>`;
 }
 function countTab(G) {
   const S = G.S, lv = level(S), byDay = {};

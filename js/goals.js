@@ -42,13 +42,14 @@ export function goalSteps(G) {
   const S = G.S, g = S.goal, end = S.days.length, port = `${S.days[end - 1].port}, day ${end}, 8:30 to 16:00`;
   const off = [{ t: 'Find a way past the bosun: a card, or a friend’s arm', done: pastBosun(G) }, { t: g.id !== 'passage' && g.done ? `Get off the ship, at any port. The last is ${port}` : `Get off the ship: ${port}`, done: false }];
   if (g.id === 'passage') return [{ t: `Stay aboard until ${S.days[end - 1].port}`, done: !!today(S).last }, ...off];
-  if (g.id === 'letter') return [{ t: 'Match somebody to the letter’s three clues', done: g.done }, { t: 'Give them the letter', done: g.done }, ...off];
+  if (g.id === 'letter') { const gone = birdieGone(S); return [{ t: 'Match somebody to the letter’s three clues', done: g.done, gone }, { t: g.done ? 'Give them the letter' : gone ? 'Give them the letter. They’ve gone ashore, so it’s too late' : `Give them the letter before they go ashore. On day ${end} that’s any time from 8:30`, done: g.done, gone }, ...off]; }
   if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Get it back', done: g.done }, ...off];
   return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k] })), ...off];
 }
 // The line that's always there: what you're doing, where it ends and by when. It has to fit on one line of a small phone.
 export function goalLine(G) {
   const S = G.S, g = S.goal, end = S.days.length, done = goalDone(S);
+  const birdie = g.id === 'letter' && !done && today(S).last; if (birdie) return birdieGone(S) ? 'Birdie’s gone ashore. Get off by 16:00' : 'Give Birdie the letter before they go ashore';
   const todo = done ? '' : { letter: () => 'Give Birdie the letter', ring: () => 'Get the ring back', log: () => `Photograph 3 pages (${Object.values(g.shots).filter(Boolean).length} done)` }[g.id]();
   if (today(S).last) return done ? 'Get off today. She sails at 16:00' : `${todo}, ${g.id === 'log' ? '' : 'and be '}off by 16:00`;
   if (g.id === 'passage') return `Get off at ${S.days[end - 1].port} on day ${end}, by 16:00`;
