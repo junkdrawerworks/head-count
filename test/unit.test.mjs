@@ -857,6 +857,16 @@ test('in port there’s somebody on the gangway from the moment she ties up unti
   assert.ok(looked > 10);
 });
 
+test('a full muster in port, or on the last morning, doesn’t take the bosun off the gangway, and his rooms are still searched', () => {
+  for (const seed of [1, 2]) for (const [day, min] of [['port', 100], ['port', 700], ['port', 950], ['eve', 1330]]) {
+    const G = fresh({ seed, voyage: 'cruise' }), S = G.S, D = day === 'port' ? S.days.findIndex(d => d.port && !d.last) : S.days.length - 2; skip(G, D * 1440 + min); S.count = 99; evidence(G, 5, 'x'); const m = { ...S.muster }, seen = new Set(); assert.ok(m.from);
+    while (S.t < m.to + 20) { skip(G, S.t + 1); S.me.hidden = true; if (docked(S) && (!S.days[Math.floor(S.t / 1440)].last || hour(S) >= 8.5)) assert.ok(onGate(G), `seed ${seed}, ${day}, ${min}: nobody on it at ${clock(S.t)}`); if (S.muster) for (const id in S.npc) if (S.npc[id].what === 'search') seen.add(id); }
+    assert.deepEqual([...seen].sort(), ['dragan', 'keith', 'santos', 'tomasz']);
+  }
+  // At sea he goes round with the rest of them.
+  const G = fresh({ voyage: 'cruise' }); skip(G, 1440 + 700); G.S.count = 99; evidence(G, 5, 'x'); skip(G, G.S.muster.from + 10); assert.equal(G.S.npc.gil.what, 'search');
+});
+
 test('sent down an empty gangway on the last day, you’re there before the bosun is', () => {
   let sent = 0, held = 0; for (let seed = 1; seed <= 14; seed++) {
     const G = fresh({ seed }); skip(G, last(G) + 740); const then = JSON.stringify(G.S);

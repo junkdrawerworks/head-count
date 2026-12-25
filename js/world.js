@@ -578,13 +578,15 @@ const DUE = {
     const S = G.S, m = S.muster, c = S.chase; emit(G, 'bells', {});
     say(G, 'Full muster. Everyone on deck. Stay out of the way of the search until it’s over.', 'bad');
     if (c) { S.chase = null; say(G, `The bells stop ${G.P[c].p === 'he' ? 'him' : 'her'}. Even whoever’s chasing you is wanted on deck.`, 'good'); }
-    const searchers = ['dragan', 'tomasz', 'santos', 'gil'];
+    // In port the bosun stays on the gangway, or anybody could walk off it, and Keith goes through his share of the rooms.
+    const port = S.days[Math.floor(S.t / DAY)].port, searchers = ['dragan', 'tomasz', 'santos', port ? 'keith' : 'gil'];
     const rooms = shuffle(S, ['boat', 'linen3', 'linen2', 'bag', 'laundry', 'stores', 'engine', 'theatre', 'library', 'wardrobe', 'lido', 'galley', 'casino', ...CABINS.map(c => c.id)]);
     for (const id in S.npc) {
       const n = S.npc[id]; if (n.mode || n.room === 'ashore') { n.mode = null; }
       const later = n.plan.filter(s => s.t > S.t && s.t <= m.to).pop() || n.plan[0], after = n.plan.filter(s => s.t > m.to);
       const k = searchers.indexOf(id), mine = [];
-      if (k >= 0) rooms.forEach((r, i) => { if (i % 4 === k) mine.push({ t: S.t + 2 + Math.floor(i / 4) * 9.5, room: r, what: 'search' }); });
+      if (port && id === 'gil') mine.push({ t: S.t, room: 'lobby', what: 'gate' });
+      else if (k >= 0) rooms.forEach((r, i) => { if (i % 4 === k) mine.push({ t: S.t + 2 + Math.floor(i / 4) * 9.5, room: r, what: 'search' }); });
       else if (['captain', 'pell', 'adeyemi', 'vane'].includes(id) && n.room === 'bridge') mine.push({ t: S.t, room: 'bridge', what: 'work' });
       else if (['dee', 'magnus', 'anders'].includes(id) && n.room === 'control') mine.push({ t: S.t, room: 'control', what: 'work' });
       else mine.push({ t: S.t, room: id === 'finch' ? 'lobby' : G.P[id].crew ? pick(S, ['theatre', 'lobby']) : pick(S, ['prom', 'sun', 'lobby', 'lobby']), what: 'muster' });
