@@ -7,7 +7,7 @@ import { chance, pick, deal, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, lostThing, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId, inThe } from './ship.js';
 import { stewardOf } from './plan.js';
-import { OUTFITS, hour, dayOf, today, level, docked, stopBusy, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark } from './world.js';
+import { OUTFITS, hour, dayOf, today, level, docked, stopBusy, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark, nameOf, lower } from './world.js';
 import { gossipTip, give, full, learn, meal } from './acts.js';
 import { goalDone } from './goals.js';
 import { reason, KEYS } from './noticed.js';
@@ -81,6 +81,14 @@ const bye = S => { const h = hour(S); return h < 4 ? 'Get some sleep' : `Enjoy y
 const theirsNow = (S, num) => S.flags.joined && num === S.noshow.cabin && `${S.noshow.n}’s in there now`;
 // Under the question, if they've asked it before: that it's harder now, and that they've heard some of your answers already.
 const askedBefore = (p, times, used) => { const [He, he, him] = p.p === 'she' ? ['She', 'she', 'her'] : ['He', 'he', 'him']; return times ? `${He}’s asked you ${['', 'twice ', 'three times ', 'four times '][times - 1] ?? 'many times '}before, so ${he}’s harder to convince${used ? `, and an excuse you’ve used on ${him} won’t work again` : ''}.` : ''; };
+// Believed by one, and whoever else was on their way over to ask, near enough to hear it, turns back. Security always ask for themselves.
+const atWork = (p, s) => p.crew && !!s && !['off', 'asleep', 'ashore', 'drill', 'muster'].includes(s.what) && (s.what !== 'work' || !['mess', 'ward', p.bed].includes(s.room) && (ROOMS[s.room]?.zone !== 'pax' || ['lobby', 'medical'].includes(s.room)));
+function overheard(G, id) {
+  const S = G.S, ids = Object.keys(S.npc).filter(o => o !== id && S.npc[o].mode === 'approach' && !G.P[o].sec && canTalk(G, o)), many = ids.length > 1;
+  for (const o of ids) { const n = S.npc[o]; calm(n, 18); Object.assign(n, { mode: null, go: true, saw: null, odd: null, cool: S.t + 280 }); n.seen[0] *= .15; }
+  const names = ids.map((o, i) => i ? lower(nameOf(G, o)) : nameOf(G, o)), back = ids.every(o => atWork(G.P[o], S.npc[o].plan[0]));
+  if (ids.length) say(G, `${many ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} heard that, and ${back ? many ? 'go back to work' : 'goes back to work' : many ? 'leave it there' : 'leaves it there'}.`, 'good');
+}
 export function challenge(G, id, why) {
   const S = G.S, n = S.npc[id], p = G.P[id], me = S.me, lv = level(S), room = me.room && ROOMS[me.room], times = n.challenged || 0;
   // Why they've come: what they noticed when they set off, if they came over specially, or how you look now.
@@ -93,7 +101,7 @@ export function challenge(G, id, why) {
   const asks = !n.spoke && n.challenged < 2 ? kind : kind === 'security' ? 'again' : kind === 'pax' ? typeof n.told === 'number' ? 'told' : 'met' : kind;
   const drag = p.strict * .12 + lv * .07 + (me.neat < 40 ? .14 : 0) + (n.challenged - 1) * .13 + (why === 'muster' ? .22 : 0) + (theirs ? .12 : 0) - n.warm * .003;
   const opts = [], used = n.usedLine = n.usedLine || {}, keith = S.npc.keith;
-  const win = (text, after) => { calm(n, 18); n.saw = null; n.cool = S.t + 280; n.seen[0] *= .15;  n.hold = S.t + 1; S.stats.stories++; after?.(); return { who: id, text, opts: [{ t: me.busy ? 'Carry on eating' : 'Go', f() {} }] }; };
+  const win = (text, after) => { calm(n, 18); n.saw = null; n.cool = S.t + 280; n.seen[0] *= .15;  n.hold = S.t + 1; S.stats.stories++; after?.(); overheard(G, id); return { who: id, text, opts: [{ t: me.busy ? 'Carry on eating' : 'Go', f() {} }] }; };
   const lose = text => { const hint = stopBusy(G, 1); n.hold = 0; if (p.sec) return caughtScene(G, id, 'card', text); n.sus = 100; startReport(G, id); return { who: id, text, hint, opts: [{ t: 'Say nothing', s: 'They walk off, quickly', f() {} }] }; };
   const roll = (o, base, yes, no, after) => { const p = clamp(base - drag); opts.push({ ...o, p, f: () => { if (o.key) used[o.key] = 1; return chance(S, p) ? win(pick(S, yes), after) : lose(pick(S, no)); } }); };
 

@@ -293,6 +293,22 @@ test('everybody forgets one of the times they’ve asked you each night, and the
   Object.assign(S.npc.dee, { challenged: 1, usedLine: {} }); assert.equal(challenge(G, 'dee').hint, `${G.P.dee.p === 'she' ? 'She' : 'He'}’s asked you before, so ${G.P.dee.p}’s harder to convince.`);
 });
 
+test('when one of them believes you, the others on their way over turn back, except Security, and if you’re not believed they all still come', () => {
+  const scene = (room, ids, h = 10) => { const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + h * 60); put(G, room); Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); S.id = { n: 'A. Person', cabin: 301 }; for (const id in S.npc) if (S.npc[id].room === room) Object.assign(S.npc[id], { room: 'dining', d: ROOMS.dining.d, x: ROOMS.dining.cx, wp: [], mode: null, sus: 0 });
+    ids.forEach((id, i) => Object.assign(S.npc[id], { room, d: S.me.d, x: S.me.x + 30 + 12 * i, lane: .5, wp: [], hold: 0, warm: 0, ally: 0, know: {}, sus: 90, cool: 0, mode: 'approach', since: S.t, odd: { k: 'place' } })); G.out.length = 0; return G; };
+  const lines = G => G.out.filter(e => e.type === 'say').map(e => e.text), say = (G, id, re) => challenge(G, id).opts.find(o => re.test(o.t)).f();
+  // Two of them and Security, and one in the next room.
+  let G = scene('bridge', ['vane', 'finch', 'dragan']), S = G.S; Object.assign(S.npc.magnus, { room: 'ward', d: ROOMS.ward.d, x: ROOMS.ward.cx, mode: 'approach', sus: 90, warm: 0, know: {} });
+  say(G, 'vane', /^Show your key card/); assert.deepEqual(['finch', 'dragan', 'magnus'].map(id => S.npc[id].mode), [null, 'approach', 'approach']); assert.deepEqual(lines(G), ['The purser heard that, and goes back to work.']); assert.ok(S.npc.finch.sus <= 18 && S.npc.dragan.sus === 90);
+  // They really do go, and aren't back with the same question for a good while. The plural, and people with no work to go back to.
+  Object.assign(S.npc.dragan, { mode: null, sus: 0, cool: S.t + 900 }); S.npc.magnus.mode = null; S.npc.magnus.sus = 0; for (let i = 0; i < 30; i++) { Object.assign(S.me, { food: 90, rest: 90 }); tick(G, 1); assert.ok(S.npc.finch.mode !== 'approach' && G.scene?.who !== 'finch', 'he came anyway'); }
+  G = scene('mess', ['magnus', 'joon', 'keith', 'odette'], 10.5); say(G, 'magnus', /^Show your key card/); assert.match(lines(G)[0], /^The \S.*, the .+ and the .+ heard that, and go back to work\.$/);
+  const [pax] = Object.keys(G.P).filter(id => !G.P[id].crew && !G.P[id].kid); G = scene('library', ['joon', pax], 11); G.P[pax].nosy = 1; say(G, 'joon', /^Show your key card/); assert.match(lines(G)[0], / heard that, and leaves it there\.$/); assert.equal(G.S.npc[pax].mode, null);
+  G = scene('mess', ['joon'], 10.5); say(G, 'joon', /^Show your key card/); assert.deepEqual(lines(G), [], 'nobody else was coming');
+  // Not believed: whoever was coming still comes.
+  G = scene('bridge', ['vane', 'finch']); G.S.id = null; for (let r = 1, c; r < 60; r++) { G.S.r = r; Object.assign(G.S.npc.vane, { mode: null, usedLine: {}, challenged: 0 }); c = challenge(G, 'vane'); c.opts.find(o => /completely lost/.test(o.t)).f(); if (G.S.npc.vane.mode === 'report') break; G.S.npc.finch.mode = 'approach'; } assert.equal(G.S.npc.vane.mode, 'report'); assert.equal(G.S.npc.finch.mode, 'approach'); assert.ok(!lines(G).at(-1).includes('heard that'));
+});
+
 test('getting caught says who, where and why, what gave you away, and one thing to do differently', () => {
   // Every way of being caught, in the middle of a voyage and in the last port.
   const at = (t, room = 'laundry', o = {}) => { const G = fresh({ voyage: 'cruise', ...o }), S = G.S; S.t = t; put(G, room); evidence(G, 10, 'Eleven passengers mention someone they keep seeing about.'); evidence(G, 2, 'Lido: one more lunch served than passengers aboard.'); evidence(G, 1, 'Stores: a tin short.'); return G; };
