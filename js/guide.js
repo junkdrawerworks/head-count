@@ -7,7 +7,7 @@
 import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
-import { goalDone } from './goals.js';
+import { goalDone, birdieGone, onReceipt } from './goals.js';
 import { gangwayScene, canTalk } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
 import { reason } from './noticed.js';
@@ -200,15 +200,15 @@ function friend(G) {
 // Whoever fits the clues, going only by what's written in the Notebook.
 export function fits(G) {
   const S = G.S, g = S.goal; if (!g.clues) return [];
-  const w = G.P[g.who], topic = g.id === 'letter' ? Object.keys(TOPIC_CLUE).find(t => TOPIC_CLUE[t] === g.clues[0]) : w.t[0], digit = c => w.cabin > 400 ? c > 400 : c < 400 && c % 10 === w.cabin % 10;
+  const w = G.P[g.who], topic = g.id === 'letter' ? Object.keys(TOPIC_CLUE).find(t => TOPIC_CLUE[t] === g.clues[0]) : w.t[0], doors = g.id === 'ring' ? onReceipt(G) : [];
   return Object.keys(S.npc).filter(id => {
-    const p = G.P[id], k = S.npc[id].know; if (p.crew || p.kid || S.npc[id].wrong) return false;
-    const says = [k.home ? p.home === w.home : null, k.t0 && p.t[0] === topic || k.t1 && p.t[1] === topic ? true : k.t0 && k.t1 ? false : null, g.id === 'letter' ? k.job ? p.jc === w.jc : null : k.cabin ? digit(p.cabin) : null];
+    const p = G.P[id], k = S.npc[id].know; if (p.crew || p.kid || S.npc[id].wrong || doors.length && S.cabins[p.cabin].searched) return false;
+    const says = [k.home ? p.home === w.home : null, k.t0 && p.t[0] === topic || k.t1 && p.t[1] === topic ? true : k.t0 && k.t1 ? false : null, g.id === 'letter' ? k.job ? p.jc === w.jc : null : k.cabin ? doors.includes(p.cabin) : null];
     return !says.includes(false) && says.filter(Boolean).length >= 2;
   });
 }
-// Cabins with the part of the number that's on the receipt, empty, and not gone through yet.
-export const cabins = G => { const c = G.P[G.S.goal.who].cabin; return Object.keys(ROOMS).filter(r => { const n = ROOMS[r].num; return n && (c > 400 ? n > 400 : n < 400 && n % 10 === c % 10) && G.S.used['ransack' + n] === undefined && offer(G, r, 'ransack') && empty(G, r, 12); }); };
+// Cabins with the part of the number that's on the receipt, empty, and not gone through yet, today or any other day.
+export const cabins = G => onReceipt(G).filter(n => !G.S.cabins[n].searched && G.S.used['ransack' + n] === undefined).map(cabinId).filter(r => offer(G, r, 'ransack') && empty(G, r, 12));
 // The pass key, from the locker, while the stewards are off.
 const passkey = (G, why) => has(G.S, 'passkey') || !roomy(G.S) || !empty(G, 'linen3') ? null : at(G, 'linen3', 'passkey', { why });
 // Each photograph: a step if the room's clear and you could be there and done before anyone comes, or when that will be.
@@ -235,7 +235,7 @@ function shots(G) {
 }
 function goal(G) {
   const S = G.S, g = S.goal, h = hour(S), day = h >= 7 && h < 22.5;
-  if (goalDone(S)) return null;
+  if (goalDone(S) || birdieGone(S)) return null;
   if (g.id === 'log') return shots(G).find(s => !s.later) || null;
   const known = fits(G);
   if (g.id === 'letter') return !day ? null : known.some(id => up(G, id) && CHAT.includes(S.npc[id].room)) ? civvies(G) || { tab: 'people', do: 'Somebody you know about fits the letter. In the Notebook, check People against Why.', why: 'When you’re sure, talk to them and press “I think this is for you.” A wrong guess makes them suspicious.' } : meet(G, 'One of them is Birdie. The letter gives you a home town, a job and something they love.');

@@ -129,7 +129,7 @@ function reader(G) {
   const S = G.S, me = S.me, ids = fits(G);
   if (S.goal.id === 'letter') { const id = ids.find(id => S.npc[id].room !== 'ashore' && awake(S, S.npc[id]) && ROOMS[S.npc[id].room] && !ROOMS[S.npc[id].room].num); if (!id) return tick(G, 5); if (canTalk(G, id)) { G.turns = 0; G.scene = talk(G, id); return; } if (!me.wp.length || me.goal !== S.npc[id].room) { if (me.room === S.npc[id].room) return tick(G, 2); goTo(G, S.npc[id].room); } return tick(G, .5); }
   G.homes ||= {}; for (const id of ids) if (S.npc[id].know.cabin || S.npc[id].room === 'c' + G.P[id].cabin) G.homes[id] = 'c' + G.P[id].cabin;
-  const room = Object.values(G.homes).find(c => !inside(G, c).length && S.used['ransack' + ROOMS[c].num] === undefined && (me.room === c || hour(S) > 7.5 && hour(S) < 22));
+  const room = ids.map(id => G.homes[id]).find(c => c && !inside(G, c).length && S.used['ransack' + ROOMS[c].num] === undefined && (me.room === c || hour(S) > 7.5 && hour(S) < 22));
   if (!room) return tick(G, 5);
   if (me.room !== room) { if (me.goal !== room || !me.wp.length) goTo(G, room); return tick(G, .5); }
   if (me.wp.length || !doit(G, 'ransack')) tick(G, .5);

@@ -6,7 +6,7 @@ import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson } from '../js/goals.js';
-import { advice, guide, fits, tour, TOUR } from '../js/guide.js';
+import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
@@ -408,6 +408,26 @@ test('the box never knows more than you do', () => {
   // A cabin to use somebody's name for, only while they really are missing.
   const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1120); Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); put(G, 'library'); assert.ok(!advice(G).includes(S.noshow.n)); Object.assign(S.flags, { noshow: 1, nohome: 1, wired: 1 }); G.hint = null;
   assert.match(advice(G), new RegExp(`Lobby.*Say you’re ${S.noshow.n}, from ${S.noshow.home}`)); S.flags.wire = 1; G.hint = null; assert.ok(!advice(G).includes(S.noshow.n)); S.flags.wire = 0; S.flags.joined = 1; G.hint = null; assert.ok(!advice(G).includes(S.noshow.n));
+});
+
+test('the box doesn’t look for Birdie once they’ve gone ashore for good, or send you back to a cabin that hasn’t got the ring', () => {
+  // On the last morning, from before the first of them leaves until after the last of them has.
+  let gone = 0; for (let seed = 1; seed <= 30; seed++) {
+    const G = fresh({ seed, goal: 'letter' }), S = G.S, b = S.goal.who, looks = /One of them is Birdie|fits the letter/; S.t = last(G) - 600; skip(G, last(G) + 500); let before = 0;
+    for (; S.t < last(G) + 660; skip(G, S.t + 20)) { put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); G.hint = null; const says = advice(G), ashore = S.npc[b].room === 'ashore'; if (ashore) { gone++; assert.doesNotMatch(says, looks, `seed ${seed} at ${S.t % 1440 / 60}`); } else if (looks.test(says)) before++; }
+    assert.ok(before, `seed ${seed}: the box never looked for them that morning`);
+  }
+  assert.ok(gone > 60, `${gone}`);
+  // Every wrong cabin the receipt fits, gone through on day 2, isn't worth going through again on day 3. Nor is whoever lives there worth asking about.
+  let searched = 0; for (let seed = 1; seed <= 12; seed++) {
+    const G = fresh({ seed, goal: 'ring', voyage: 'cruise' }), S = G.S, w = G.P[S.goal.who]; S.me.bag = [{ k: 'passkey', n: 'Pass key' }]; S.flags.passkey = 1; skip(G, 1440 + 700); const c = cabins(G).filter(r => ROOMS[r].num !== w.cabin); for (const r of c) { put(G, r); ACTS.ransack.done(G); S.me.bag = S.me.bag.slice(0, 1); searched++; }
+    const there = c.flatMap(r => S.cabins[ROOMS[r].num].party || []); assert.ok(there.every(id => !fits(G).includes(id)), 'it hasn’t got the ring, and they still fit');
+    skip(G, 2 * 1440 + 700); for (const r of c) assert.ok(!cabins(G).includes(r), `${r} again, the day after`); assert.ok(!S.goal.done);
+    // The right one's box, empty on formal night, is another matter.
+    const f = S.days.findIndex(d => d.formal); skip(G, f * 1440 + 1170); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); ACTS.ransack.done(G); assert.ok(!S.goal.done && S.goal.found); assert.ok(fits(G).includes(w.id), 'the right cabin was ruled out');
+    skip(G, last(G) + 20); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); assert.ok(actsHere(G).some(a => a.id === 'ransack')); ACTS.ransack.done(G); assert.ok(S.goal.done, 'it wasn’t back after midnight');
+  }
+  assert.ok(searched > 6, `${searched}`);
 });
 
 test('chased, the box sends you somewhere to hide that isn’t past whoever’s after you, and the list of rooms says where you can', () => {

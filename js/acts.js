@@ -185,14 +185,14 @@ function lookIn(G, r) {
   say(G, pick(S, { library: ['Four hundred books and somebody’s boarding pass from 1988.', 'The jigsaw’s two-thirds sky.'], casino: ['One chip, under the table. It’s been there long enough to have a ring.'], engine: ['Behind the boiler there are eleven tomato plants under a lamp.'], bridge: ['A great many dials, and a mug that says WORLD’S OKAYEST SAILOR.'], prom: ['Water, all the way to the edge.'], theatre: ['A single tap shoe.'], brig: ['Somebody’s scratched five lines on the wall and then, very neatly, crossed them out.'] }[r.id] || ['Nothing you can use.', 'A pen that works. You leave it.', 'A list of names. It’s for the raffle.']));
 }
 function searchCabin(G, r) {
-  const S = G.S, who = S.cabins[r.num].party || [], g = S.goal;
+  const S = G.S, who = S.cabins[r.num].party || [], g = S.goal; S.cabins[r.num].searched = 1;      // what isn't here today won't be here tomorrow
   if (!who.length) { say(G, r.num === 306 ? 'Everything’s in its place. The bed’s made. There’s one chair, facing the door.' : 'Nothing but a Bible and a sewing kit.'); return; }
   for (const id of who) { const k = S.npc[id].know; k.name = 1; k.cabin = 1; k.home = 1; k.job = 1; }
   evidence(G, 2, `Cabin ${r.num}: “someone’s been through my things”.`);
   if (g.id === 'ring' && !g.done && who.includes(g.who)) {
     const worn = today(S).formal && hour(S) > 17.5 && !who.some(id => S.npc[id].room === r.id);
     g.found = 1;
-    if (worn) { say(G, 'A ring box, open, empty. They’re wearing it. It’s formal night.', 'warn'); delete S.used['ransack' + r.num]; return; }
+    if (worn) { say(G, 'A ring box, open, empty. They’re wearing it. It’s formal night.', 'warn'); delete S.used['ransack' + r.num]; delete S.cabins[r.num].searched; return; }
     g.done = true; evidence(G, 9, `Cabin ${r.num}: a ring missing. The owner’s vague about where they got it.`); emit(G, 'goal', {});
     say(G, 'It’s in a sock, in a shoe, in a bag. Garnet, three small pearls, one gone. It’s hers.', 'good'); return;
   }

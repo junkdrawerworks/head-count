@@ -2,7 +2,7 @@
 import { pick } from './rng.js';
 import { TOPIC_CLUE, TOPICS } from './cast.js';
 import { today, docked, OUTFITS, formal } from './world.js';
-import { inThe } from './ship.js';
+import { CABINS, inThe } from './ship.js';
 import { was, next } from './noticed.js';
 
 // how: what it takes, in the order you'd do it, for the sheet where you choose.
@@ -32,6 +32,10 @@ export function setGoal(G, id) {
   if (id === 'log') g.shots = { control: 0, bridge: 0, capt: 0 };
 }
 export const goalDone = S => S.goal.id === 'passage' || !!S.goal.done;
+// On the last day every passenger goes ashore for good, and so does Birdie. After that there's nobody to give the letter to.
+export const birdieGone = S => S.goal.id === 'letter' && !S.goal.done && !!today(S).last && S.npc[S.goal.who].room === 'ashore';
+// The cabins with the part of the number you can read on the receipt.
+export const onReceipt = G => { const c = G.P[G.S.goal.who].cabin; return CABINS.map(r => r.num).filter(n => c > 400 ? n > 400 : n < 400 && n % 10 === c % 10); };
 // Something to show the bosun: a card, or a friend who'd walk you off.
 export const pastBosun = G => { const S = G.S; return !!S.id || S.me.bag.some(b => b.k === 'card') || Object.keys(S.npc).some(id => !G.P[id].crew && !G.P[id].kid && (S.npc[id].ally || S.npc[id].warm >= 60)); };
 export function goalSteps(G) {
