@@ -79,12 +79,14 @@ const ASK = {
 const bye = S => { const h = hour(S); return h < 4 ? 'Get some sleep' : `Enjoy your ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}`; };
 // Whose cabin that is, when you'd know: the missing passenger's, once they've turned up.
 const theirsNow = (S, num) => S.flags.joined && num === S.noshow.cabin && `${S.noshow.n}’s in there now`;
+// Under the question, if they've asked it before: that it's harder now, and that they've heard some of your answers already.
+const askedBefore = (p, times, used) => { const [He, he, him] = p.p === 'she' ? ['She', 'she', 'her'] : ['He', 'he', 'him']; return times ? `${He}’s asked you ${['', 'twice ', 'three times ', 'four times '][times - 1] ?? 'many times '}before, so ${he}’s harder to convince${used ? `, and an excuse you’ve used on ${him} won’t work again` : ''}.` : ''; };
 export function challenge(G, id, why) {
-  const S = G.S, n = S.npc[id], p = G.P[id], me = S.me, lv = level(S), room = me.room && ROOMS[me.room];
+  const S = G.S, n = S.npc[id], p = G.P[id], me = S.me, lv = level(S), room = me.room && ROOMS[me.room], times = n.challenged || 0;
   // Why they've come: what they noticed when they set off, if they came over specially, or how you look now.
   if (KEYS.includes(why)) n.odd = odd(G, id, why); else if (n.mode !== 'approach' || !n.odd) n.odd = odd(G, id);
   if (n.mode) n.go = true;       // they came over specially. Whichever way it ends, they've somewhere else to be
-  n.mode = null; n.hold = S.t + 3; n.challenged = (n.challenged || 0) + 1;
+  n.mode = null; n.hold = S.t + 3; n.challenged = times + 1;
   const crewMe = isCrewNow(S), dept = OUTFITS[me.out].dept, own = p.dept === dept;
   const theirs = room && (p.cabin && p.cabin === room.num || p.bed === room.id);
   const kind = ASK[why] ? why : (theirs ? 'cabin' : !p.crew ? 'pax' : p.sec ? 'security' : crewMe && own ? dept : crewMe && p.dept === 'officer' ? 'zone' : room && ['crew', 'galley', 'engine', 'office', 'bridge'].includes(room.zone) ? 'zone' : crewMe ? (ASK[dept] ? dept : 'zone') : 'security');
@@ -125,7 +127,7 @@ export function challenge(G, id, why) {
   // At a muster, in somebody's cabin, with every line used, there'd be one answer or none. You can always say sorry, and you can always say nothing.
   if (!opts.length) roll({ t: 'Say sorry, and keep on saying it', s: 'You’ve run out of anything better' }, .5, ['“All right. All right. Off you go.”'], ['“Sorry for what, exactly?”']);
   if (opts.length < 2) opts.push({ t: 'Say nothing', s: p.sec ? 'They’ll draw their own conclusions' : 'They’ll take it to the purser', f: () => lose('They wait. You wait. It isn’t an answer, and they notice that.') });
-  return { who: id, text: '“' + pick(S, ASK[asks] || ASK.security) + '”', opts, tense: 1, ask: 1, saw: reason(n.odd) };
+  return { who: id, text: '“' + pick(S, ASK[asks] || ASK.security) + '”', opts, tense: 1, ask: 1, saw: reason(n.odd), hint: askedBefore(p, times, Object.keys(used).some(k => !k.startsWith('card'))) };
 }
 const RUNS = p => p.sec ? 'Security will chase you. Get out of sight, then hide' : 'They’ll go and report you';
 function run(G, id) {

@@ -548,7 +548,8 @@ const DUE = {
     const quiet = !(S.lastEv > S.t - 1100);
     S.count = Math.max(0, S.count - (quiet ? 9 : 4));
     S.used = {}; S.table = null;
-    for (const id in S.npc) { S.npc[id].used = []; S.npc[id].worked = 0; S.npc[id].seen = S.npc[id].seen.map(x => x * .5); }
+    // Overnight everybody forgets one of the times they've asked who you are. Once that's all of them, they'll take your old answers again.
+    for (const id in S.npc) { const n = S.npc[id]; n.used = []; n.worked = 0; n.seen = n.seen.map(x => x * .5); if (n.challenged && !--n.challenged) n.usedLine = {}; }
     emit(G, 'newday', { D });
   },
   audit: G => {

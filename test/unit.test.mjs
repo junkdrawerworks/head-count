@@ -280,6 +280,19 @@ test('the people in a room keep their places, and only somebody on their way ove
   assert.ok(ids.length > 8 && s.who, 'nobody at lunch');
 });
 
+test('everybody forgets one of the times they’ve asked you each night, and the question says if they’ve asked before', () => {
+  const G = fresh({ voyage: 'long' }), S = G.S, id = 'magnus', n = S.npc[id]; skip(G, 1440 + 600);
+  const ask = () => { put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); Object.assign(n, { warm: 0, saw: null, odd: null, mode: null }); S.count = 0; const c = challenge(G, id); return { ...c, lost: c.opts.find(o => /completely lost/.test(o.t)), page: scenePanel({ ...G, scene: c }) }; };
+  let c = ask(); const fresh1 = c.lost.p; assert.equal(c.hint, ''); assert.doesNotMatch(c.page, /asked you/); c.lost.f(); Object.assign(n, { mode: null, sus: 0 });
+  c = ask(); assert.equal(c.hint, 'He’s asked you before, so he’s harder to convince, and an excuse you’ve used on him won’t work again.'); assert.ok(c.page.includes('He’s asked you before')); assert.equal(c.lost, undefined);
+  c = ask(); assert.match(c.hint, /^He’s asked you twice before/); c = ask(); assert.match(c.hint, /^He’s asked you three times before/); assert.equal(n.challenged, 4);
+  // One a night. The old answers come back with the last of them, and as good as they ever were.
+  for (let left = 3; left >= 0; left--) { skip(G, (4 - left + 1) * 1440 + 300); assert.equal(n.challenged, left); assert.equal(!!n.usedLine.lost, left > 0, `${left} left`); }
+  c = ask(); assert.equal(c.hint, ''); assert.equal(c.lost.p, fresh1); skip(G, 7 * 1440 + 300); assert.equal(n.challenged, 0, 'forgot something that never happened');
+  // With nothing of yours used up it doesn't say there is, and they're he or she.
+  Object.assign(S.npc.dee, { challenged: 1, usedLine: {} }); assert.equal(challenge(G, 'dee').hint, `${G.P.dee.p === 'she' ? 'She' : 'He'}’s asked you before, so ${G.P.dee.p}’s harder to convince.`);
+});
+
 test('getting caught says who, where and why, what gave you away, and one thing to do differently', () => {
   // Every way of being caught, in the middle of a voyage and in the last port.
   const at = (t, room = 'laundry', o = {}) => { const G = fresh({ voyage: 'cruise', ...o }), S = G.S; S.t = t; put(G, room); evidence(G, 10, 'Eleven passengers mention someone they keep seeing about.'); evidence(G, 2, 'Lido: one more lunch served than passengers aboard.'); evidence(G, 1, 'Stores: a tin short.'); return G; };
