@@ -60,7 +60,7 @@ function agreesScene(G) {
   const S = G.S, s = G.scene, id = s.who, p = id && G.P[id], is = (ok, why) => assert.ok(ok, `${why}: “${s.text}” (${id}, minute ${Math.round(S.t)}, in ${S.me.room || S.me.at || 'the passage'})`); agrees(G, 'scene', s.text); for (const o of s.opts) agrees(G, 'answer', `${o.t} ${o.s || ''}`);
   if (SELF[id]) is(!SELF[id].test(s.text), 'talking about themselves as somebody else'); if (p && s.tense) { const says = s.text.match(/”? (he|she) says\b/); is(!says || says[1] === p.p, 'the wrong pronoun'); }
   if (id === 'weiss') is(S.npc.weiss.room !== 'ashore', 'she’s ashore'); if (s.ask === 1 && S.npc[id].spoke) is(!/can’t place you|think we’ve met|who are you with/i.test(s.text), 'you’ve talked');
-  for (const o of s.opts) { const t = `${o.t} ${o.s || ''}`; if (/from the buffet/.test(t)) is(meal(hour(S)), 'there’s no buffet on'); if (/your table tonight/.test(t)) is(!today(S).last && hour(S) < 19, 'there’s no dinner to come'); if (/never boarded/.test(t)) is(!S.flags.joined, 'they’re aboard'); if (/right there/.test(t) && s.ask === 1) is(Object.keys(G.P).some(f => o.t.includes(G.P[f].n) && awake(S, S.npc[f]) && S.npc[f].room === S.me.room), 'they aren’t'); }
+  for (const o of s.opts) { const t = `${o.t} ${o.s || ''}`; if (/from the buffet/.test(t)) is(meal(hour(S)), 'there’s no buffet on'); if (/your table tonight/.test(t)) is(!today(S).last && hour(S) < 19, 'there’s no dinner to come'); if (/You know this one|you don’t know it/.test(t)) is(!S.flags.joined, 'they’re aboard'); if (/right there/.test(t) && s.ask === 1) is(Object.keys(G.P).some(f => o.t.includes(G.P[f].n) && awake(S, S.npc[f]) && S.npc[f].room === S.me.room), 'they aren’t'); }
 }
 
 export function voyages(voyage, seeds) {

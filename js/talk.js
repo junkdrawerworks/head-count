@@ -301,25 +301,27 @@ function intercept(G, id) {
 
 // ---------- the front desk, and the gangway ----------
 export function deskScene(G, id) {
-  const S = G.S, n = S.npc[id], p = G.P[id], N = S.noshow, opts = [], kind = id === 'bea';
+  const S = G.S, n = S.npc[id], p = G.P[id], N = S.noshow, opts = [], kind = id === 'bea', know = S.flags.nohome, takes = kind ? .96 : .7;
   n.hold = S.t + 2;
-  const bad = text => { n.sus = 100; n.hold = S.t + 1; startReport(G, id, 'desk'); return { who: id, text, opts: [{ t: 'Walk away', f() {} }] }; };
-  if (S.flags.noshow && !S.flags.joined && (S.flags.burnt || 0) < 2) opts.push({ t: `“${N.n}. ${N.cabin}.”`, s: 'Who booked, and never boarded', f: () => {
+  const bad = (text, hint) => { n.sus = 100; n.hold = S.t + 1; startReport(G, id, 'desk'); return { who: id, text, hint, opts: [{ t: 'Walk away', f() {} }] }; }, back = () => { n.hold = S.t + 1; n.sus = Math.min(60, n.sus + 5); };
+  if (S.flags.noshow && !S.flags.joined && (S.flags.burnt || 0) < 2) opts.push({ t: `“${N.n}. ${N.cabin}.”`, s: know ? `From ${N.home}. You know this one` : 'They’ll ask your home town, and you don’t know it', f: () => {
     const towns = shuffle(S, [N.home, ...shuffle(S, ['Duluth', 'Halifax', 'Cork', 'Tucson', 'Leeds', 'Toledo', 'Savannah'].filter(h => h !== N.home)).slice(0, 2)]);
-    return { who: id, text: kind ? '“Oh! We had you down as not coming.” She’s typing. “I just need your home town. For the form.”' : '“We had you down as not boarding,” says Mr. Finch, and uncaps his pen. “Home town?”', tense: 1, opts: towns.map(t => ({ t: `“${t}.”`, s: S.flags.nohome && t === N.home ? 'You know this one' : '', f: () => {
-      const ok = t === N.home && chance(S, kind ? .96 : .7);
+    return { who: id, text: kind ? '“Oh! We had you down as not coming.” She’s typing. “I just need your home town. For the form.”' : '“We had you down as not boarding,” says Mr. Finch, and uncaps his pen. “Home town?”', tense: 1, opts: [...towns.map(t => ({ t: `“${t}.”`, s: know && t === N.home ? 'You know this one' : '', p: !know ? takes / 3 : t === N.home ? takes : .02, f: () => {      // a guess is one in three, whichever you press
+      const ok = t === N.home && chance(S, takes);
       n.hold = S.t + 1;
-      if (!ok) { S.used.desk = S.t + 1440; S.flags.burnt = (S.flags.burnt || 0) + 1; }
-      if (!ok) return bad(t === N.home && kind ? '“That’s right,” she says. “And you’ve been aboard since when, exactly? Only it’s very quiet up there.” She’s looking past you, for Mr. Finch.' : t === N.home ? '“That’s right,” he says. “And you’ve been aboard since when, exactly? Only you haven’t eaten.” He knows. He counted.' : kind ? '“Hm. That’s not what I’ve got.” She’s stopped smiling. “I’ll just get Mr. Finch.”' : '“No,” says Mr. Finch, very quietly.');
+      if (!ok) {
+        S.used.desk = S.t + 1440; S.flags.burnt = (S.flags.burnt || 0) + 1; if (t === N.home) S.flags.nohome = 1;
+        return bad(t === N.home && kind ? '“That’s right,” she says. “And you’ve been aboard since when, exactly? Only it’s very quiet up there.” She’s looking past you, for Mr. Finch.' : t === N.home ? '“That’s right,” he says. “And you’ve been aboard since when, exactly? Only you haven’t eaten.” He knows. He counted.' : kind ? '“Hm. That’s not what I’ve got.” She’s stopped smiling. “I’ll just get Mr. Finch.”' : '“No,” says Mr. Finch, very quietly.', S.flags.burnt > 1 || today(S).last ? 'That name’s no use now.' : `They’ll be watching for that name. Try once more tomorrow${t === N.home ? '' : ', with the right town'}.`);
+      }
       S.id = { n: N.n, cabin: N.cabin, since: S.t }; S.told = N.cabin; give(G, { k: 'idcard', n: `Key card, ${N.n}` });
       S.cabins[N.cabin].slept = 0; const was = Math.min(S.count, 16); S.count -= was; S.ledger.push({ t: S.t, n: -Math.round(was), text: `${N.n}, ${N.cabin}: aboard after all. That accounts for a good deal.` });
       emit(G, 'count', { n: -was }); emit(G, 'id', {}); calm(n);
       return { who: id, text: kind ? `“There you go. Sorry about the photo, it just does that.” It’s a picture of a thumb. The card says ${N.n}, ${N.cabin}.` : `He turns the ledger round and writes it in. “Fifty-five,” says Mr. Finch, and shuts his eyes for a moment, like a man putting down a suitcase.`, opts: [{ t: `Be ${N.n}`, s: 'You have a cabin, a bed and a name', f() {} }] };
-    } })) };
+    } })), { t: '“I’ll come back when I’ve found my booking.”', s: 'They’ll wonder a bit', bye: 1, f: back }] };
   } });
   const alone = Object.keys(S.npc).filter(o => !G.P[o].crew && S.npc[o].know.name && S.npc[o].know.cabin && S.parties[G.P[o].party].ids.length === 1 && S.npc[o].room !== 'lobby').slice(0, 2);
   for (const o of alone) { const pp = clamp((kind ? .5 : .08) - level(S) * .1); opts.push({ t: `“${G.P[o].n}, ${G.P[o].cabin}.”`, s: 'They know what the passengers look like, more or less', p: pp, f: () => { n.hold = S.t + 1; if (!chance(S, pp)) return bad(`“You’re not ${G.P[o].n}.”`); give(G, { k: 'card', n: `${first(G.P[o])}’s key card`, cabin: G.P[o].cabin, who: o }); return { who: id, text: '“There you go. Try to keep hold of this one.”', opts: [{ t: 'Go', f() {} }] }; } }); }
-  opts.push({ t: S.flags.noshow || alone.length ? '“Never mind. Found it.”' : '“Oh. Never mind. It’s in my other jacket.”', s: S.flags.noshow || alone.length ? '' : 'You need a name first: someone who’s on the list and isn’t here', bye: 1, f: () => { n.hold = S.t + 1; n.sus = Math.min(60, n.sus + 5); } });
+  opts.push({ t: S.flags.noshow || alone.length ? '“Never mind. Found it.”' : '“Oh. Never mind. It’s in my other jacket.”', s: S.flags.noshow || alone.length ? '' : 'You need a name first: someone who’s on the list and isn’t here', bye: 1, f: back });
   return { who: id, text: kind ? '“Lost your card? No problem. What’s the name?”' : '“Your key card,” says Mr. Finch. “Lost. I see. Name?”', opts };
 }
 // Who has the gangway: the bosun, or Ms. Dragan when she's in the Lobby at a port of call, or nobody.

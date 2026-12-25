@@ -777,3 +777,28 @@ test('something somebody’s lost is written down when they tell you, and nobody
   let G = restore(JSON.parse(kept)), S = G.S, l = S.lost[0]; l.got = 1; S.me.bag = [{ k: 'lost', id: l.id, n: 'It' }]; beside(G, l.who, { warm: 20 }); assert.match(talk(G, l.who).hint, /’s lost .*, and you’ve got (it|them)\. They’ve time/);
   G = restore(JSON.parse(kept)); S = G.S; l = S.lost[0]; skip(G, last(G) + 700); S.me.bag = []; put(G, 'casino'); l.room = 'casino'; G.out.length = 0; ACTS.look.done(G); assert.doesNotMatch(G.out.find(e => e.type === 'say').text, /Give/);
 });
+
+test('the front desk says what it’ll ask, how likely you are to be believed, how to get out of it, and what it cost you', () => {
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 1130); G0.S.flags.noshow = 1; G0.S.q = G0.S.q.filter(e => !/joins|telegram/.test(e.id)); const kept = JSON.stringify(G0.S);
+  const at = (who, known, seed = 1) => { const G = restore(JSON.parse(kept)), S = G.S; if (known) S.flags.nohome = 1; S.r = seed * 7919; put(G, 'lobby'); for (const id of ['bea', 'finch']) Object.assign(S.npc[id], { room: id === who ? 'lobby' : 'office', what: id === who ? 'desk' : 'work', mode: null, sus: 0 }); return G; };
+  const say = G => { const N = G.S.noshow; return G.scene.opts.find(o => o.t === `“${N.n}. ${N.cabin}.”`); }, ask = G => { ACTS.desk.done(G); return G.scene = say(G).f(); }, button = G => actsHere(G).find(a => a.id === 'desk');
+  for (const [who, base] of [['bea', .96], ['finch', .7]]) {
+    // What you know, before you give the name.
+    for (const known of [0, 1]) { const G = at(who, known); ACTS.desk.done(G); assert.equal(say(G).s, known ? `From ${G.S.noshow.home}. You know this one` : 'They’ll ask your home town, and you don’t know it'); assert.ok(!G.scene.tense); }
+    // Three towns, all with the same odds, unless you know better. And the odds are what they say.
+    let guess = 0, sure = 0; const N = 900; for (let i = 1; i <= N; i++) {
+      let G = at(who, 0, i); let c = ask(G), towns = c.opts.filter(o => !o.bye); assert.equal(towns.length, 3); assert.equal(new Set(towns.map(o => `${o.p}${o.s}`)).size, 1, 'one of them stands out'); assert.ok(Math.abs(towns[0].p - base / 3) < 1e-9); towns[i % 3].f(); if (G.S.id) guess++;
+      G = at(who, 1, i); c = ask(G); towns = c.opts.filter(o => !o.bye); const right = towns.find(o => o.s === 'You know this one'); assert.equal(right.t, `“${G.S.noshow.home}.”`); assert.equal(right.p, base); assert.ok(towns.every(o => o === right || o.p < .05)); right.f(); if (G.S.id) sure++;
+    }
+    assert.ok(Math.abs(guess / N - base / 3) < .05, `${who}: ${guess / N}`); assert.ok(Math.abs(sure / N - base) < .05, `${who}: ${sure / N}`);
+    // Thinking better of it is a last button, and costs what “Never mind” does. Nobody's told, and the name's as good as it was.
+    const G = at(who, 0), S = G.S, c = ask(G), out = c.opts.at(-1); assert.deepEqual([out.t, out.s, out.p], ['“I’ll come back when I’ve found my booking.”', 'They’ll wonder a bit', undefined]); assert.equal(out.f(), undefined); G.scene = null; assert.ok(!S.flags.burnt && S.npc[who].sus === 5 && !S.npc[who].mode); for (let i = 0; i < 45; i++) { Object.assign(S.me, { food: 90, rest: 90 }); for (const id in S.npc) S.npc[id].sus = 0; tick(G, 1); G.scene = null; assert.ok(!Object.values(S.npc).some(n => n.mode === 'report')); } put(G, 'lobby'); Object.assign(S.npc[who], { room: 'lobby', what: 'desk' }); assert.ok(button(G) && !button(G).off, 'you can’t try again');
+  }
+  // Get it wrong, and it says what that cost. The button stays, and says when. The second time the name's finished.
+  const G = at('bea', 1), S = G.S, wrong = (B = G) => { const c = ask(B), o = c.opts.find(o => !o.bye && !o.s).f(); B.scene = null; return o; }, back = () => { put(G, 'lobby'); Object.assign(S.npc.bea, { room: 'lobby', what: 'desk', mode: null, sus: 0 }); };
+  assert.equal(wrong().hint, 'They’ll be watching for that name. Try once more tomorrow, with the right town.'); assert.equal(S.flags.burnt, 1); let b = button(G); assert.ok(b.off); assert.equal(b.sub, 'Not again today'); S.npc.bea.room = 'office'; assert.ok(button(G).off, 'it went when she did');
+  skip(G, 2 * 1440 + 1130); back(); b = button(G); assert.ok(!b.off); assert.equal(b.sub, `${G.P.bea.n} is on`); assert.equal(wrong().hint, 'That name’s no use now.'); assert.equal(button(G).sub, 'Not again today'); skip(G, 3 * 1440 + 1130); back(); ACTS.desk.done(G); assert.equal(say(G), undefined);
+  // On the last day there's no tomorrow. And if the town was right, and they didn't believe the rest of it, you know it now.
+  { const G = at('bea', 1), S = G.S; skip(G, last(G) + 600); put(G, 'lobby'); Object.assign(S.npc.bea, { room: 'lobby', what: 'desk' }); assert.equal(wrong(G).hint, 'That name’s no use now.'); }
+  { let hint; for (let i = 1; i < 200 && !hint; i++) { const G = at('finch', 0, i), S = G.S, c = ask(G), o = c.opts.find(o => o.t === `“${S.noshow.home}.”`).f(); if (!S.id) { hint = o.hint; assert.match(o.text, /That’s right/); assert.equal(S.flags.nohome, 1); } } assert.equal(hint, 'They’ll be watching for that name. Try once more tomorrow.'); }
+});

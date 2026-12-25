@@ -20,6 +20,7 @@ function randomBot(G, R) {
   if (k < .65) return goTo(G, ROOM_LIST[Math.floor(R() * ROOM_LIST.length)].id);
   tick(G, 5 + R() * 20);
 }
+const NAME = /You know this one$|and you don’t know it$/;      // the missing passenger's name at the front desk, and then their town
 const best = o => o.bye ? .01 : o.p ?? (/^Run/.test(o.t) ? .3 : /quietly/.test(o.t) ? .01 : .5);
 function pickOpt(G, R, style) {
   const { tense } = G.scene, opts = G.scene.opts.filter(o => !o.off);
@@ -29,7 +30,7 @@ function pickOpt(G, R, style) {
   if (tense || opts.some(o => o.p)) { const s = opts.filter(o => !/truth|ring from my/.test(o.t) || (o.p ?? 1) > .8).sort((a, b) => best(b) - best(a)); return s[0]; }
   const f = re => opts.find(o => re.test(o.t));
   const S = G.S;
-  if (S.flags.noshow) { const h = opts.find(o => o.s === 'You know this one' || o.s === 'Who booked, and never boarded'); if (h) return h; }
+  if (S.flags.noshow) { const h = opts.find(o => NAME.test(o.s || '')); if (h) return h; }
   const known = opts.find(o => /You know/.test(o.s || ''));
   if (S.goal.id === 'letter' && !S.goal.done && f(/this is for you/)) { const k = S.npc[G.scene.who].know, p = G.P[G.scene.who]; const t = p.t.map((t, i) => k['t' + i] ? t : 0); if (k.home && S.goal.clues[2].includes(p.home) || k.job && S.goal.clues[1].includes(p.jc)) return f(/this is for you/); }
   if (S.told && f(new RegExp(`^“${S.told}`))) return f(new RegExp(`^“${S.told}`));
@@ -146,7 +147,7 @@ function boxOpt(G) {
   const { tense, who } = G.scene, opts = G.scene.opts.filter(o => !o.off), S = G.S, f = re => opts.find(o => re.test(o.t));
   G.turns = (G.turns || 0) + 1;
   if (f(/^Not yet$/)) return opts.filter(o => o.t !== 'Not yet').sort((a, b) => best(b) - best(a))[0];
-  const named = opts.find(o => o.s === 'You know this one' || o.s === 'Who booked, and never boarded'); if (named) return named;
+  const named = opts.find(o => NAME.test(o.s || '')); if (named) return named;
   if (f(/this is for you/) && fits(G).includes(who)) return f(/this is for you/);
   if (tense || opts.some(o => o.p && !/truth|ring from/.test(o.t))) return opts.filter(o => !/truth|ring from my/.test(o.t) || o.p > .8).sort((a, b) => best(b) - best(a))[0];
   if (S.told && f(new RegExp(`^“${S.told}`))) return f(new RegExp(`^“${S.told}`));
