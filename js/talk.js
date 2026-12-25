@@ -3,7 +3,7 @@
 // and f runs when it's picked and gives the next scene, or nothing to end. good is a line under what they said, about what came
 // of it, hint a quieter one, and heart that you said the right thing. ask says they came to you with it, so that
 // leaving the game doesn't get you out of it: 1 for a question, or why you're caught.
-import { chance, pick, between, shuffle, int } from './rng.js';
+import { chance, pick, deal, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, lostThing, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId, inThe } from './ship.js';
 import { stewardOf } from './plan.js';
@@ -167,7 +167,8 @@ export function collapseScene(G, why) {
 export const telegramScene = (G, t) => { const S = G.S, N = S.noshow, d = t === undefined ? -1 : dayOf(S) - dayOf({ t }), since = d === 0 && hour({ t }) < 12 ? 'since this morning' : d === 1 ? 'since yesterday' : d > 1 ? 'since the day before yesterday'.slice(0, d > 2 ? 0 : 99) || 'for days' : 'already'; return { who: 'finch', text: `“Well, this is a puzzle,” says Mr. Finch, to nobody. “I have ${N.n} here at the desk, with a suitcase, wanting the key to ${N.cabin}. And I have ${N.n} in ${N.cabin} ${since}.”\nHe reaches for his pen.`, opts: [{ t: 'Be somewhere else', s: 'The card’s no good now', f() {} }] }; };
 
 // ---------- conversation ----------
-const DULL = ['“Mm,” they say, in a way that closes the subject.', '“I couldn’t tell you the first thing about it.”', '“Oh, that’s more my sister’s line.”', 'They nod for slightly too long.', '“Is it? Well. There you are.”', '“I had a boss who talked about that.” There isn’t any more to the story.', 'They look at the sea until you’ve finished.', '“You’d get on with my dentist.”'];
+const DULL = ['“Mm,” they say, in a way that closes the subject.', '“I couldn’t tell you the first thing about it.”', '“Oh, that’s more my sister’s line.”', 'They nod for slightly too long.', '“Is it? Well. There you are.”', '“I had a boss who talked about that.” There isn’t any more to the story.', 'They look at the sea until you’ve finished.', '“You’d get on with my dentist.”',
+  '“Good Lord,” they say, kindly.', '“I always think that’s the sort of thing other people know about.”', '“My neighbour was like that. No, I’m thinking of somebody else.”', 'They say “Right” four times, each shorter than the last.', '“There was a programme about it. I turned over.”', 'They wait to see if there’s more. There is.', '“Fancy,” they say, and don’t.', '“I expect it’s very interesting once you’re in it.”'];
 const AGAIN = ['There you are.', 'Oh, it’s you. Good.', 'I was hoping you’d come by.', 'Hello again.', 'Sit down before someone else does.'];
 const COOLER = ['Yes?', 'Hello.', 'Oh. Hello again.'];
 const TRUE = {
@@ -227,7 +228,7 @@ function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
         opts.push({ t: `Talk about ${low(TOPICS[t])}`, s: known ? `You know ${pr}: ${pr === 'him' ? 'he' : pr === 'her' ? 'she' : 'they'}’ll like that` : '', topic: 1, f: () => {
           n.used.push(t); c.list = null;
           if (i >= 0) { const was = n.know['t' + i]; n.know['t' + i] = 1; warm(n, (was ? 14 : 21) - p.strict * 4); n.sus = Math.max(0, n.sus - 14); return again(was ? pick(S, ['You’re both still talking when the light’s changed.', `“${p.tale[i]}” It’s better the second time.`, 'They tell you the long version.']) : `“${p.tale[i]}”`, 1, { heart: 1, good: was ? '' : `${first(p)} likes ${low(TOPICS[t])}. That’s in your Notebook.` }); }
-          warm(n, 3); return again(pick(S, DULL), 1, { hint: 'Not their subject.' });
+          warm(n, 3); return again(deal(S, 'dull', DULL), 1, { hint: 'Not their subject.' });
         } });
       }
       if (!p.crew && !n.know.home) opts.push({ t: '“Where’s home?”', f: () => { n.know.home = 1; warm(n, 4); return again(`“${p.home}. ${pick(S, ['Have you been? No. Nobody has.', 'You’d know it if you’d been through it.', 'It’s all right. It’s home.', 'Born and stayed.'])}”`); } });
@@ -264,6 +265,7 @@ function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
   if (!crewMe || p.crew) hint = [hint, !c.n && !hint && p.t.some(t => !n.used.includes(t)) && 'Find something they like to talk about.', c.left > 0 ? `They’ve time for ${c.left} more.` : ran && 'That’s enough for now.'].filter(Boolean).join(' ');
   const scene = { who: id, text, good, hint, heart, opts }; return scene;
 }
+const WHERE = ['“Oh, nice. Is yours damp?”', '“That’s down by the linen cupboard, isn’t it.”', '“Lovely.” They won’t remember. Or they will.', '“Then you’ll have heard the pipes.” You say you have.', '“We asked for that one. They said it was taken.” That seems to settle something.', '“Is that the side with the view?” You say it depends what they mean by view.', '“I’ll never remember that,” they say, and say it twice under their breath.', '“And do they do your towels?” You say they do. So far it’s going well.'];
 function askCabin(G, id, c, text, notes) {
   const S = G.S, n = S.npc[id], p = G.P[id], opts = [];
   const nums = [...new Set([S.told, 306, ...shuffle(S, CABINS.map(k => k.num)).slice(0, 4)].filter(Boolean))].slice(0, 3);
@@ -271,7 +273,7 @@ function askCabin(G, id, c, text, notes) {
     n.told = num; if (!S.told) S.told = num; S.stats.stories++; c.n++;
     if (num === p.cabin) { n.sus = 92; n.cool = 0; mark(G, id, 'own', 92); return { who: id, text: '“No,” they say slowly. “We’re in ' + num + '.”', opts: [{ t: 'Laugh as if it’s a joke', p: .35, f: () => { if (chance(S, .35)) { n.sus = 45; n.told = 'vague'; return menu(G, id, c, 'They laugh too, a bit late.'); } startReport(G, id, 'own'); return { who: id, text: 'They don’t laugh.', opts: [{ t: 'Oh no', f() {} }] }; } }] }; }
     if (Math.abs(num - p.cabin) === 1) { const empty = !S.cabins[num].party?.length; n.sus = Math.min(100, n.sus + (empty ? 24 : 38)); mark(G, id, 'next', 24); return menu(G, id, c, empty ? `“Next to us? We thought that was empty.” They think about it. “You’re very quiet.”` : `“But that’s next door to us,” they say. “I thought that was ${G.P[S.cabins[num].party[0]].n.split(' ').pop()}.”`); }
-    return menu(G, id, c, pick(S, ['“Oh, nice. Is yours damp?”', '“That’s down by the linen cupboard, isn’t it.”', '“Lovely.” They won’t remember. Or they will.']));
+    return menu(G, id, c, deal(S, 'cabin', WHERE));
   } });
   opts.push({ t: '“Oh, down the end somewhere.”', s: 'Nothing to remember, but they’ll wonder a bit', f: () => { n.sus = Math.min(100, n.sus + 7 + p.nosy * 12); c.n++; return menu(G, id, c, p.nosy > .6 ? '“Which end?”' : '“They all look the same, don’t they.”'); } });
   return { who: id, text: text + '\n“And where have they put you?”', ...notes, opts };

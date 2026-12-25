@@ -11,6 +11,7 @@ import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
+import { deal } from '../js/rng.js';
 import { nameOf, tag, stopBusy, keepsake, nailed, awake } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet } from '../js/ui.js';
 
@@ -958,4 +959,16 @@ test('whatever you press, something answers: a line, a sound or somebody talking
   // It says what you've got, and what stops you isn't a danger.
   const G = fresh(), S = G.S; skip(G, 1440 + 480); put(G, 'c301'); S.me.bag = []; S.trays[301] = 'Chips under a silver lid'; G.out.length = 0; ACTS.tray.done(G, 301); assert.equal(G.out.find(e => e.type === 'say').text, 'Chips under a silver lid. They’re in your bag.'); assert.equal(G.out.find(e => e.type === 'bag').item, S.me.bag[0]);
   S.trays[301] = 'Half a club sandwich'; G.out.length = 0; ACTS.tray.done(G, 301); assert.equal(G.out.find(e => e.type === 'say').text, 'Half a club sandwich. It’s in your bag.'); while (S.me.bag.length < 6) S.me.bag.push({ k: 'food', n: 'A pie', v: 9 }); S.trays[301] = 'Toast'; G.out.length = 0; ACTS.tray.done(G, 301); assert.deepEqual(G.out.map(e => [e.type, e.no]), [['say', 1]]);
+});
+
+test('nobody says the same thing twice until they’ve said everything, and every room has something to say for itself', () => {
+  const a = ['a', 'b', 'c', 'd', 'e'];
+  for (let r = 1; r < 200; r++) { const S = { r: r * 7919 }, all = Array.from({ length: 26 }, () => deal(S, 'x', a)); assert.equal(new Set(all.slice(0, 5)).size, 5); all.forEach((x, i) => assert.notEqual(x, all[i - 1])); for (let i = 5; i + 4 <= 26; i += 4) assert.equal(new Set(all.slice(i, i + 4)).size, 4); assert.ok(a.every(x => all.filter(y => y === x).length >= 3)); }
+  { const S = { r: 5 }; assert.deepEqual([deal(S, 'one', ['only']), deal(S, 'one', ['only'])], ['only', 'only']); assert.deepEqual(Object.keys(JSON.parse(JSON.stringify(S)).had), ['one']); }
+  // Sixteen dull replies in a row, all different.
+  const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 700); const heard = [];
+  for (const id of Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid && S.npc[id].room !== 'ashore')) { if (heard.length >= 16) break; put(G, S.npc[id].room || 'library'); Object.assign(S.me, { x: S.npc[id].x, d: S.npc[id].d }); S.npc[id].told = 'vague'; Object.assign(S.npc[id].know, { t0: 1, t1: 1 }); const s = talk(G, id); for (const o of s?.opts.filter(o => o.topic) || []) { const next = o.f(); if (next?.hint?.startsWith('Not their subject')) { heard.push(next.text); break; } } }
+  assert.ok(heard.length >= 8, `only ${heard.length}`); assert.equal(new Set(heard).size, heard.length, heard.join('\n'));
+  // Every room but the crew's cabins has a line of its own.
+  const lines = new Set(); for (const r of ROOM_LIST.filter(r => !r.num && !r.bunk)) { const G = fresh(), S = G.S; S.lost = []; S.tips = Object.keys(TIPS); put(G, r.id); G.out.length = 0; ACTS.look.done(G); const t = G.out.find(e => e.type === 'say').text; assert.doesNotMatch(t, /^(Nothing you can use|A pen that works|A list of names)/, r.name); assert.ok(!lines.has(t), t); lines.add(t); }
 });

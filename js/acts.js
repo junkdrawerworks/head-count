@@ -1,5 +1,5 @@
 // What you can do where you are. Each act: label, a line about it, how long it takes, when it's offered, what it does.
-import { chance, pick, between } from './rng.js';
+import { chance, pick, deal, between } from './rng.js';
 import { ROOMS, CABINS, cabinId, zoneAt } from './ship.js';
 import { LOST, lostThing } from './cast.js';
 import { OUTFITS, GRIMY, nailed, hour, dayOf, today, clock, level, docked, inside, watchers, evidence, say, refuse, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd } from './world.js';
@@ -209,13 +209,22 @@ export function gossipTip(G, by) {
   const id = order[Math.floor(between(S, 0, Math.min(5, order.length)))];
   learn(G, id); return TIPS[id](S);
 }
+// What there is to see in a room with nothing in it for you.
+const NOTHING = {
+  sun: ['One flip-flop. The other one’s in the sea.'], capt: ['Four books about other ships.'], ward: ['A birthday card going round. Nobody’s written anything but their name.'], bridge: ['A great many dials, and a mug that says WORLD’S OKAYEST SAILOR.'],
+  pool: ['No diving, it says, in four languages. Somebody’s underlined the English.'], lido: ['A tray of small spoons. There aren’t any large ones, anywhere.'], spa: ['Twelve white towels, and cat hair on all of them.'], gym: ['A bicycle that’s done four thousand miles, and is still here.'], obs: ['Sheet music on the piano, with the sad bits crossed out.'],
+  boat: ['Thirty tins of water, a whistle, and instructions for both.'], prom: ['Water, all the way to the edge.'], wardrobe: ['Nineteen sailor suits, and not one that’s ever met a sailor.'], theatre: ['A single tap shoe.'], casino: ['One chip, under the table. It’s been there long enough to have a ring.'], shop: ['Forty snow globes of a ship that isn’t this one.'], library: ['Four hundred books and somebody’s boarding pass from 1988.', 'The jigsaw’s two-thirds sky.'],
+  dining: ['A fish fork in the wrong place. You leave it for somebody to find.'], galley: ['A list headed KNIVES, with somebody’s name against every one.'], medical: ['A jar of lollipops, and a chart of the human foot.'], lobby: ['Leaflets for a castle that’s shut on the day you’re there.'], office: ['Pencils, in order of length.'],
+  security: ['A board of photographs, headed BARRED. One of them’s the cat.'], brig: ['Somebody’s scratched five lines on the wall and then, very neatly, crossed them out.'], radio: ['Yesterday’s weather, typed out and filed.'], linen3: ['Forty clean towels. One’s folded into a swan that’s given up.'], linen2: ['Pillowcases, in a pile taller than you are.'],
+  laundry: ['A jar of buttons, no two the same.'], mess: ['A rota for whose turn it is to write the rota.'], stores: ['Nine hundred tins of tomatoes and one of pears, with a lock on it.'], bag: ['A suitcase with a label that says NOT MINE.'], engine: ['Behind the boiler there are eleven tomato plants under a lamp.'], control: ['A gauge with a note stuck to it. IGNORE THIS ONE.'],
+};
 function lookIn(G, r) {
   const S = G.S, l = S.lost.find(l => l.room === r.id && !l.got);
   if (l) return found(G, l);
   const fixed = { linen3: 'passkey', linen2: 'passkey', spa: 'sauna', wardrobe: 'wardrobe', mess: 'mess', medical: 'nohome', boat: 'boat', laundry: 'mint', security: 'boat', bag: 'trunk', lobby: 'bea', galley: 'trays' }[r.id];
   if (fixed && learn(G, fixed)) { say(G, TIPS[fixed](S), 'good'); return; }
   if (chance(S, .4)) { const t = gossipTip(G); if (t) { const near = Object.keys(S.npc).filter(id => { const n = S.npc[id]; return n.room !== 'ashore' && awake(S, n) && Math.abs(n.d - S.me.d) < .3 && Math.abs(n.x - S.me.x) < 260; }).length; say(G, `${near > 1 ? 'Two people talking, just out of sight.' : 'A note on the back of a menu, in somebody’s handwriting.'} ${t}`, 'good'); return; } }
-  say(G, pick(S, { library: ['Four hundred books and somebody’s boarding pass from 1988.', 'The jigsaw’s two-thirds sky.'], casino: ['One chip, under the table. It’s been there long enough to have a ring.'], engine: ['Behind the boiler there are eleven tomato plants under a lamp.'], bridge: ['A great many dials, and a mug that says WORLD’S OKAYEST SAILOR.'], prom: ['Water, all the way to the edge.'], theatre: ['A single tap shoe.'], brig: ['Somebody’s scratched five lines on the wall and then, very neatly, crossed them out.'] }[r.id] || ['Nothing you can use.', 'A pen that works. You leave it.', 'A list of names. It’s for the raffle.']));
+  say(G, deal(S, NOTHING[r.id] ? 'look ' + r.id : 'look', NOTHING[r.id] || ['Nothing you can use.', 'A pen that works. You leave it.', 'A list of names. It’s for the raffle.']));
 }
 function searchCabin(G, r) {
   const S = G.S, who = S.cabins[r.num].party || [], g = S.goal; S.cabins[r.num].searched = 1;      // what isn't here today won't be here tomorrow
