@@ -560,19 +560,20 @@ test('nobody’s offered the letter twice, a wrong guess says so, and so does a 
 });
 
 test('each clue says how to check it, and the letter and the receipt open the page they’re on', () => {
-  const chips = G => herePanel(G, {}).match(/<ul class="bag">([^]*?)<\/ul>/)?.[1].split('<li').slice(1) ?? [], heading = G => herePanel(G, {}).match(/([^<>]*(?:in your bag|bag’s full))<\/h3>$/)[1];
+  const chips = G => herePanel(G, {}).match(/<ul class="bag">([^]*?)<\/ul>/)?.[1].split('<li').slice(1) ?? [], heading = G => herePanel(G, {}).match(/([^<>]*(?:in your bag|bag’s full))<\/h3>$/)[1]; let one = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    const G = fresh({ seed, goal: 'ring' }), S = G.S, w = G.P[S.goal.who], page = notebook(G, 'why'), hint = page.match(/That’s ([^<]*)</)[1], doors = hint.match(/\d+/g).map(Number), all = CABINS.map(c => c.num), last = /at the end/.test(S.goal.clues[2]);
+    const G = fresh({ seed, goal: 'ring' }), S = G.S, w = G.P[S.goal.who], page = notebook(G, 'why'), hint = page.match(/<small>(That[^<]*\d)</)[1], doors = hint.match(/\d+/g).map(Number), all = CABINS.map(c => c.num), last = /at the end/.test(S.goal.clues[2]);
     // The doors it lists are every one the receipt could mean, and one of them is right.
-    assert.ok(doors.includes(w.cabin)); assert.deepEqual(doors, all.filter(n => last ? n < 400 && String(n).endsWith(S.goal.clues[2].match(/the (\d) at the end/)[1]) : String(n).startsWith('4'))); assert.match(hint, / or \d+$/);
+    assert.ok(doors.includes(w.cabin)); assert.deepEqual(doors, all.filter(n => last ? n < 400 && String(n).endsWith(S.goal.clues[2].match(/the (\d) at the end/)[1]) : String(n).startsWith('4'))); assert.match(hint, doors.length > 1 ? /^That’s \d+(, \d+)* or \d+$/ : /^That can only be \d+$/); if (doors.length === 1) one++;
     // The receipt's there until you've got the ring. It isn't in your bag, so there's no leaving it behind, and it takes up no room.
     assert.equal(S.me.bag.length, 1); assert.deepEqual(chips(G).map(c => [/data-do="why"/.test(c), /class="x/.test(c)]), [[true, false], [false, true]]); assert.match(chips(G)[0], /Read<\/em> The receipt</); assert.equal(heading(G), '1 of 6 in your bag'); S.me.bag = []; assert.equal(heading(G), 'Nothing else in your bag'); S.goal.done = true; assert.deepEqual([chips(G).length, heading(G)], [0, 'There’s nothing in your bag']);
   }
+  assert.ok(one > 1, 'no receipt with only one door');
   const asks = ['“Where’s home?”', '“What do you do?”'];
   for (const goal of ['letter', 'ring']) for (let seed = 1; seed <= 10; seed++) {
     const G = fresh({ seed, goal }), S = G.S, w = G.P[S.goal.who], hints = [...notebook(G, 'why').matchAll(/<p class="clue">([^<]*)<small>([^<]*)</g)].map(m => [m[1], m[2]]); assert.equal(hints.length, 3);
     // Under the clue it belongs to: the town, the job, or what they love. And the questions are the ones you'll be offered, in that order.
-    for (const [clue, how] of hints) assert.match(how, clue.includes(w.home) ? /^Where they’re from\. Ask “Where’s home\?”$/ : goal === 'letter' && clue.includes(w.jc) ? /^What they did\. Ask “Where’s home\?”, then “What do you do\?”$/ : /cabin number/.test(clue) ? /^That’s / : /^Something they love\. Talk to people about it$/);
+    for (const [clue, how] of hints) assert.match(how, clue.includes(w.home) ? /^Where they’re from\. Ask “Where’s home\?”$/ : goal === 'letter' && clue.includes(w.jc) ? /^What they did\. Ask “Where’s home\?”, then “What do you do\?”$/ : /cabin number/.test(clue) ? /^That(’s| can only be) \d/ : /^Something they love\. Talk to people about it$/);
     if (goal === 'letter') assert.match(chips(G).find(c => /The letter/.test(c)), /data-do="why"><em>Read<\/em> The letter<\/button><\/li>/);
     skip(G, 1440 + 700); const n = S.npc[w.id]; put(G, 'library'); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 30, told: 'vague', what: 'sit', pose: 'sit' }); let c = talk(G, w.id); for (const q of asks) { assert.equal(c.opts.filter(o => asks.includes(o.t)).map(o => o.t).join(), q); c = c.opts.find(o => o.t === q).f(); }
   }

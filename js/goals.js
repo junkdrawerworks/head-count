@@ -70,7 +70,7 @@ export function waysOff(G) {
 export function clueHints(G) {
   const town = 'Where they’re from. Ask “Where’s home?”', love = 'Something they love. Talk to people about it';
   if (G.S.goal.id === 'letter') return [love, 'What they did. Ask “Where’s home?”, then “What do you do?”', town];
-  const doors = onReceipt(G); return [town, love, `That’s ${doors.slice(0, -1).join(', ')} or ${doors.at(-1)}`];
+  const doors = onReceipt(G); return [town, love, doors.length > 1 ? `That’s ${doors.slice(0, -1).join(', ')} or ${doors.at(-1)}` : `That can only be ${doors[0]}`];
 }
 // The moment you've done it, across the picture: what you have, and what's left.
 export const GOT = { ring: ['You’ve got the ring', 'Now get off the ship with it'], letter: ['Birdie has the letter', 'Now get off the ship'], log: ['All three pages', 'Now get off the ship with them'] };
