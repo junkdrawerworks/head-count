@@ -523,6 +523,15 @@ test('sent to a room with people in it, you find somebody there; and with nobody
   assert.ok(sent > 40 && later > 40, `${sent}, ${later}`);
 });
 
+test('with somebody suspicious of you in every room there is to talk in, the box still says what to do', () => {
+  const rooms = ['lido', 'obs', 'library', 'casino', 'pool', 'sun', 'prom', 'gym', 'spa', 'shop', 'lobby', 'theatre'];
+  for (const goal of ['passage', 'letter', 'ring', 'log']) {
+    const G = fresh({ voyage: 'cruise', goal }), S = G.S; skip(G, 1440 + 640); Object.assign(S, { id: { n: 'x', cabin: 301 }, count: 0 }); give(G, { k: 'passkey', n: 'Pass key' }); put(G, 'c301'); Object.assign(S.me, { food: 90, rest: 90, neat: 90 });
+    for (const n of Object.values(S.npc)) if (n.room === 'c301') n.room = 'ashore';
+    const ids = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid); rooms.forEach((room, i) => Object.assign(S.npc[ids[i]], { room, sus: 80 })); G.hint = null; const s = guide(G); assert.ok(s.do && !s.some, s.do);
+  }
+});
+
 test('stand still and the box keeps to the person it’s named, until you’ve talked or they can’t be', () => {
   let long = 0;
   for (const [seed, goal, t, room] of [[3, 'passage', 2 * 1440 + 1275, 'casino'], [4, 'letter', 1440 + 1275, 'casino'], [5, 'ring', 1440 + 640, 'library'], [6, 'passage', 1440 + 700, 'lido'], [7, 'letter', 2 * 1440 + 620, 'sun'], [8, 'passage', 1440 + 1290, 'obs']]) {

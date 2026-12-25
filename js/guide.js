@@ -236,6 +236,7 @@ function meet(G, why) {
   const near = strangers(G), going = id => planned(S.npc[id], S.t + 10).room !== me.room, here = kept(G, near) || near.sort((a, b) => going(a) - going(b) || Math.abs(S.npc[a].x - me.x) - Math.abs(S.npc[b].x - me.x))[0];
   if (here) return { who: here, do: `Tap ${whom(G, here)} and talk. Ask “Where’s home?”${seeking(S) ? ' and “What do you do?”' : ', then “Talk about…” until you find what they like.'}`, why };
   const there = Object.fromEntries(CHAT.map(r => [r, due(G, r)])), r = CHAT.filter(r => r !== me.room && !wary(G, r) && !(r === 'theatre' && hour(S) >= 20.5 && hour(S) < 22)).sort((a, b) => there[b].length - there[a].length || walk(G, a) - walk(G, b))[0];
+  if (!r) return null;      // somebody in every one of them is suspicious of you
   const now = there[r].filter(id => S.npc[id].room === r), k = (now.length ? now : there[r]).filter(id => !met(S.npc[id])).length;
   return there[r].length ? { room: r, some: 1, do: `Go to ${the(r)}. There${now.length ? k > 1 ? ' are' : '’s' : '’ll be'} ${k > 1 ? `${k} people` : 'somebody'} there you ${k ? 'haven’t met' : 'don’t know much about'}${now.length ? '' : ' by the time you arrive'}.`, why } : null;
 }
