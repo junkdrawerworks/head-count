@@ -47,6 +47,7 @@ To put it online with GitHub Pages: **Settings → Pages → Build and deploymen
 - `js/cast.js`: the crew, the passengers who might be aboard, and the ports.
 - `js/plan.js`: turns a person and a date into a timetable.
 - `js/world.js`: the clock. Moves everyone, decides who sees you and what they make of it, and keeps the purser's ledger.
+- `js/noticed.js`: what somebody has against you, in words, and what to do about it next time.
 - `js/acts.js`: everything you can do in a room. `js/talk.js`: everything you can say.
 - `js/goals.js`: why you're aboard, what's left of it to do, and the endings.
 - `js/guide.js`: the yellow box: the one thing worth doing next, where, and with which button. It asks each button whether it will be there, so a new act or a changed timetable needs no change here, and it only goes by what you've found out.

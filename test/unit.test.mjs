@@ -1,14 +1,15 @@
 import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
+import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
 import { advice, guide, fits } from '../js/guide.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
-import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady } from '../js/ui.js';
+import { reason, was, next, KEYS } from '../js/noticed.js';
+import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -93,6 +94,35 @@ test('a meal is the one you sat down to, even if it’s cleared away while you e
     assert.deepEqual(Object.keys(S.used).filter(k => k.startsWith(id)), [id + name]); if (id === 'buffet') assert.ok(S.me.food > 60 && !S.ledger.some(l => /Lido: one more (null|undefined)/.test(l.text)) && S.ledger.some(l => l.text.includes(`one more ${name} served`)));
     else assert.equal(S.me.bag.length, 1); skip(G, (next[name] === 'breakfast' ? 2 : 1) * 1440 + MEALS.find(m => m[0] === next[name])[1] * 60 + 5); put(G, 'lido'); assert.ok(actsHere(G).some(x => x.id === id), `${name} used up the ${next[name]}`);
   }
+});
+
+test('whoever comes over has a reason, and everywhere it’s shown it’s the biggest thing wrong with you', () => {
+  // Alone in a room with one person, at a time and in some clothes: what they'd say was wrong.
+  const see = (id, room, t, me = {}, npc = {}) => { const G = fresh({ voyage: 'cruise' }), S = G.S; S.t = t; put(G, room); Object.assign(S.me, { neat: 90, hidden: false }, me); for (const o in S.npc) S.npc[o].room = 'ashore'; Object.assign(S.npc[id], { room, d: ROOMS[room].d, x: S.me.x + 20, lane: .5, wp: [], pose: 'stand', what: 'work', arrived: true, cool: 0, hold: 0 }, npc); return G; };
+  const noon = 1440 + 760, eve = 1440 + 1165, pax = Object.values(fresh({ voyage: 'cruise' }).P).find(p => !p.crew && !p.kid && p.nosy >= .8).id;
+  for (const [k, words, ...at] of [
+    ['zone', 'Passengers aren’t allowed in the Laundry.', 'odette', 'laundry', noon], ['zone', 'Passengers aren’t allowed on the Bridge.', 'pell', 'bridge', noon], ['cabin', 'You’re in a cabin that isn’t yours.', 'keith', 'c306', noon],
+    ['dress', 'Everyone else is in evening clothes.', pax, 'dining', eve], ['placed', 'They keep seeing you, and can’t place you.', 'sal', 'library', noon, {}, { seen: [40, 0] }], ['neat', 'You look slept-in.', 'sal', 'library', noon, { neat: 10 }],
+    ['uniform', 'You’re wearing their uniform, and they know everyone who has one.', 'odette', 'laundry', noon, { out: 'steward' }], ['misfit', 'Nobody in a boiler suit belongs in the Galley.', 'roux', 'galley', noon, { out: 'boiler' }],
+    ['swim', 'You’re in a swimsuit indoors.', 'sal', 'library', noon, { out: 'swim' }], ['early', 'You’re in evening clothes in the daytime.', 'sal', 'library', noon, { out: 'formal' }], ['night', 'Nobody should be up at this hour.', 'dragan', 'library', 1440 + 150],
+    ['boat', 'Passengers don’t climb into lifeboats.', 'gil', 'boat', noon], ['asleep', 'You’re asleep in a public room.', 'sal', 'library', 1440 + 1380, { asleep: { q: 0, dirt: 0, until: 9e9 } }],
+  ]) {
+    const G = see(...at), id = at[0], n = G.S.npc[id]; assert.equal(oddness(G, id)[2], k, words); assert.equal(reason(odd(G, id)), words);
+    // They come over: the caption, the row and the question all say the same, and so does the yellow box while they're on the way.
+    Object.assign(n, { sus: 80, mode: null }); G.out.length = 0; tick(G, .25); if (G.scene) continue; assert.equal(n.mode, 'approach', k); assert.ok(G.out.some(e => e.text?.endsWith(`is coming over. ${words}`)), k);
+    if (!G.S.me.asleep) { const html = herePanel(G, {}); assert.ok(html.includes(`Coming for you. ${words}`), k); if (k !== 'zone') assert.ok(guide(G).why.includes(words), guide(G).why); }
+    G.scene = talk(G, id); assert.ok(scenePanel(G).includes(`Why they’re asking: ${words[0].toLowerCase()}${words.slice(1)}`), k);
+  }
+  // Being seen doing something counts for more than how you look, for a while.
+  const G = see('sal', 'laundry', noon), S = G.S; ACTS.rack.done(G, 'steward'); assert.equal(odd(G, 'sal').k, 'zone'); S.me.room = 'library'; assert.equal(reason(odd(G, 'sal')), 'They saw you take something.'); S.t += 91; assert.notEqual(odd(G, 'sal').k, 'took');
+  for (const k of KEYS) for (const out of Object.keys(OUTFITS)) for (const at of ['laundry', null]) { const o = { k, at, out }; for (const s of [reason(o), was(o)]) assert.match(s, /^[A-Z].*[^.]\.$/, k); assert.match(next(o), /^[a-z].*[^.]$/, k); }
+});
+
+test('the dark in the Theatre says so, and dinner says what the waiters will notice', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1290); put(G, 'theatre'); S.me.hidden = false; assert.ok(inside(G, 'theatre').length > 2); assert.equal(watchers(G).length, 0);
+  const html = herePanel(G, { allFolk: true }); assert.match(html, /It’s dark\. Nobody can see you/); assert.match(html, /disabled><img[^>]*><span>[^<]*<small>Watching the show/);
+  const sub = o => { const G = fresh({ voyage: 'cruise' }), S = G.S; S.t = 1440 + 1165; put(G, 'dining'); Object.assign(S.me, o.me); if (o.guest) S.table = 1; return actsHere(G).find(a => a.id === 'dinner').sub; };
+  assert.equal(sub({}), 'Everyone’s dressed up, and a waiter asks'); assert.equal(sub({ me: { out: 'formal' } }), 'The waiter knows every table'); assert.equal(sub({ guest: 1, me: { out: 'formal' } }), 'You’re expected'); assert.match(sub({ guest: 1 }), /^You’re expected, but the waiters will notice your clothes$/);
 });
 
 test('somebody off to report you goes straight away, and describes what they saw', () => {

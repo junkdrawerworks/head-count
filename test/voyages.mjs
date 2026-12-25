@@ -8,6 +8,7 @@ import { actsHere } from '../js/acts.js';
 import { goalSteps, endingText, won, GOALS } from '../js/goals.js';
 import { guide } from '../js/guide.js';
 import { ROOMS } from '../js/ship.js';
+import { reason, KEYS } from '../js/noticed.js';
 import { restore, people, nameOf, canEnter, watchers, inside, awake, today, hour } from '../js/world.js';
 import { herePanel, scenePanel, needsBar, placesSheet, notebook, auditSheet, endSheet, shareText } from '../js/ui.js';
 
@@ -55,6 +56,9 @@ export function voyages(voyage, seeds) {
         assert.ok(S.count >= 0 && S.count <= 100 && Number.isFinite(S.t) && Number.isFinite(m.x) && Number.isFinite(m.d), 'the numbers are off');
         for (const id in S.npc) assert.ok(Number.isFinite(S.npc[id].x) && Number.isFinite(S.npc[id].d) && Number.isFinite(S.npc[id].sus), `${id} is nowhere`);
         for (const e of G.out) if (e.text) read('said', e.text);
+        // Nobody comes over, or goes to report you, without something to say about you.
+        for (const id in S.npc) if (['approach', 'report'].includes(S.npc[id].mode)) assert.ok(KEYS.includes(S.npc[id].odd?.k) && reason(S.npc[id].odd).length > 9, `${id} is on the way to ${S.npc[id].mode} for no reason`);
+        if (G.scene?.ask === 1) assert.ok(G.scene.saw, `no reason for: ${G.scene.text}`);
         if (G.scene) read('scene', scenePanel(G));
         else if (n % 5 === 0) read('panel', herePanel(G, { allFolk: true }));
         if (n % 40 === 0) { read('needs', needsBar(G)); read('places', placesSheet(G)); for (const t of ['people', 'today', 'why', 'count']) read(t, notebook(G, t)); read('audit', auditSheet(G)); }

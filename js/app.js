@@ -16,7 +16,7 @@ const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 // Whether it worked. In a private window it may not: the game still plays, it just won't be here tomorrow.
 const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return v !== null; } catch { return false; } };
-const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, ...load(PREFS) }; prefs.found = { ...prefs.found };
+const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, ...load(PREFS) }; prefs.found = { ...prefs.found }; prefs.seen = { ...prefs.seen };
 // Postcards are all that outlasts a voyage, and another tab may have some of its own: the higher count of each is kept.
 const gather = () => { const found = load(PREFS)?.found; for (const k in found) prefs.found[k] = Math.max(prefs.found[k] || 0, +found[k] || 0); };
 const keep = () => { gather(); store(PREFS, prefs); };
@@ -85,6 +85,8 @@ const feedLine = (text, tone = '', n = 0) => {
   while (f.children.length > (V.h < 260 ? 2 : 3)) f.firstChild.remove();
   const life = 3200 + text.length * 62; setTimeout(() => p.classList.add('out'), life); setTimeout(() => p.remove(), life + 500);
 };
+// Things that are only explained the first time they happen to you, ever. prefs.seen remembers which.
+const once = (k, text, tone) => { if (prefs.seen[k]) return; prefs.seen[k] = 1; keep(); feedLine(text, tone); };
 function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
 const HEAR = { hid: 'hide', ate: 'eat', washed: 'water', changed: 'cloth', horn: 'horn', bells: 'bells', dark: 'dark', purr: 'purr', goal: 'goal', ally: 'good', id: 'good' };
 function happened() {
@@ -173,6 +175,7 @@ function frame(now) {
       if (S.t - saved > 45) save();
     }
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
+    if (!prefs.seen.mark && !G.scene && Object.values(S.npc).some(n => n.sees && n.sus > 14 && !n.ally && !n.mode)) once('mark', 'A question mark over someone means they’re wondering about you. If it fills up, they come and ask. Leave, and it fades.', 'warn');
     if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G), true); play('click'); save(); }
     if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 - V.y) * k; V.clamp(); }
   }

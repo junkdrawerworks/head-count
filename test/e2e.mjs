@@ -85,6 +85,10 @@ await scene({ t: 1440 + 660, me: { food: 20 } }); await until(async () => /^Pres
 await scene({ t: 1440 + 690, me: { food: 59, hidden: true }, goal: 'passage', room: 'bag' }); await page.evaluate(() => { headcount.G.S.stats.met = 20; headcount.G.S.id = { n: headcount.G.S.noshow.n, cabin: headcount.G.S.noshow.cabin }; headcount.refresh(true); });
 assert.match(await page.textContent('.step'), /Press “Wait an hour”/); assert.ok(await page.isVisible('#wait.next')); await tap('#wait'); await until(async () => await page.textContent('#wait') === 'Wait an hour', 15000, 'never stopped waiting'); assert.ok(await S('S.t') < 1440 + 735, 'waited straight through the start of lunch');
 
+// A question mark is explained the first time one appears, and never again.
+const marked = async () => { await scene({ room: 'library' }); await page.evaluate(() => { const { G } = headcount, m = G.S.me, n = G.S.npc.sal; Object.assign(n, { room: m.room, d: m.d, x: m.x + 20, lane: .5, wp: [], hold: G.S.t + 60, sus: 30, cool: 0 }); }); await page.waitForTimeout(400); return (await page.textContent('#feed')).split('A question mark over someone').length - 1; };
+await page.evaluate(() => { const k = 'head-count.prefs', p = JSON.parse(localStorage.getItem(k)); p.seen = {}; localStorage.setItem(k, JSON.stringify(p)); }); await page.reload(); assert.equal(await marked(), 1, 'the first one wasn’t explained'); assert.equal(await marked(), 0, 'explained twice');
+
 // However busy the day, the purser's page fits, with what he makes of it and the button in view.
 for (const [width, height, n] of [[360, 640, 10], [390, 664, 10], [390, 844, 16], [844, 390, 10], [360, 640, 1]]) {
   await page.setViewportSize({ width, height }); await scene({ t: 1440 + 1379, room: 'bag', goal: 'passage', me: { hidden: true } }); await page.evaluate(n => { const { G, evidence } = headcount; G.S.lastAudit = G.S.t - 1; for (let i = 0; i < n; i++) evidence(G, 3, 'Theo Blum, 312: a person in day clothes who couldn’t say where they belonged.'); }, n);

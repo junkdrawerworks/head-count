@@ -6,9 +6,10 @@ import { chance, pick, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId } from './ship.js';
 import { stewardOf } from './plan.js';
-import { OUTFITS, hour, dayOf, today, level, docked, nameOf, lower, startReport, evidence, end, say, emit, darkRoom, awake } from './world.js';
+import { OUTFITS, hour, dayOf, today, level, docked, nameOf, lower, startReport, evidence, end, say, emit, darkRoom, awake, odd, mark } from './world.js';
 import { gossipTip, give, full, learn } from './acts.js';
 import { goalDone } from './goals.js';
+import { reason, KEYS } from './noticed.js';
 
 export const oddsWord = p => p >= .9 ? 'Safe' : p >= .7 ? 'Good odds' : p >= .5 ? 'Better than even' : p >= .32 ? 'Risky' : p >= .14 ? 'Long shot' : 'Desperate';
 const clamp = p => Math.max(.02, Math.min(.98, p));
@@ -43,14 +44,16 @@ const ASK = {
 };
 export function challenge(G, id, why) {
   const S = G.S, n = S.npc[id], p = G.P[id], me = S.me, lv = level(S), room = me.room && ROOMS[me.room];
+  // Why they've come: what they noticed when they set off, if they came over specially, or how you look now.
+  if (KEYS.includes(why)) n.odd = odd(G, id, why); else if (n.mode !== 'approach' || !n.odd) n.odd = odd(G, id);
   if (n.mode) n.go = true;       // they came over specially. Whichever way it ends, they've somewhere else to be
   n.mode = null; n.hold = S.t + 3; n.challenged = (n.challenged || 0) + 1;
   const crewMe = isCrewNow(S), dept = OUTFITS[me.out].dept, own = p.dept === dept;
   const theirs = room && (p.cabin && p.cabin === room.num || p.bed === room.id);
-  const kind = why || (theirs ? 'cabin' : !p.crew ? 'pax' : p.sec ? 'security' : crewMe && own ? dept : crewMe && p.dept === 'officer' ? 'zone' : room && ['crew', 'galley', 'engine', 'office', 'bridge'].includes(room.zone) ? 'zone' : crewMe ? (ASK[dept] ? dept : 'zone') : 'security');
+  const kind = ASK[why] ? why : (theirs ? 'cabin' : !p.crew ? 'pax' : p.sec ? 'security' : crewMe && own ? dept : crewMe && p.dept === 'officer' ? 'zone' : room && ['crew', 'galley', 'engine', 'office', 'bridge'].includes(room.zone) ? 'zone' : crewMe ? (ASK[dept] ? dept : 'zone') : 'security');
   const drag = p.strict * .12 + lv * .07 + (me.neat < 40 ? .14 : 0) + (n.challenged - 1) * .13 + (why === 'muster' ? .22 : 0) + (theirs ? .12 : 0) - n.warm * .003;
   const opts = [], used = n.usedLine = n.usedLine || {};
-  const win = (text, after) => { calm(n, 18); n.cool = S.t + 280; n.seen[0] *= .15;  n.hold = S.t + 1; S.stats.stories++; after?.(); return { who: id, text, opts: [{ t: 'Go' , f() {} }] }; };
+  const win = (text, after) => { calm(n, 18); n.saw = null; n.cool = S.t + 280; n.seen[0] *= .15;  n.hold = S.t + 1; S.stats.stories++; after?.(); return { who: id, text, opts: [{ t: 'Go' , f() {} }] }; };
   const lose = text => { n.hold = 0; if (p.sec) return caughtScene(G, id, 'card', text); n.sus = 100; startReport(G, id); return { who: id, text, opts: [{ t: 'Say nothing', s: 'They walk off, quickly', f() {} }] }; };
   const roll = (o, base, yes, no, after) => { const p = clamp(base - drag); opts.push({ ...o, p, f: () => { if (o.key) used[o.key] = 1; return chance(S, p) ? win(pick(S, yes), after) : lose(pick(S, no)); } }); };
 
@@ -84,7 +87,7 @@ export function challenge(G, id, why) {
   // At a muster, in somebody's cabin, with every line used, there'd be one answer or none. You can always say sorry, and you can always say nothing.
   if (!opts.length) roll({ t: 'Say sorry, and keep on saying it', s: 'You’ve run out of anything better' }, .5, ['“All right. All right. Off you go.”'], ['“Sorry for what, exactly?”']);
   if (opts.length < 2) opts.push({ t: 'Say nothing', s: p.sec ? 'They’ll draw their own conclusions' : 'They’ll take it to the purser', f: () => lose('They wait. You wait. It isn’t an answer, and they notice that.') });
-  return { who: id, text: '“' + pick(S, ASK[kind] || ASK.security) + '”', opts, tense: 1, ask: 1 };
+  return { who: id, text: '“' + pick(S, ASK[kind] || ASK.security) + '”', opts, tense: 1, ask: 1, saw: reason(n.odd) };
 }
 function run(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
@@ -97,7 +100,8 @@ export function foundScene(G, id) {
   const text = { boat: 'The canvas goes back, and there’s a lot of sky, and a face in the middle of it.', bag: 'A flashlight comes round the edge of the trunk and stops on your shoe.' }[r.id] || (r.num ? 'The wardrobe opens. You’re standing in it.' : 'The towels move, and there’s someone on the other side of them.');
   const sc = challenge(G, id, r.num && p.cabin === r.num ? 'cabin' : undefined);
   for (const o of sc.opts) if (o.p) { const was = o.p, f = o.f; o.p = clamp(o.p * .62); o.f = () => chance(S, o.p / was) ? f() : (n.sus = 100, p.sec ? caughtScene(G, id, 'found') : (startReport(G, id), { who: id, text: '“No. No, I don’t think so. Stay there.” They don’t wait to see whether you do.', opts: [{ t: 'Go, now', f() {} }] })); }
-  return { ...sc, text: `${text}\n${sc.text}`, tense: 1 };
+  n.odd = odd(G, id, 'found');
+  return { ...sc, text: `${text}\n${sc.text}`, tense: 1, saw: reason(n.odd) };
 }
 export function caughtScene(G, id, why, line) {
   const S = G.S, p = G.P[id], opts = [];
@@ -168,7 +172,7 @@ function menu(G, id, c, text) {
 
   if (S.goal.id === 'letter' && !S.goal.done && !p.crew && !p.kid && !crewMe && c.n > 0) opts.push({ t: '“I think this is for you.”', s: 'Give them the letter', f: () => {
     if (S.goal.who === id) { S.goal.done = true; me.bag = me.bag.filter(b => b.k !== 'letter'); n.ally = 1; n.warm = 100; calm(n); emit(G, 'goal', {}); return { who: id, text: `${first(p)} looks at the envelope and doesn’t open it.\n“Nobody’s called me Birdie since—” and then ${p.p === 'she' ? 'she' : 'he'} does open it, and reads it, and reads it again.\n“How did you get here with this?” So you say.`, opts: [{ t: 'Stay a while', f: () => leave(G, id, { n: 4 }) }] }; }
-    n.wrong = 1; warm(n, -12); n.sus = Math.min(100, n.sus + 26); return again('They read the first line, fold it up again and hand it back. “This isn’t for me,” they say. “Where did you get it?”', 2);
+    n.wrong = 1; warm(n, -12); n.sus = Math.min(100, n.sus + 26); mark(G, id, 'letter', 26); return again('They read the first line, fold it up again and hand it back. “This isn’t for me,” they say. “Where did you get it?”', 2);
   } });
 
   if (c.left > 0) {
@@ -204,11 +208,11 @@ function menu(G, id, c, text) {
     if (p.crew && !p.sec && n.warm >= 40 && ['roux', 'sal', 'ivo', 'winston', 'anders', 'dee'].includes(id) && n.plate !== dayOf(S)) gift({ t: '“Anything going spare?”', s: 'Food, probably', f: () => { give(G, { k: 'food', n: id === 'anders' ? 'Three warm tomatoes' : id === 'winston' ? 'A bowl of club olives' : id === 'sal' ? 'A baked potato, enormous' : 'Leftovers, in foil', v: 34 }); n.plate = dayOf(S); return again('It appears from under the counter, and nobody mentions it.', 1); } });
     if (!p.kid && !n.ally && n.warm >= 66 && !(p.sec && p.id === 'dragan') && id !== 'finch') { const pp = clamp(p.strict < .25 ? .97 : 1.04 - p.strict * .85); fav.push({ t: 'Tell them the truth', s: 'You haven’t got a ticket', p: pp, f: () => {
       if (chance(S, pp)) { n.ally = 1; n.warm = 100; calm(n); emit(G, 'ally', { id }); if (id === 'santos') S.flags.job = 1; return { who: id, text: TRUE[p.n] || pick(S, YES), opts: [{ t: 'Thank them', s: 'They’ll cover for you from now on', f: () => leave(G, id, c) }] }; }
-      n.sus = 100; n.warm = 10; startReport(G, id); return { who: id, text: pick(S, NO), opts: [{ t: 'Oh no', f() {} }] };
+      n.sus = 100; n.warm = 10; startReport(G, id, 'truth'); return { who: id, text: pick(S, NO), opts: [{ t: 'Oh no', f() {} }] };
     } }); }
     if (n.ally && !p.crew && !p.kid && !S.id && !me.bag.some(b => b.k === 'card')) fav.push({ t: '“Could I borrow your key card?”', s: `Opens ${p.cabin}, and gets you past most questions`, f: () => { give(G, { k: 'card', n: `${first(p)}’s key card`, cabin: p.cabin, who: id }); return again('“I’ll say I dropped it in the pool,” they say. “I do drop things in the pool.”', 1); } });
     if (n.ally && p.dept === 'steward' && !me.bag.some(b => b.k === 'passkey') && ['joon', 'marisol', 'keith', 'odette'].includes(id)) gift({ t: '“I need a key.”', s: 'The pass key', f: () => { give(G, { k: 'passkey', n: 'Pass key' }); S.flags.passkey = 1; return again(id === 'keith' ? '“Yeah.”' : '“I lose about two of these a month,” they say.', 1); } });
-    if (S.goal.id === 'ring' && !S.goal.done && S.goal.who === id && n.warm >= 40) fav.push({ t: '“You bought a ring from my grandmother.”', p: clamp(.12 + n.warm / 220), f: () => { const pp = clamp(.12 + n.warm / 220); if (chance(S, pp)) { S.goal.done = true; S.goal.found = 1; emit(G, 'goal', {}); return { who: id, text: 'A long look. Then they turn it round on their finger, twice, and it comes off.\n“I remember her,” they say. “I’ve remembered her more often than I’d like.”', opts: [{ t: 'Take it', f: () => leave(G, id, c) }] }; } n.sus = 100; n.warm = 0; startReport(G, id); return { who: id, text: '“I’m sure I don’t know what you mean,” they say, and they put that hand in their pocket. “Which cabin did you say you were in?”', opts: [{ t: 'Oh no', f() {} }] }; } });
+    if (S.goal.id === 'ring' && !S.goal.done && S.goal.who === id && n.warm >= 40) fav.push({ t: '“You bought a ring from my grandmother.”', p: clamp(.12 + n.warm / 220), f: () => { const pp = clamp(.12 + n.warm / 220); if (chance(S, pp)) { S.goal.done = true; S.goal.found = 1; emit(G, 'goal', {}); return { who: id, text: 'A long look. Then they turn it round on their finger, twice, and it comes off.\n“I remember her,” they say. “I’ve remembered her more often than I’d like.”', opts: [{ t: 'Take it', f: () => leave(G, id, c) }] }; } n.sus = 100; n.warm = 0; startReport(G, id, 'ring'); return { who: id, text: '“I’m sure I don’t know what you mean,” they say, and they put that hand in their pocket. “Which cabin did you say you were in?”', opts: [{ t: 'Oh no', f() {} }] }; } });
   }
   opts.push(...fav.slice(0, 3));
   opts.push({ t: c.left > 0 ? 'Leave it there' : 'Let them get on', bye: 1, f: () => leave(G, id, c) });
@@ -217,10 +221,10 @@ function menu(G, id, c, text) {
 function askCabin(G, id, c, text) {
   const S = G.S, n = S.npc[id], p = G.P[id], opts = [];
   const nums = [...new Set([S.told, 306, ...shuffle(S, CABINS.map(k => k.num)).slice(0, 4)].filter(Boolean))].slice(0, 3);
-  for (const num of S.told ? nums.slice(0, 2) : nums.slice(1, 4).concat(nums[0]).slice(0, 3)) opts.push({ t: `“${num}.”`, s: S.told === num ? 'What you’ve been telling people' : S.flags.manifest ? (S.cabins[num].party?.length ? 'Somebody’s in there' : 'Nobody’s booked in there') : S.told ? 'A different story' : '', f: () => {
+  for (const num of S.told ? nums.slice(0, 2) : nums.slice(1, 4).concat(nums[0]).slice(0, 3)) opts.push({ t: `“${num}.”`, s: S.told === num ? 'What you’ve been telling people' : S.flags.manifest ? (S.cabins[num].party?.length ? 'Somebody’s in there' : 'Nobody’s booked in there') : S.told ? 'A different story' : 'Pick one and stick to it. They compare notes', f: () => {
     n.told = num; if (!S.told) S.told = num; S.stats.stories++; c.n++;
-    if (num === p.cabin) { n.sus = 92; n.cool = 0; return { who: id, text: '“No,” they say slowly. “We’re in ' + num + '.”', opts: [{ t: 'Laugh as if it’s a joke', p: .35, f: () => { if (chance(S, .35)) { n.sus = 45; n.told = 'vague'; return menu(G, id, c, 'They laugh too, a bit late.'); } startReport(G, id); return { who: id, text: 'They don’t laugh.', opts: [{ t: 'Oh no', f() {} }] }; } }] }; }
-    if (Math.abs(num - p.cabin) === 1) { const empty = !S.cabins[num].party?.length; n.sus = Math.min(100, n.sus + (empty ? 24 : 38)); return menu(G, id, c, empty ? `“Next to us? We thought that was empty.” They think about it. “You’re very quiet.”` : `“But that’s next door to us,” they say. “I thought that was ${G.P[S.cabins[num].party[0]].n.split(' ').pop()}.”`); }
+    if (num === p.cabin) { n.sus = 92; n.cool = 0; mark(G, id, 'own', 92); return { who: id, text: '“No,” they say slowly. “We’re in ' + num + '.”', opts: [{ t: 'Laugh as if it’s a joke', p: .35, f: () => { if (chance(S, .35)) { n.sus = 45; n.told = 'vague'; return menu(G, id, c, 'They laugh too, a bit late.'); } startReport(G, id, 'own'); return { who: id, text: 'They don’t laugh.', opts: [{ t: 'Oh no', f() {} }] }; } }] }; }
+    if (Math.abs(num - p.cabin) === 1) { const empty = !S.cabins[num].party?.length; n.sus = Math.min(100, n.sus + (empty ? 24 : 38)); mark(G, id, 'next', 24); return menu(G, id, c, empty ? `“Next to us? We thought that was empty.” They think about it. “You’re very quiet.”` : `“But that’s next door to us,” they say. “I thought that was ${G.P[S.cabins[num].party[0]].n.split(' ').pop()}.”`); }
     return menu(G, id, c, pick(S, ['“Oh, nice. Is yours damp?”', '“That’s down by the linen cupboard, isn’t it.”', '“Lovely.” They won’t remember. Or they will.']));
   } });
   opts.push({ t: '“Oh, down the end somewhere.”', s: 'Say nothing you’d have to remember', f: () => { n.sus = Math.min(100, n.sus + 7 + p.nosy * 12); c.n++; return menu(G, id, c, p.nosy > .6 ? '“Which end?”' : '“They all look the same, don’t they.”'); } });
@@ -259,7 +263,7 @@ function intercept(G, id) {
 export function deskScene(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id], N = S.noshow, opts = [], kind = id === 'bea';
   n.hold = S.t + 2;
-  const bad = text => { n.sus = 100; n.hold = S.t + 1; startReport(G, id); return { who: id, text, opts: [{ t: 'Walk away', f() {} }] }; };
+  const bad = text => { n.sus = 100; n.hold = S.t + 1; startReport(G, id, 'desk'); return { who: id, text, opts: [{ t: 'Walk away', f() {} }] }; };
   if (S.flags.noshow && !S.flags.joined && (S.flags.burnt || 0) < 2) opts.push({ t: `“${N.n}. ${N.cabin}.”`, s: 'Who booked, and never boarded', f: () => {
     const towns = shuffle(S, [N.home, ...shuffle(S, ['Duluth', 'Halifax', 'Cork', 'Tucson', 'Leeds', 'Toledo', 'Savannah'].filter(h => h !== N.home)).slice(0, 2)]);
     return { who: id, text: kind ? '“Oh! We had you down as not coming.” She’s typing. “I just need your home town. For the form.”' : '“We had you down as not boarding,” says Mr. Finch, and uncaps his pen. “Home town?”', tense: 1, opts: towns.map(t => ({ t: `“${t}.”`, s: S.flags.nohome && t === N.home ? 'You know this one' : '', f: () => {
@@ -287,7 +291,7 @@ export function gangwayScene(G) {
     const desk = ['finch', 'bea'].find(o => S.npc[o].room === 'lobby' && awake(S, S.npc[o])), pp = desk ? clamp(.86 - lv * .13 - (me.neat < 40 ? .12 : 0) + (me.hat ? .05 : 0)) : 0;
     return { who: null, text: `There’s a gangway, a clipboard and an empty stool. Nobody’s on it.${desk ? ` ${desk === 'finch' ? 'Mr. Finch' : 'Bea'} is at the desk behind you, writing something down.` : ''}`, tense: desk ? 1 : 0, opts: [{ t: 'Walk off', s: [desk ? 'Don’t hurry' : '', note].filter(Boolean).join('. '), ...(desk ? { p: pp } : {}), f: () => { if (!desk || chance(S, pp)) return fin('lunch'); S.npc[desk].sus = 80; return challenge(G, desk, 'gate'); } }, { t: 'Not yet', bye: 1, f() {} }] };
   }
-  const fail = text => { S.npc[who].sus = 100; if (who === 'dragan') return caughtScene(G, who, 'card', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
+  const fail = text => { S.npc[who].sus = 100; S.npc[who].odd = odd(G, who, 'gate'); if (who === 'dragan') return caughtScene(G, who, 'card', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
   const add = (t, s, pp, kind, extra, no) => { pp = clamp(pp - (me.neat < 40 ? .12 : 0)); opts.push({ t, s: [s, note].filter(Boolean).join('. '), p: pp, f: () => chance(S, pp) ? fin(kind, extra) : fail(no) }); };
   if (OUTFITS[me.out].k === 'pax') {
     if (S.id) add('Hand over your key card', `${S.id.n}, ${S.id.cabin}`, .98, 'card', {}, '');

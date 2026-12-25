@@ -1,15 +1,16 @@
 // What the page says: everything here turns the state of the voyage into HTML and changes nothing.
-import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt } from './ship.js';
+import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the } from './ship.js';
 import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
-import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, nameOf } from './world.js';
+import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, nameOf, darkRoom, odd } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won } from './goals.js';
 import { actsHere, full, BAG } from './acts.js';
-import { guide, there, the } from './guide.js';
+import { guide, there } from './guide.js';
+import { reason } from './noticed.js';
 import { canTalk, feeling, oddsWord } from './talk.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const cap = s => s[0].toUpperCase() + s.slice(1);
+const cap = s => s[0].toUpperCase() + s.slice(1), low = s => s[0].toLowerCase() + s.slice(1);
 const GROUND = ['#cfe0d8', '#e8d3c1', '#d3cbe6', '#f0dfae', '#c4dbe2', '#ecc9c3'];
 const ground = id => GROUND[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % GROUND.length];
 export const face = (G, id, size) => portrait(G.P[id].look, ground(id), size || 126);
@@ -35,13 +36,16 @@ function stateLine(G) {
   if (me.hidden) { const n = inside(G, me.room).filter(id => awake(S, S.npc[id])).length; return [n ? `Hidden. ${plural(n, 'person is', 'people are')} in the room with you` : 'Hidden, and nobody’s about', '']; }
   const worst = Math.max(0, ...watchers(G).map(id => S.npc[id].ally ? 0 : S.npc[id].sus));
   if (me.wp.length && me.goal) return [`On your way to ${the(me.goal)}`, ''];
+  if (me.room && darkRoom(S, me.room)) return [`${S.dark > S.t ? 'The lights are out' : 'It’s dark'}. Nobody can see you`, ''];
   if (!w) return ['Nobody can see you', ''];
   return [`${plural(w, 'person', 'people')} can see you${worst > 45 ? ', and somebody’s staring' : worst > 20 ? ', and you’ve been noticed' : ''}`, worst > 45 ? 'seen' : ''];
 }
 
 function personRow(G, id, next) {
-  const S = G.S, n = S.npc[id], p = G.P[id], ok = canTalk(G, id), zed = !awake(S, n);
-  const mood = n.mode === 'report' ? 'On the way to report you' : n.mode ? 'Coming for you' : zed ? 'Asleep' : n.sus >= 70 ? 'Doesn’t believe you' : n.sus > 40 ? 'Suspicious' : n.sus > 14 ? 'Wondering about you' : !p.crew && OUTFITS[S.me.out].k === 'crew' && !n.ally ? 'Hasn’t looked up' : feeling(n);
+  const S = G.S, me = S.me, n = S.npc[id], p = G.P[id], ok = canTalk(G, id), zed = !awake(S, n);
+  // What's wrong, for anybody who's thinking about it hard enough to do something.
+  const why = !n.ally && (n.mode || n.sus > 40) ? ` ${reason(n.mode && n.odd || odd(G, id))}` : '', dark = me.room && darkRoom(S, me.room);
+  const mood = n.mode === 'report' ? 'On the way to report you' : n.mode ? `Coming for you.${why}` : zed ? 'Asleep' : dark ? S.dark > S.t ? 'Can’t see you' : n.what === 'stage' ? 'On stage' : 'Watching the show' : n.sus >= 70 ? `Doesn’t believe you.${why}` : n.sus > 40 && !n.ally ? `Suspicious.${why}` : n.sus > 14 ? 'Wondering about you' : !p.crew && OUTFITS[S.me.out].k === 'crew' && !n.ally ? 'Hasn’t looked up' : feeling(n);
   const cls = zed ? '' : n.mode || n.sus > 40 ? 'hot' : n.sus > 14 ? 'wary' : n.ally || n.warm >= 35 ? 'friend' : '';
   const role = p.crew && n.know.name ? `<small>${esc(p.role)}</small>` : '';
   return `<button type="button" class="person ${cls}${next ? ' next' : ''}" data-do="talk" data-arg="${id}" ${ok ? '' : 'disabled'}><img alt="" src="${face(G, id)}"><span>${esc(cap(nameOf(G, id)))}<small>${ok && !cls && !n.know.name ? 'Talk to them' : mood}</small></span></button>`;
@@ -86,7 +90,7 @@ export function herePanel(G, ui) {
 
 export function scenePanel(G) {
   const s = G.scene, opts = s.opts.length ? s.opts : [{ t: 'Go' }], p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
-  const who = p ? `<div class="who"><img alt="" src="${face(G, s.who, 186)}"><div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p></div></div>` : `<h2>The gangway</h2>`;
+  const who = p ? `<div class="who"><img alt="" src="${face(G, s.who, 186)}"><div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p>${s.saw ? `<p class="saw">Why they’re asking: ${esc(low(s.saw))}</p>` : ''}</div></div>` : `<h2>The gangway</h2>`;
   return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
 }
 

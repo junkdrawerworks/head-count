@@ -77,6 +77,9 @@ export const ROOMS = Object.fromEntries(list.map(r => [r.id, r]));
 export const ROOM_LIST = list;
 export const CABINS = list.filter(r => r.num).sort((a, b) => a.num - b.num);
 export const cabinId = num => 'c' + num;
+// A room in the middle of a sentence, and where you are when you're in it.
+export const the = id => { const r = ROOMS[id]; return r.num ? `cabin ${r.num}` : r.linen ? `the Linen Locker on ${r.d === 3 ? 'A' : 'B'} Deck` : /^(Lifeboat|Backstage|Security|Crew Cabin|Officers’ Cabin)/.test(r.name) ? r.name : `the ${r.name}`; };
+export const inThe = id => id === 'wardrobe' ? 'backstage' : `${{ sun: 'on', prom: 'on', bridge: 'on', pool: 'at' }[id] || 'in'} ${the(id)}`;
 
 // Whose ground a stretch of passage is.
 export function zoneAt(d, x) {

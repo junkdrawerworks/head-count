@@ -8,6 +8,7 @@ import { DAY, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
 import { challenge, foundScene, caughtScene, collapseScene, telegramScene } from './talk.js';
 import { ACTS } from './acts.js';
 import { setGoal, goalDone } from './goals.js';
+import { reason } from './noticed.js';
 
 export const VOYAGES = {
   weekend: { n: 'Long weekend', nights: 2, d: 'Two nights, one port.' },
@@ -261,47 +262,56 @@ export function sees(G, id) {
 }
 export const watchers = G => Object.keys(G.S.npc).filter(id => sees(G, id));
 
-// How odd you look to one person, per minute, and how far that alone can push them: [rate, cap].
+// How odd you look to one person, per minute, how far that alone can push them, and the biggest thing wrong: [rate, cap, why].
+// The words for each why are in noticed.js.
 export function oddness(G, id) {
   const S = G.S, me = S.me, p = G.P[id], n = S.npc[id], o = OUTFITS[me.out], h = hour(S);
   const room = me.room && ROOMS[me.room], zone = room ? room.zone : zoneAt(Math.round(me.d), me.x), lv = level(S);
-  let r = 0, cap = 0;
-  const add = (rate, c) => { r += rate; cap = Math.max(cap, c); };
+  let r = 0, cap = 0, top = 0, why = '';
+  const add = (rate, c, k) => { r += rate; cap = Math.max(cap, c); if (rate > top) { top = rate; why = k; } };
   const theirs = room?.num && (G.P[id].cabin === room.num) || room?.bunk && p.bed === room.id;
   if (theirs) {
     const ok = S.sofa?.cabin === room.num || n.ally || n.warm >= 60 || (me.out === 'steward' && room.num && (h > 8.8 && h < 13 || h > 18.5 && h < 21));
-    if (!ok) add(28, 100);
-  } else if (room?.num && S.id?.cabin !== room.num && S.sofa?.cabin !== room.num && p.crew && me.out !== 'steward') add(stewardOf(room.num) === id ? 9 : 5, 100);
+    if (!ok) add(28, 100, 'theirs');
+  } else if (room?.num && S.id?.cabin !== room.num && S.sofa?.cabin !== room.num && p.crew && me.out !== 'steward') add(stewardOf(room.num) === id ? 9 : 5, 100, 'cabin');
   if (o.k === 'pax') {
-    if (['crew', 'galley', 'engine', 'bridge', 'office'].includes(zone)) add(p.crew ? 7 : 0, 100);
+    if (['crew', 'galley', 'engine', 'bridge', 'office'].includes(zone)) add(p.crew ? 7 : 0, 100, 'zone');
     // The longer the same person sees you about, the more they wonder. Once you've given them an answer it starts again.
     const ex = n.seen[0] * (me.hat ? .6 : 1);
-    if (p.crew && !S.id) { add((p.sec ? .5 : .12) + Math.min(.45, ex * .005), Math.min(p.sec ? 78 : 74, (p.sec ? 38 : 26) + ex * .42)); if (lv >= 1 && !me.hat) add(.1 * lv, 28 + 14 * lv); }
-    else if (!p.crew && !S.id && !p.kid && p.nosy >= .5 && n.told === null) add(.06 + Math.min(.4, ex * .004), Math.min(74, 8 + ex * .4));
-    if (h >= 1 && h < 5 && zone !== 'crew') add(p.sec ? 2.2 : p.crew ? .5 : 0, p.sec ? 80 : 40);
+    if (p.crew && !S.id) { add((p.sec ? .5 : .12) + Math.min(.45, ex * .005), Math.min(p.sec ? 78 : 74, (p.sec ? 38 : 26) + ex * .42), 'placed'); if (lv >= 1 && !me.hat) add(.1 * lv, 28 + 14 * lv, 'placed'); }
+    else if (!p.crew && !S.id && !p.kid && p.nosy >= .5 && n.told === null) add(.06 + Math.min(.4, ex * .004), Math.min(74, 8 + ex * .4), 'placed');
+    if (h >= 1 && h < 5 && zone !== 'crew') add(p.sec ? 2.2 : p.crew ? .5 : 0, p.sec ? 80 : 40, 'night');
     const wet = ['pool', 'sun', 'spa', 'gym', 'prom', 'boat'];
-    if (me.out === 'swim' && !(wet.includes(me.room) || (me.room === 'lido' && h < 17) || zone === 'cabin' || !me.room)) add(1, 55);
-    if (me.room === 'dining' && h > 18 && me.out !== 'formal') add(today(S).formal ? 2 : .8, 58);
-    if (today(S).formal && h > 18 && h < 24 && me.out !== 'formal' && zone === 'pax' && !me.hidden) add(.5, 48);
-    if (me.out === 'formal' && h > 6 && h < 16) add(.5, 45);
-    if (me.room === 'boat') add(6, 90);
+    if (me.out === 'swim' && !(wet.includes(me.room) || (me.room === 'lido' && h < 17) || zone === 'cabin' || !me.room)) add(1, 55, 'swim');
+    if (me.room === 'dining' && h > 18 && me.out !== 'formal') add(today(S).formal ? 2 : .8, 58, today(S).formal ? 'formal' : 'dress');
+    if (today(S).formal && h > 18 && h < 24 && me.out !== 'formal' && zone === 'pax' && !me.hidden) add(.5, 48, 'formal');
+    if (me.out === 'formal' && h > 6 && h < 16) add(.5, 45, 'early');
+    if (me.room === 'boat') add(6, 90, 'boat');
   } else if (p.crew) {
     const own = p.dept === o.dept;
     const fits = { steward: ['cabin', 'pax', 'crew', 'galley'], cook: ['galley', 'crew'], boiler: ['engine', 'crew'], officer: ['bridge', 'office', 'pax', 'crew', 'cabin', 'galley', 'engine'] }[o.dept].includes(zone) || (o.dept === 'cook' && me.room === 'lido');
-    if (own) add(o.dept === 'officer' ? 4 : 1.9, 100); else if (fits) add(.3, 45);
-    if (!fits) add(o.dept === 'boiler' && ['pax', 'cabin'].includes(zone) ? .5 : zone === 'bridge' || zone === 'office' ? 4 : 1.2, o.dept === 'boiler' ? 60 : 90);
-    if (p.sec) add(.5, 74);
+    if (own) add(o.dept === 'officer' ? 4 : 1.9, 100, 'uniform'); else if (fits) add(.3, 45, 'crew');
+    if (!fits) add(o.dept === 'boiler' && ['pax', 'cabin'].includes(zone) ? .5 : zone === 'bridge' || zone === 'office' ? 4 : 1.2, o.dept === 'boiler' ? 60 : 90, 'misfit');
+    if (p.sec) add(.5, 74, 'sec');
     if (n.worked) r *= .45;
   }
-  if (me.neat < 25) add(1.4, 62); else if (me.neat < 45) add(.35, 48);
-  if (me.asleep && !me.hidden && (h > 22.5 || h < 6) && zone === 'pax' && me.room !== 'medical') add(p.crew ? 2.4 : .4, p.crew ? 85 : 45);
-  if (S.wanted && S.wanted.out === me.out && lv >= 2 && p.crew && !me.hat) add(1.2, 60 + lv * 12);
-  if (!r) return [0, 0];
+  if (me.neat < 25) add(1.4, 62, 'neat'); else if (me.neat < 45) add(.35, 48, 'neat');
+  if (me.asleep && !me.hidden && (h > 22.5 || h < 6) && zone === 'pax' && me.room !== 'medical') add(p.crew ? 2.4 : .4, p.crew ? 85 : 45, 'asleep');
+  if (S.wanted && S.wanted.out === me.out && lv >= 2 && p.crew && !me.hat) add(1.2, 60 + lv * 12, 'wanted');
+  if (!r) return [0, 0, ''];
   if (lv >= 2) { r *= lv === 3 ? 1.7 : 1.35; cap += lv * 5; }
-  if (n.ally) return [0, 0];
+  if (n.ally) return [0, 0, ''];
   if (n.warm >= 60) r *= .15; else if (n.warm >= 30) r *= .5;
   if (p.kid) r *= .6;
-  return [r, Math.min(100, cap)];
+  return [r, Math.min(100, cap), why];
+}
+// Something somebody saw you do, or heard you say, and how much it bothered them. It stays with them for an hour and a half.
+export const mark = (G, id, k, n) => { const S = G.S, q = S.npc[id]; if (n >= 20) q.saw = { k, t: S.t, at: S.me.room, out: S.me.out }; };
+// What one person has against you: what they saw, unless you're doing something worse now, and otherwise how you look.
+export function odd(G, id, k) {
+  const S = G.S, { me } = S, { saw } = S.npc[id], [r, , why] = oddness(G, id);
+  if (!k && saw && S.t - saw.t < 90 && !(r >= 5)) return { k: saw.k, at: saw.at, out: saw.out };
+  return { k: k || why || 'placed', at: me.room, out: me.out };
 }
 
 function perceive(G, dt) {
@@ -315,20 +325,21 @@ function perceive(G, dt) {
     if (n.seen[1 - crewy] > 5 && !n.ally && (n.swap ?? -999) < S.t - 600 && n.seen[crewy] > .6) {
       n.swap = S.t;
       const k = (p.crew ? 34 : 26) * (me.hat ? .4 : 1) * (.6 + p.nosy * .7);
-      n.sus = Math.min(100, n.sus + k);
+      n.sus = Math.min(100, n.sus + k); mark(G, id, 'swap', k);
       if (k > 14) say(G, `${nameOf(G, id)} has seen you dressed as ${crewy ? 'a passenger' : 'crew'}. They’re trying to place you.`, 'warn');
     }
     const [r, cap] = oddness(G, id);
     if (r && n.sus < cap && S.t > n.cool - 200) n.sus = Math.min(cap, n.sus + r * dt * (.6 + p.nosy * .5));
     if (n.mode || S.t < n.cool || n.hold > S.t) continue;
-    if (n.sus >= 70 && canAsk(p) && !S.chase) { n.mode = 'approach'; n.since = S.t; n.follow = 0; say(G, `${nameOf(G, id)} is coming over.`, 'warn'); }
-    else if (n.sus >= 70 && !canAsk(p)) startReport(G, id);
+    if (n.sus >= 70 && canAsk(p) && !S.chase) { n.mode = 'approach'; n.since = S.t; n.follow = 0; n.odd = odd(G, id); say(G, `${nameOf(G, id)} is coming over. ${reason(n.odd)}`, 'warn'); }
+    else if (n.sus >= 70 && !canAsk(p)) { n.odd = null; startReport(G, id); }
   }
 }
 const canAsk = p => p.crew || (!p.kid && p.nosy >= .5);
-export function startReport(G, id) {
+export function startReport(G, id, k) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   if (n.mode === 'report' || n.ally) return;
+  if (k || !n.odd) n.odd = odd(G, id, k);
   if (p.kid) { n.sus = 20; n.cool = S.t + 400; evidence(G, 2, `${p.n}, aged ${p.a}, says there’s an extra person. Noted.`); return; }
   // They set off at once, and it's what you had on just now that they'll describe.
   n.lastOut = S.me.out; n.hold = Math.min(n.hold || 0, S.t + 1);
@@ -422,7 +433,7 @@ function arrived(G, id) {
     const q = { boat: .85, bag: .34, linen3: .5, linen2: .5, laundry: .5, stores: .45, engine: .3 }[r.id] ?? .55;
     if (chance(S, q * looks * (1 + .12 * level(S)))) { S.stats.close++; me.hidden = false; if (me.asleep) wake(G); stopBusy(G); G.scene = foundScene(G, id); }
     else if (n.what === 'search') say(G, `${nameOf(G, id)} looked in and went away again.`, 'good');
-  } else if (!me.hidden && n.what === 'search') n.sus = Math.max(n.sus, 72);
+  } else if (!me.hidden && n.what === 'search') { if (n.sus < 72) { n.sus = 72; mark(G, id, 'search', 72); } }
   const own = G.P[id].cabin === r.num || G.P[id].bed === r.id;
   if (!me.hidden && own && me.asleep && n.sees !== false) { wake(G); }
   if (me.hidden && own && r.num && chance(S, .16)) { S.stats.close++; me.hidden = false; G.scene = foundScene(G, id); }
@@ -534,7 +545,7 @@ function gossip(G) {
     const a = S.npc[told[i]], b = S.npc[told[j]];
     if (a.told === b.told || a.ally || b.ally || a.compared === told[j]) continue;
     const close = G.P[told[i]].party === G.P[told[j]].party;
-    if (chance(S, close ? .9 : .16)) { a.sus = Math.min(100, a.sus + 32); b.sus = Math.min(100, b.sus + 32); a.compared = told[j]; mism.push([told[i], told[j]]); }
+    if (chance(S, close ? .9 : .16)) { a.sus = Math.min(100, a.sus + 32); b.sus = Math.min(100, b.sus + 32); a.compared = told[j]; mark(G, told[i], 'notes', 32); mark(G, told[j], 'notes', 32); mism.push([told[i], told[j]]); }
   }
   if (mism.length) { const [a, b] = mism[0]; S.auditNote = `${nameOf(G, a)} and ${lower(nameOf(G, b))} compared notes at dinner. You told one of them cabin ${S.npc[a].told} and the other ${S.npc[b].told}.`; }
 }

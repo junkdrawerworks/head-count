@@ -4,12 +4,13 @@
 // to do but let time pass, hot that it can't wait. It changes nothing in S. What it says has to be true, so whether a
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
-import { ROOMS, cabinId, route, lengthOf } from './ship.js';
-import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf } from './world.js';
+import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
+import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, odd } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone } from './goals.js';
 import { gangwayScene, canTalk } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
+import { reason } from './noticed.js';
 
 const DAY = 1440;
 const has = (S, k) => S.me.bag.some(b => b.k === k);
@@ -18,8 +19,7 @@ const low = s => s[0].toLowerCase() + s.slice(1);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const at5 = t => clock(Math.round(t / 5) * 5);                             // people keep time to a few minutes, so say it that way
 
-// A room, and a person, in the middle of a sentence.
-export const the = id => { const r = ROOMS[id]; return r.num ? `cabin ${r.num}` : r.linen ? `the Linen Locker on ${r.d === 3 ? 'A' : 'B'} Deck` : /^(Lifeboat|Backstage|Security)/.test(r.name) ? r.name : `the ${r.name}`; };
+// A person in the middle of a sentence.
 export const whom = (G, id) => { const s = nameOf(G, id); return s === G.P[id].n ? s : 'the ' + low(s.replace(/^The /, '')); };
 
 // ---------- who's where, and how long it takes to get there ----------
@@ -291,8 +291,8 @@ function plan(G) {
     // Worth slipping away from once, if they're not on top of you. After that they've earned an answer.
     const n = S.npc[co], who = cap(whom(G, co)), told = typeof n.told === 'number' ? n.told : S.told, say = !pax(S) ? 'have a story ready' : S.id ? 'show them your key card' : told ? `say cabin ${told} again` : 'have a cabin number ready';
     if (G.dodge?.id !== co || S.t > G.dodge.t + 90 || S.t < G.dodge.t) G.dodge = { id: co, t: S.t };
-    const far = Math.abs(n.x - me.x) + Math.abs(n.d - me.d) * 260 > 240 && n.room !== me.room, away = !(S.id && pax(S)) && S.t < G.dodge.t + 25 && (far || G.hint?.s.id === 'coming' && G.hint.s.act === 'hide' && me.goal === G.hint.s.room) && hideSpot(G, { why: `${who} is coming to ask who you are, and gives up after twenty minutes without seeing you. Or stay, and ${say}.` });
-    return step('coming', away || { wait: 1, do: `Stay put, and ${say}.`, why: `${who} is coming to ask who you are.` }, 1);
+    const far = Math.abs(n.x - me.x) + Math.abs(n.d - me.d) * 260 > 240 && n.room !== me.room, away = !(S.id && pax(S)) && S.t < G.dodge.t + 25 && (far || G.hint?.s.id === 'coming' && G.hint.s.act === 'hide' && me.goal === G.hint.s.room) && hideSpot(G, { why: `${who} is coming to ask who you are. ${reason(n.odd)} Or stay, and ${say}.` });
+    return step('coming', away || { wait: 1, do: `Stay put, and ${say}.`, why: `${who} is coming to ask who you are. ${reason(n.odd)}` }, 1);
   }
   if (S.muster && S.t >= S.muster.from - 40 && !(S.id && pax(S))) {
     const from = clock(S.muster.from), why = `At ${from} everyone’s counted on deck, and then they search the ship.`; s = me.hidden ? wait('Stay hidden.', why) : hideSpot(G, { then: `Be there by ${from}.`, why }); if (s) return step('muster', s, 1);
@@ -307,7 +307,7 @@ function plan(G) {
   if (me.food < 25) return step('food', starving(G), 1);
   if (me.rest < 25 && !oversleeps() && (s = bed(G, 'If Sleep runs out you collapse where you stand, and wake up in the Sick Bay.'))) return step('sleep', s, 1);
   const w = me.room && !me.wp.length && watchers(G).filter(id => wondering(G, id)).sort((a, b) => S.npc[b].sus - S.npc[a].sus)[0];
-  if (w) return step('stared', at(G, quiet(G), null, { then: `${cap(whom(G, w))} is wondering about you.`, why: 'It fades once you’re out of sight. When they’re sure, they come and ask.' }), 1);
+  if (w) return step('stared', at(G, quiet(G), null, { then: `${cap(whom(G, w))} is wondering about you.`, why: `${reason(odd(G, w))} It fades once you’re out of sight.` }), 1);
   // The first hour.
   if (S.t < 1020) {
     const k = S.flags.trunk || 0; s = k < 4 && S.t < 1012 && at(G, 'bag', 'trunk', { why: k ? 'Some of these belong to people who’ll want their things back, and one was never collected.' : 'There’s a clean shirt in the first one. Look like someone with a ticket.' });
