@@ -251,7 +251,7 @@ export const cabins = G => onReceipt(G).filter(n => !G.S.cabins[n].searched && G
 const passkey = (G, why) => has(G.S, 'passkey') || !roomy(G.S) || !empty(G, 'linen3') ? null : at(G, 'linen3', 'passkey', { why });
 // Each photograph: a step if the room's clear and you could be there and done before anyone comes, or when that will be.
 function shots(G) {
-  const S = G.S, g = S.goal, h = hour(S), out = [], shoot = (room, why) => at(G, room, 'shoot', { why }), later = (t, why) => out.push({ later: t, why });
+  const S = G.S, me = S.me, g = S.goal, h = hour(S), out = [], shoot = (room, why) => at(G, room, 'shoot', { why }), later = (t, why) => out.push({ later: t, why });
   const until = (room, night) => { const n = nextIn(G, room); return Number.isFinite(n) ? at5(n) : night; };
   if (!g.shots.control) {
     const s = (h < 5.5 || h > 11) && empty(G, 'control', 8) && shoot('control', `Nobody’s in there until ${until('control', '6:00')}.`);
@@ -265,7 +265,9 @@ function shots(G) {
   }
   if (!g.shots.capt) {
     if (has(S, 'keys')) { const s = empty(G, 'capt', 8) && shoot('capt', 'The captain’s out, and you have the key.'); if (s) out.push(s); else { const t = opens(G, 'capt'); if (t) later(t, `The captain should be out of her cabin from about ${at5(t)}, and you have the key.`); } } else {
-      const v = S.npc.vane, inThere = v.room === 'spa' && planned(v, S.t + walk(G, 'spa') + 5).room === 'spa', s = inThere && roomy(S) && at(G, 'spa', 'sauna', { why: 'He’s in the sauna, and his key ring opens the Captain’s Cabin.' });
+      // With anybody else in the Spa it's worse than even, so be there when nobody is, or stay till they've gone.
+      const v = S.npc.vane, w = walk(G, 'spa'), inThere = v.room === 'spa' && planned(v, S.t + w + 5).room === 'spa' && roomy(S), busy = t => Object.keys(S.npc).some(id => id !== 'vane' && isUp(planned(S.npc[id], t)) && planned(S.npc[id], t).room === 'spa'), others = w < 3 ? upIn(G, 'spa').some(id => id !== 'vane') : busy(S.t + w) || busy(S.t + w + 5);
+      const s = inThere && (!others ? at(G, 'spa', 'sauna', { why: 'He’s in the sauna, and his key ring opens the Captain’s Cabin. Have a story ready: now and then he comes out early.' }) : me.room === 'spa' && wait('Stay in the Spa until there’s nobody else here.', 'The Staff Captain’s in the sauna, and the key ring in his locker opens the Captain’s Cabin. With somebody watching, it’s worse than even.'));
       if (s) out.push(s); else later(Math.floor((S.t - 1035) / DAY + 1) * DAY + 1035, 'The Captain’s Cabin needs an officer’s key ring. Staff Captain Vane leaves his in the Spa while he’s in the sauna, from about 17:15 to 18:00.');
     }
   }

@@ -778,6 +778,17 @@ test('with nothing to do, the box says what you’re waiting for and where you s
   for (const [s, re] of [[{ id: 'stared', stop: 'the man with a cane is wondering about you' }, /the man with a cane is wondering about you/], [{ id: 'stared', stop: 'Passengers aren’t allowed on the Bridge.' }, /passengers aren’t allowed on the Bridge/], [{ id: 'eat', act: 'eatitem' }, /you’re getting hungry/], [{ id: 'goal' }, /there’s something for you to do/]]) assert.match(stopped(G, s), new RegExp(`^You stop waiting: ${re.source}\\.$`)); assert.equal(stopped(G, { id: 'coming' }), '');
 });
 
+test('the Staff Captain’s locker says what the odds are, they’re the odds, and the box has you wait until you’re alone', () => {
+  const at = with_ => { const G = fresh({ seed: 3, voyage: 'cruise', goal: 'log' }), S = G.S; skip(G, 1440 + 1050); G.scene = null; delete S.muster; S.goal.shots.control = 1; S.count = 0; for (const id in S.npc) if (id !== 'vane') Object.assign(S.npc[id], { room: 'ashore', mode: null, sus: 0, plan: S.npc[id].plan.filter(p => p.room !== 'spa') }); put(G, 'spa'); assert.equal(S.npc.vane.room, 'spa'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, bag: [] }); if (with_) Object.assign(S.npc[pal(G)], { room: 'spa', d: S.me.d, x: S.me.x + 20, what: 'sit', pose: 'sit' }); return G; };
+  for (const [seen, sub, word] of [[false, 'He’s in the sauna', 'Good odds'], [true, 'He’s in the sauna, but you’re being watched', 'Risky']]) {
+    const kept = JSON.stringify(at(seen).S), a = actsHere(at(seen)).find(a => a.id === 'sauna'); assert.equal(a.sub, sub); assert.ok(herePanel(at(seen), {}).includes(`>${word}</em>`)); let got = 0; const N = 1500;
+    for (let i = 0; i < N; i++) { const G = restore(JSON.parse(kept)); G.S.r = i * 7919 + 1; ACTS.sauna.done(G); got += G.S.me.bag.some(b => b.k === 'keys'); } assert.ok(Math.abs(got / N - a.p) < .04, `said ${a.p}, and it was ${got / N}`);
+  }
+  let G = at(false), s = guide(G); assert.equal(s.act, 'sauna'); assert.match(s.why, /Have a story ready: now and then he comes out early\.$/);
+  G = at(true); s = guide(G); assert.equal(`${s.do} ${s.why}`, 'Stay in the Spa until there’s nobody else here. Press “Wait an hour”. The Staff Captain’s in the sauna, and the key ring in his locker opens the Captain’s Cabin. With somebody watching, it’s worse than even.');
+  G.S.npc[pal(G)].room = 'ashore'; assert.equal(guide(G).act, 'sauna'); G = at(false); put(G, 'pool'); assert.equal(guide(G).act, 'sauna'); G = at(false); put(G, 'pool'); G.S.npc[pal(G)].plan = [{ t: 0, room: 'spa', what: 'sit' }]; assert.notEqual(guide(G).act, 'sauna', 'somebody’s in there till he goes');
+});
+
 test('what you’re told about the drill, the weather and a locked door is so', () => {
   const G = fresh({ seed: 9, voyage: 'long' }), S = G.S, said = []; while (S.t < 1030) { tick(G, 1); said.push(...G.out.splice(0).filter(e => e.type === 'say').map(e => e.text)); G.scene = null; }
   assert.ok(said.includes('Lifeboat drill. Every passenger is out on deck until 17:45. The crew are still about below.')); assert.ok(Object.keys(S.npc).some(id => G.P[id].crew && ROOMS[S.npc[id].room] && ROOMS[S.npc[id].room].d < 3), 'nobody below after all');
