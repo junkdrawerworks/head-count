@@ -13,7 +13,7 @@ import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
 import { deal } from '../js/rng.js';
 import { nameOf, tag, stopBusy, keepsake, nailed, awake, clock } from '../js/world.js';
-import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet } from '../js/ui.js';
+import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -204,6 +204,19 @@ test('the purser gets surer as evidence comes in, and stops at a hundred', () =>
   const G = fresh(); assert.equal(level(G.S), 0);
   evidence(G, 30, 'a'); assert.ok(G.S.count > 0 && level(G.S) >= 1); for (let i = 0; i < 9; i++) evidence(G, 30, 'b' + i);
   assert.equal(G.S.count, 100); assert.ok(G.S.ledger.length >= 10);
+});
+
+test('what the passengers tell the purser about your cabin is what you told them', () => {
+  // You're seen by some passengers all day and by nobody else, and each of them was told a cabin, or fobbed off, or never asked.
+  const tell = (...told) => { const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1379); put(G, 'bag'); S.me.hidden = true; for (const n of Object.values(S.npc)) n.seenToday = 0;
+    Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid).slice(0, told.length).forEach((id, i) => Object.assign(S.npc[id], { seenToday: 20, warm: 0, told: told[i] })); tick(G, 2); assert.ok(S.audit); return [S.ledger.at(-1).text, G]; };
+  const START = /^(\w+( \w+){0,3}) passengers mention someone they keep seeing about\. /, cabin = (...told) => { const [t] = tell(...told); assert.match(t, START); return t.replace(START, ''); };
+  assert.equal(cabin(null, 'vague', undefined), 'None of them knows which cabin.');
+  assert.equal(cabin(202, null, 202, 202, 'vague'), 'Three of them say cabin 202. The rest couldn’t say.'); assert.equal(cabin(202, null, null), 'One of them says cabin 202. The rest couldn’t say.'); assert.equal(cabin(202, 202, null), 'Two of them say cabin 202. The other couldn’t say.'); assert.equal(cabin(202, 202, 202), 'They all say cabin 202.'); assert.equal(cabin(202, 202), 'They both say cabin 202.');
+  assert.equal(cabin(202, 303), 'No two of them agree on the cabin.'); assert.equal(cabin(202, 303, 304), 'No two of them agree on the cabin.'); for (const told of [[202, 202, 303], [202, 303, null]]) assert.equal(cabin(...told), 'They don’t agree on the cabin.');
+  assert.match(tell(...Array(12).fill(null))[0], /^A dozen passengers/); assert.match(tell(...Array(15).fill(202))[0], /^More than a dozen passengers .* They all say cabin 202\.$/);
+  // His page says what to do about it, in the words the last page would use, every night; and the first night, why they noticed.
+  const [, G] = tell(202, 202); for (const first of [true, false]) { const h = auditSheet(G, first); assert.match(h, /Spend less time in crowded rooms until you have a key card\./); assert.equal(/They noticed you because/.test(h), first); } G.S.ledger.pop(); assert.doesNotMatch(auditSheet(G, true), /crowded rooms/);
 });
 
 test('there’s a way to every ending', () => {

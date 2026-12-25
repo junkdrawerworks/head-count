@@ -514,7 +514,15 @@ const NEST = {
   linen3: 'A Deck linen: forty towels with a person-shaped dent in them.', linen2: 'B Deck linen: towels slept on. Keith says it wasn’t Keith.',
   stores: 'Stores: a rice sack with a hollow in it, and an olive stone.', engine: 'Engine Room: somebody’s been asleep behind the boiler. Anders says he didn’t see. Anders sees everything.', laundry: 'Laundry: a cart of sheets, slept in, and then folded. Badly.',
 };
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'A dozen'];
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'A dozen'], many = n => WORDS[n] || 'More than a dozen';
+
+// What a few people say about your cabin when they compare: the numbers you gave them, if you gave them any.
+function theySay(told) {
+  const nums = told.filter(t => t > 0), n = nums.length, rest = told.length - n, kinds = new Set(nums).size;
+  if (!n) return 'None of them knows which cabin.';
+  if (kinds === 1) return rest ? `${many(n)} of them ${n > 1 ? 'say' : 'says'} cabin ${nums[0]}. The ${rest > 1 ? 'rest' : 'other'} couldn’t say.` : `They ${n > 2 ? 'all' : 'both'} say cabin ${nums[0]}.`;
+  return kinds === told.length ? 'No two of them agree on the cabin.' : 'They don’t agree on the cabin.';
+}
 
 // Whoever never boarded is on their way after all. You're told if you're using their name, or if you know it.
 function joining(G, when) {
@@ -540,7 +548,7 @@ const DUE = {
     const S = G.S; S.audit = true; gossip(G);
     // What the purser hears at the end of the day about somebody nobody can quite place.
     const seen = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid && S.npc[id].seenToday > 12 && S.npc[id].warm < 30 && !S.npc[id].ally);
-    if (!S.id && seen.length > 1) evidence(G, Math.min(12, Math.round(seen.length * .8)), `${WORDS[Math.min(12, seen.length)]} passengers mention someone they keep seeing about. No two of them agree on the cabin.`);
+    if (!S.id && seen.length > 1) evidence(G, Math.min(12, Math.round(seen.length * .8)), `${many(seen.length)} passengers mention someone they keep seeing about. ${theySay(seen.map(id => S.npc[id].told))}`);
     for (const id in S.npc) S.npc[id].seenToday = 0;
   },
   trays: G => { const S = G.S; for (const c of CABINS) if (S.cabins[c.num].party && chance(S, .42)) S.trays[c.num] = hour(S) < 12 ? pick(S, ['Two cold pancakes and a grape', 'Toast, with one bite gone', 'A boiled egg, untouched', 'Half a croissant and jam']) : pick(S, ['Half a club sandwich', 'Chips under a silver lid', 'Most of a cheeseboard', 'A bread roll and a pat of butter']); },
