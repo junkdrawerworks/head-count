@@ -4,7 +4,7 @@ import { rooms, bones } from './rooms.js';
 import { figure, myLook, INK, shade } from './figure.js';
 import { hour, today, docked, nailed, darkRoom, awake, sees } from './world.js';
 import { START_PORT } from './cast.js';
-import { OFF } from './goals.js';
+import { OFF, tipTimes } from './goals.js';
 
 const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 const SKY = [[0, '#1a1739', '#40346b'], [4.6, '#1f1c46', '#5b4580'], [6, '#5a5796', '#f2a283'], [7.4, '#7db4cf', '#fbd9b4'], [10, '#62b4d2', '#d3eeee'], [15.5, '#5eafd0', '#dcefe6'], [17.4, '#7f9ccf', '#fbcf9d'], [18.8, '#5c5297', '#f38b63'], [20.2, '#2e285c', '#a8527c'], [21.6, '#1c193d', '#43366f'], [24, '#1a1739', '#40346b']];
@@ -156,7 +156,14 @@ export function makeView(canvas) {
     // things that live there
     const fishCol = mix(s2, '#ffffff', .16);
     for (let i = 0; i < 9; i++) { const x = ((i * 211 + t * (7 + i % 4 * 3)) % 1960) - 130, y = 690 + (i * 17 % 26) - 4; c.fillStyle = fishCol; c.beginPath(); c.ellipse(x, y, 7, 2.6, 0, 0, 7); c.moveTo(x - 6, y); c.lineTo(x - 11, y - 3); c.lineTo(x - 11, y + 3); c.fill(); }
-    if (h < 7.4 && h > 5.4 && !docked(S)) for (let i = 0; i < 3; i++) { const p = (t * .55 + i * .5) % 3.4, x = 1600 + i * 26 + p * 14, y = WATER + 14 - Math.sin(Math.min(1, p / 1.6) * Math.PI) * 34; if (p < 1.6) { c.save(); c.translate(x, y); c.rotate(-1 + p * 1.25); c.fillStyle = mix('#5b6b86', '#1a1739', .3 * (1 - dl)); c.beginPath(); c.moveTo(-14, 2); c.quadraticCurveTo(0, -9, 14, 1); c.quadraticCurveTo(0, 4, -14, 2); c.moveTo(-1, -4); c.lineTo(-5, -10); c.lineTo(4, -4); c.fill(); c.restore(); } }
+    // Two dolphins off the bow, in the hours the Notebook gives for them. They leap ahead of her, and drop back under the water.
+    if (h < 7 && tipTimes(S, 'dolphins').some(w => h >= w.from && h < w.to)) for (const i of [0, 1]) {
+      const f = t * 1.8 + i * 2.3, x = 1634 + i * 42 - Math.cos(f) * 19, y = WATER + 5 - Math.sin(f) * 27, wet = Math.max(0, Math.min(1, (y - WATER + 3) / 8)), night = .55 * (1 - dl);
+      c.save(); c.translate(x, y); c.rotate(-Math.cos(f) * .85); c.globalAlpha = 1 - .62 * wet; c.fillStyle = mix('#3d5272', '#262d55', night);
+      c.beginPath(); c.moveTo(17, 2.4); c.quadraticCurveTo(13, .4, 11, -1.6); c.bezierCurveTo(5, -7.4, -5, -6.6, -12, -.4); c.lineTo(-19, -3.4); c.lineTo(-16.4, 1); c.lineTo(-18.4, 5); c.lineTo(-11.4, 2.2); c.bezierCurveTo(-4, 5.6, 6, 6, 11, 3.4); c.fill(); c.beginPath(); c.moveTo(1.5, -5); c.quadraticCurveTo(-2, -10, -6.5, -10.6); c.quadraticCurveTo(-5, -6.6, -5, -4); c.moveTo(5, 3); c.lineTo(-1.5, 9); c.lineTo(0, 3); c.fill();
+      c.fillStyle = mix('#dbe6ee', '#8d99c2', night); c.beginPath(); c.moveTo(16, 2.8); c.quadraticCurveTo(6, 1.4, -6, 3.4); c.quadraticCurveTo(4, 6.6, 11, 3.6); c.fill(); c.restore();
+      if (Math.abs(y - WATER) < 7) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let q = 0; q < 4; q++) { c.beginPath(); c.arc(x - 9 + q * 6, WATER - 2 - (q * 7 % 5), 1.1 + q % 2 * .7, 0, 7); c.fill(); } }
+    }
     // smoke
     if (!docked(S)) for (let i = 0; i < 6; i++) { const p = (t * .12 + i / 6) % 1; c.fillStyle = mix(skyT, '#ffffff', .3); c.globalAlpha = .35 * (1 - p); c.beginPath(); c.arc(690 - p * 190, -20 - p * 46, 8 + p * 22, 0, 7); c.fill(); } c.globalAlpha = 1;
     // the ship

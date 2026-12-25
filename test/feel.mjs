@@ -2,6 +2,7 @@
 //   node test/feel.mjs   (needs Playwright)
 import assert from 'node:assert/strict';
 import { pw, base, until, sail, server } from './serve.mjs';
+import { WATER } from '../js/ship.js';
 
 const browser = await pw.chromium.launch(), problems = [], SEEN = JSON.stringify({ seen: { mark: 1, count: 1, page: 1, tour: 1 } });
 const open = async (o = {}) => {
@@ -21,6 +22,14 @@ await sail(page, { t: 1440 + 700, room: 'bag', goal: 'passage', me: { hidden: tr
   const before = await look(); await page.evaluate(() => { headcount.G.S.dark = 1e9; }); const after = await look();
   PLACES.sky.forEach((at, i) => assert.ok(apart(before.sky[i], after.sky[i]) < 40, `the sky at ${at} went dark with the ship: ${before.sky[i]} to ${after.sky[i]}`)); PLACES.ship.forEach((at, i) => assert.ok(light(after.ship[i]) < 170, `a light left on at ${at}: ${after.ship[i]}`));
   await page.evaluate(() => { headcount.G.S.dark = 0; }); const again = await look(); PLACES.ship.forEach((at, i) => assert.ok(apart(before.ship[i], again.ship[i]) < 6, `${at} stayed dark`)); }
+
+// The dolphins the Notebook promises are off the bow when it says: 5:00 to 6:30, at sea, and not in rough weather.
+{ const leaps = (t, rough) => page.evaluate(async ([t, rough, WATER]) => {
+    const { G, V } = headcount, S = G.S; S.t = t; S.days[1].rough = rough; V.drag = true; Object.assign(V, { z: 1.05, x: 1650, y: 560 }); V.clamp(); let most = 0;
+    for (let i = 0; i < 14; i++) { await new Promise(r => setTimeout(r, 130)); await new Promise(requestAnimationFrame); const [x, y] = V.toScreen(1622, WATER - 32), d = V.dpr, c = V.canvas.getContext('2d').getImageData(Math.round(x * d), Math.round(y * d), Math.round(60 * V.z * d), Math.round(18 * V.z * d)).data, l = []; for (let q = 0; q < c.length; q += 4) l.push(c[q] + c[q + 1] + c[q + 2]); const mid = l.slice().sort((a, b) => a - b)[l.length >> 1]; most = Math.max(most, l.filter(v => v < mid - 60).length); }
+    V.drag = false; return most;
+  }, [t, rough, WATER]);
+  await sail(page, { t: 1440 + 345, room: 'bag', goal: 'passage', me: { hidden: true } }); await page.click('#pause'); const [calm, early, late, rough] = [await leaps(1440 + 345, false), await leaps(1440 + 290, false), await leaps(1440 + 395, false), await leaps(1440 + 345, true)]; assert.ok(calm > 60 && early < 10 && late < 10 && rough < 10, `dolphins: ${[calm, early, late, rough]}`); }
 
 // ---------- leaving ----------
 // In port there's a way off, with a sign over it that's lit once you can use it.
