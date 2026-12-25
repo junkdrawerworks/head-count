@@ -311,7 +311,8 @@ const DO = {
 function speak(id) { if (!canTalk(G, id)) return; paused = false; follow = true; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
 // Whether you're getting about with Tab. If you are, the focus stays where you put it and Space presses what's there. If you
 // pressed something with a mouse or a finger, it lets go, so that Space goes on pausing the ship and not pressing it again.
-addEventListener('keydown', e => { if (e.key === 'Tab') keys = true; if (e.repeat && e.key === 'Enter' && e.target.closest?.('button')) e.preventDefault(); }, true);      // held down, Enter is one press addEventListener('pointerdown', () => { keys = false; }, true);
+addEventListener('keydown', e => { if (e.key === 'Tab') keys = true; if (e.repeat && e.key === 'Enter' && e.target.closest?.('button')) e.preventDefault(); }, true);      // held down, Enter is one press
+addEventListener('pointerdown', () => { keys = false; }, true);
 document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (e.detail) { if (b && !b.closest('.sheet')) b.blur(); } else keys = true; if (b && !b.disabled && !(V.leave && toEnd) && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
 panel.addEventListener('pointerdown', () => { held = true; }); addEventListener('pointerdown', () => { if (performance.now() < quiet) early = true; });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = early = false; }, 60));
