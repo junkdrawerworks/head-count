@@ -93,7 +93,7 @@ export const ACTS = {
 
   // Getting presentable
   wash: { label: () => 'Tidy up in the washroom', sub: () => 'Better than nothing', mins: 9, when: (G, r) => r?.id === 'lobby' && G.S.me.neat < 58, done(G) { G.S.me.neat = Math.max(G.S.me.neat, 60); emit(G, 'washed', {}); } },
-  shower: { label: () => 'Take a shower', sub: G => ROOMS[G.S.me.room].bunk ? 'Somebody’s soap' : 'Hot water, for once', mins: 14, when: (G, r) => r && (r.id === 'spa' || r.num || r.bunk) && G.S.me.neat < 90 && !(r.id === 'spa' && (hour(G.S) < 6.5 || hour(G.S) > 21.5)), done(G) { G.S.me.neat = 100; emit(G, 'washed', {}); } },
+  shower: { label: () => 'Take a shower', sub: G => ROOMS[G.S.me.room].bunk ? 'Somebody’s soap' : 'Hot water, for once', mins: 14, when: (G, r) => r && (r.id === 'spa' || r.num || r.bunk) && G.S.me.neat < 90 && !(r.id === 'spa' && !showers(G.S)), done(G) { G.S.me.neat = 100; emit(G, 'washed', {}); } },
   dip: { label: () => 'Go for a swim', sub: () => 'It counts as washing', mins: 16, when: (G, r) => r?.id === 'pool' && G.S.me.out === 'swim' && hour(G.S) > 6 && hour(G.S) < 21, done(G) { G.S.me.neat = Math.max(74, G.S.me.neat); G.S.me.rest = Math.max(0, G.S.me.rest - 2); emit(G, 'washed', {}); } },
   press: { label: () => 'Press your clothes', sub: () => 'Ten minutes with the big iron', mins: 11, when: (G, r) => r?.id === 'laundry' && G.S.me.neat < 85, done(G) { G.S.me.neat = Math.min(92, G.S.me.neat + 38); } },
 
@@ -154,6 +154,18 @@ export const ACTS = {
 // How likely the two ways out through the hold are to come off. The buttons say so in a word, like anything you'd say.
 export const trunkOdds = S => level(S) >= 2 ? .5 : .9;
 export const porterOdds = S => .9 - level(S) * .14 - (S.npc.gil.sus > 40 ? .3 : 0);
+// Something that's here, and not now: a line for the room to say, where the button would be if it were.
+export function shut(G) {
+  const S = G.S, r = S.me.room, h = hour(S), on = meal(h), next = MEALS.find(([, a]) => a > h) || MEALS[0], late = today(S).last || dayOf(S) === S.days.length - 2 && (h > 18 || h < 4);
+  if (r === 'lido' && !(on && once(S, 'buffet' + on))) return `${on ? `You’ve had your ${on}.` : 'Nothing’s being served.'} ${next[0].replace(/^./, c => c.toUpperCase())} is at ${clock(next[1] * 60)}.`;
+  if (r === 'dining' && !(h >= 18.8 && h < 20.3)) return today(S).last ? '' : h > 19 || h < 4 ? 'Dinner’s over for tonight.' : 'Nothing’s being served. Dinner is at 19:00.';
+  if (r === 'spa' && !showers(S)) return 'The showers are off until 6:30.';
+  if (r === 'lobby' && !S.id && !deskAt(G)) return `Nobody’s on the desk.${S.tips.includes('bea') && !late ? ' Bea’s on it from 18:00 until 22:00.' : ''}`;
+  return '';
+}
+const showers = S => hour(S) >= 6.5 && hour(S) <= 21.5;
+// What's on in the Lido Buffet, if you haven't had it, for the list of rooms.
+export const serving = S => { const m = MEALS.find(([, a, b]) => hour(S) >= a && hour(S) < b); return m && once(S, 'buffet' + m[0]) ? `${m[0].replace(/^./, c => c.toUpperCase())} until ${clock(m[2] * 60)}` : ''; };
 const deskAt = G => ['bea', 'finch'].find(id => G.S.npc[id].room === 'lobby' && G.S.npc[id].what === 'desk');
 function bed(G) {
   const S = G.S, r = ROOMS[S.me.room]; if (!r) return null;

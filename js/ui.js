@@ -2,9 +2,9 @@
 import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship.js';
 import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
-import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd } from './world.js';
+import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, endingText, won, gaveAway, lesson } from './goals.js';
-import { actsHere, full, BAG, MEALS, wakeTime } from './acts.js';
+import { actsHere, full, BAG, MEALS, wakeTime, shut, serving } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
 import { canTalk, feeling, met, oddsWord, wouldDo, LIKES } from './talk.js';
@@ -37,8 +37,9 @@ function stateLine(G) {
   const worst = Math.max(0, ...watchers(G).map(id => S.npc[id].ally ? 0 : S.npc[id].sus));
   if (me.wp.length && me.goal) return [`On your way to ${the(me.goal)}`, ''];
   if (me.room && darkRoom(S, me.room)) return [`${S.dark > S.t ? 'The lights are out' : 'It’s dark'}. Nobody can see you`, ''];
-  if (!w) return ['Nobody can see you', ''];
-  return [`${plural(w, 'person', 'people')} can see you${worst > 45 ? ', and somebody’s staring' : worst > 20 ? ', and you’ve been noticed' : ''}`, worst > 45 ? 'seen' : ''];
+  const off = outOfPlace(S) ? `${outOfPlace(S)}. ` : '';
+  if (!w) return [`${off}Nobody can see you`, ''];
+  return [`${off}${plural(w, 'person', 'people')} can see you${worst > 45 ? ', and somebody’s staring' : worst > 20 ? ', and you’ve been noticed' : ''}`, worst > 45 ? 'seen' : ''];
 }
 
 function personRow(G, id, next) {
@@ -97,7 +98,8 @@ export function backPanel(G) {
 export function herePanel(G, ui) {
   const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), first = (a, is) => a.sort((x, y) => is(y) - is(x)), nextAct = a => a.id === s.act && a.arg === s.arg && there(G, s);
   const folk = ui.folk || first(around(G), id => id === s.who), acts = first(actsHere(G), nextAct);
-  let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>`;
+  const no = me.wp.length || me.busy || me.asleep || me.hidden ? '' : shut(G);
+  let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>${no ? `<p class="state">${esc(no)}</p>` : ''}`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><p>${esc(sleeping(G)[0])}</p><button type="button" class="act" data-do="getup">Get up</button>${sleeping(G)[1] ? `<p>${esc(sleeping(G)[1])}</p>` : ''}</div>`;
   else h += stepBox(G, s);
@@ -128,7 +130,8 @@ export const sheetHead = t => `<header><h2>${t}</h2><button type="button" class=
 export function placesSheet(G) {
   const S = G.S, row = r => {
     const n = inside(G, r.id).length, here = S.me.room === r.id, locked = r.lock && !canEnter(G, r.id);
-    const sub = here ? 'You’re here' : S.chase && r.hide && !locked && !n ? 'Empty. You can hide here' : [locked ? 'Locked' : '', n ? `${n} there` : locked ? '' : 'Empty'].filter(Boolean).join(', ');
+    const tray = r.num && S.trays[r.num] && 'Tray outside', off = !r.num && !locked && outOfPlace(S, r.id), on = r.id === 'lido' && serving(S), first = tray || (locked ? 'Locked' : off) || on;
+    const sub = here ? 'You’re here' : S.chase && r.hide && !locked && !n ? 'Empty. You can hide here' : [first, n ? `${n}\u00a0there` : tray || locked ? '' : first ? 'empty' : 'Empty'].filter(Boolean).join(', ');
     const lives = r.num && Object.keys(S.npc).find(id => G.P[id].cabin === r.num && S.npc[id].know.cabin && S.npc[id].know.name);      // whose it is, once you know
     return `<button type="button" class="${here ? 'here' : ''}" data-do="go" data-arg="${r.id}">${esc(r.num || r.name.replace(/, [AB] Deck$/, ''))}${lives ? `<i>${esc(G.P[lives].n.split(' ').pop())}</i>` : ''}<small>${sub}</small></button>`;
   };

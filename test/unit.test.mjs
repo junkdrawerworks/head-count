@@ -855,3 +855,24 @@ test('going under reads right, puts you in the Sick Bay while they ask, and says
   }
   assert.match(howSheet(), /Collapse a second time and they’ll hand you over\./);
 });
+
+test('a room says when it’s crew only, shut, or has a tray outside, before you get there and once you have, and only when it’s so', () => {
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 720); const kept = JSON.stringify(G0.S), KIND = { zone: 'Crew only', misfit: 'Wrong uniform' };
+  const tile = (G, id) => placesSheet(G).split('<button').find(b => b.includes(`data-arg="${id}"`)).match(/<small>(.*?)<\/small>/)[1], lines = G => [...herePanel(G, {}).matchAll(/<p class="state[^>]*>(.*?)<\/p>/g)].map(m => `|${m[1]}`).join('');
+  // What the list and the room say is what makes the crew look twice, room by room and in everything you can put on.
+  let marked = 0; for (const out of Object.keys(OUTFITS)) for (const r of Object.values(ROOMS)) {
+    if (r.num) continue; const G = restore(JSON.parse(kept)), S = G.S; Object.assign(S.me, { out, neat: 95 }); S.id = { n: 'x', cabin: S.noshow.cabin }; S.flags.passkey = 1; give(G, { k: 'keys', n: 'Keys' }); put(G, 'library'); for (const n of Object.values(S.npc)) if (n.room === r.id) n.room = 'sun'; S.npc.bea.room = r.id;
+    const far = tile(G, r.id); put(G, r.id); const dept = OUTFITS[out].dept, id = ['marisol', 'bea', 'sal', 'weiss', 'gil'].find(id => G.P[id].dept !== dept && G.P[id].bed !== r.id), why = oddness(G, id)[2], says = KIND[why] || '', panel = lines(G);
+    if (r.id !== 'library') assert.equal(/Crew only|Wrong uniform/.exec(far)?.[0] || '', says, `${out}, ${r.id}: ${why}, and the list says ${far}`); if (r.id !== 'library') assert.ok(far.length < 32 && /^[A-Z0-9][^A-Z]*$/.test(far), far); assert.equal(/Crew only|Wrong uniform/.exec(panel)?.[0] || '', says, `${out}, ${r.id}: ${panel}`); if (says) { marked++; assert.match(panel, new RegExp(`^\\|${says}\\. (\\d+ (person|people)|Nobody) can see you`)); }
+    if (r.linen) assert.ok(!['casual', 'swim', 'formal', 'steward'].includes(out) || !says); S.me.hidden = true; assert.doesNotMatch(lines(G), /Crew only|Wrong uniform/);
+  }
+  assert.ok(marked > 40, `${marked}`);
+  // Shut, and when it opens. When it's open there's a button instead.
+  const at = (room, h, o = {}, tips = []) => { const G = restore(JSON.parse(kept)), S = G.S; S.t = 1440 + h * 60; S.tips = tips; Object.assign(S, o); put(G, room); S.me.neat = 40; for (const id of ['bea', 'finch']) if (S.npc[id].room === 'lobby') S.npc[id].room = 'office'; return G; }, shutLine = G => lines(G).split('|').filter(Boolean).slice(1).join(' ');
+  for (const [room, h, says, act] of [['lido', 11, 'Nothing’s being served. Lunch is at 12:00.', 'buffet'], ['lido', 15, 'Nothing’s being served. Tea is at 16:00.', 'buffet'], ['lido', 18, 'Nothing’s being served. Supper is at 22:00.', 'buffet'], ['lido', 23.8, 'Nothing’s being served. Breakfast is at 7:00.', 'buffet'], ['lido', 5, 'Nothing’s being served. Breakfast is at 7:00.', 'buffet'], ['lido', 13, '', 'buffet'], ['spa', 5.5, 'The showers are off until 6:30.', 'shower'], ['spa', 22, 'The showers are off until 6:30.', 'shower'], ['spa', 12, '', 'shower'], ['dining', 15, 'Nothing’s being served. Dinner is at 19:00.', 'dinner'], ['dining', 21, 'Dinner’s over for tonight.', 'dinner'], ['dining', 19, '', 'dinner'], ['lobby', 15, 'Nobody’s on the desk.', 'desk'], ['library', 15, '', 'none']]) {
+    const G = at(room, h); assert.equal(shutLine(G), says, `${room} at ${h}`); assert.equal(actsHere(G).some(a => a.id === act), !says && act !== 'none', `${room} at ${h}, and the button`); }
+  assert.equal(shutLine(at('lido', 13, { used: { buffetlunch: 1 } })), 'You’ve had your lunch. Tea is at 16:00.');
+  { let G = at('lobby', 15, {}, ['bea']); assert.equal(shutLine(G), 'Nobody’s on the desk. Bea’s on it from 18:00 until 22:00.'); G = at('lobby', 15, { id: { n: 'x', cabin: G0.S.noshow.cabin } }); assert.equal(shutLine(G), ''); G = at('lobby', 19); Object.assign(G.S.npc.bea, { room: 'lobby', what: 'desk' }); assert.equal(shutLine(G), ''); for (const [d, h] of [[3, 23], [4, 7]]) { G = at('lobby', 0, {}, ['bea']); G.S.t = d * 1440 + h * 60; assert.equal(shutLine(G), 'Nobody’s on the desk.'); } }
+  // The list again: what's on, until when, unless you've had it; and trays.
+  { const G = at('library', 13), S = G.S; assert.match(tile(G, 'lido'), /^Lunch until 14:30/); S.used.buffetlunch = 1; assert.doesNotMatch(tile(G, 'lido'), /Lunch/); S.t = 1440 + 11 * 60; delete S.used.buffetlunch; assert.doesNotMatch(tile(G, 'lido'), /until/); S.trays = { 303: 'Half a sandwich' }; assert.match(tile(G, 'c303'), /[Tt]ray outside/); assert.doesNotMatch(tile(G, 'c304'), /tray/i); }
+});

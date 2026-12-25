@@ -268,6 +268,17 @@ export function sees(G, id) {
 }
 export const watchers = G => Object.keys(G.S.npc).filter(id => sees(G, id));
 
+// Where the crew have business and passengers don't, and where each uniform does.
+const STAFF = ['crew', 'galley', 'engine', 'bridge', 'office'];
+const FITS = { steward: ['cabin', 'pax', 'crew', 'galley'], cook: ['galley', 'crew'], boiler: ['engine', 'crew'], officer: ['bridge', 'office', 'pax', 'crew', 'cabin', 'galley', 'engine'] };
+const fitsIn = (out, roomId, zone) => FITS[OUTFITS[out].dept].includes(zone) || out === 'cook' && roomId === 'lido';
+// What says you don't belong in a room, dressed as you are, if anything does. It's what the crew go by, so it's what the
+// list of rooms and the room itself tell you. With no room it's the passage you're standing in.
+export function outOfPlace(S, roomId = S.me.room) {
+  const zone = roomId ? ROOMS[roomId].zone : zoneAt(Math.round(S.me.d), S.me.x), out = S.me.out;
+  return OUTFITS[out].k === 'pax' ? STAFF.includes(zone) ? 'Crew only' : '' : fitsIn(out, roomId, zone) ? '' : 'Wrong uniform';
+}
+
 // How odd you look to one person, per minute, how far that alone can push them, and the biggest thing wrong: [rate, cap, why].
 // The words for each why are in noticed.js.
 export function oddness(G, id) {
@@ -281,7 +292,7 @@ export function oddness(G, id) {
     if (!ok) add(28, 100, 'theirs');
   } else if (room?.num && S.id?.cabin !== room.num && S.sofa?.cabin !== room.num && p.crew && me.out !== 'steward') add(stewardOf(room.num) === id ? 9 : 5, 100, 'cabin');
   if (o.k === 'pax') {
-    if (['crew', 'galley', 'engine', 'bridge', 'office'].includes(zone)) add(p.crew ? 7 : 0, 100, 'zone');
+    if (outOfPlace(S)) add(p.crew ? 7 : 0, 100, 'zone');
     // The longer the same person sees you about, the more they wonder. Once you've given them an answer it starts again.
     const ex = n.seen[0] * (me.hat ? .6 : 1);
     if (p.crew && !S.id) { add((p.sec ? .5 : .12) + Math.min(.45, ex * .005), Math.min(p.sec ? 78 : 74, (p.sec ? 38 : 26) + ex * .42), 'placed'); if (lv >= 1 && !me.hat) add(.1 * lv, 28 + 14 * lv, 'placed'); }
@@ -294,8 +305,7 @@ export function oddness(G, id) {
     if (me.out === 'formal' && h > 6 && h < 16) add(.5, 45, 'early');
     if (me.room === 'boat') add(6, 90, 'boat');
   } else if (p.crew) {
-    const own = p.dept === o.dept;
-    const fits = { steward: ['cabin', 'pax', 'crew', 'galley'], cook: ['galley', 'crew'], boiler: ['engine', 'crew'], officer: ['bridge', 'office', 'pax', 'crew', 'cabin', 'galley', 'engine'] }[o.dept].includes(zone) || (o.dept === 'cook' && me.room === 'lido');
+    const own = p.dept === o.dept, fits = !outOfPlace(S);
     if (own) add(o.dept === 'officer' ? 4 : 1.9, 100, 'uniform'); else if (fits) add(.3, 45, 'crew');
     if (!fits) add(o.dept === 'boiler' && ['pax', 'cabin'].includes(zone) ? .5 : zone === 'bridge' || zone === 'office' ? 4 : 1.2, o.dept === 'boiler' ? 60 : 90, 'misfit');
     if (p.sec) add(.5, 74, 'sec');
