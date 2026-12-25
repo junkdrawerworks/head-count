@@ -27,10 +27,12 @@ await page.evaluate(() => { headcount.G.S.flags.trunk = 0; headcount.refresh(tru
 // What you're doing stays on one line whatever it is and however small the phone, and opens the page that says more.
 for (const [width, height] of [[390, 844], [360, 640], [844, 390], [667, 375], [1280, 800]]) {
   await page.setViewportSize({ width, height });
-  const lines = await page.evaluate(() => { const h = headcount, was = h.G, out = []; for (const goal of ['passage', 'letter', 'ring', 'log']) for (const t of [1000, 3 * 1440 + 700]) for (const done of [false, true]) { const G = h.newGame({ seed: 5, voyage: 'cruise', goal }); if (t > 1440) G.S.days = G.S.days.slice(0, 4), G.S.days[3] = { ...G.S.days[3], last: true, port: 'Port Amity', events: [] }; G.S.t = t; G.S.goal.done = done; h.begin(G); h.refresh(true); const a = document.getElementById('aim'); out.push([a.textContent, a.scrollWidth <= a.clientWidth && a.offsetHeight < 34 && a.offsetHeight > 24]); } h.begin(was); h.refresh(true); return out; });
+  const lines = await page.evaluate(() => { const h = headcount, was = h.G, out = []; for (const goal of ['passage', 'letter', 'ring', 'log']) for (const t of [1000, 3 * 1440 + 700]) for (const done of [false, true]) { const G = h.newGame({ seed: 5, voyage: 'cruise', goal }); if (t > 1440) G.S.days = G.S.days.slice(0, 4), G.S.days[3] = { ...G.S.days[3], last: true, port: 'Port Amity', events: [] }; G.S.t = t; G.S.goal.done = done; h.begin(G); h.refresh(true); const a = document.getElementById('aim'), e = a.firstElementChild; out.push([a.textContent, e.scrollWidth <= e.clientWidth && e.offsetHeight < 20 && a.offsetHeight === 34]); } h.begin(was); h.refresh(true); return out; });
   for (const [t, ok] of lines) assert.ok(ok, `at ${width} wide this isn’t one line: ${t}`); assert.ok(new Set(lines.map(l => l[0])).size >= 8);
 }
 await page.setViewportSize({ width: 390, height: 844 });
+// A finger that lands just under it gets it, and a little further down it gets the ship. Just above it are the bars.
+assert.deepEqual(await page.evaluate(() => { const { left, top, bottom } = document.getElementById('aim').getBoundingClientRect(); return [top - 1, top + 1, bottom + 4, bottom + 7].map(y => document.elementFromPoint(left + 60, y).closest('[id]').id); }), ['needs', 'aim', 'aim', 'ship']);
 await tap('#aim'); assert.equal(await page.getAttribute('[role=tab][data-arg=why]', 'aria-selected'), 'true', 'tapping it didn’t open the Why page'); assert.match(await page.textContent('.steps'), /past the bosun/); await page.keyboard.press('Escape');
 
 // A trunk has better clothes in it. Tapping a room in the picture walks you there, and so does the list.

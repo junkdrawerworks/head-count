@@ -144,7 +144,7 @@ export function scenePanel(G) {
   return `<div class="ask" role="group" tabindex="-1" aria-label="${esc(asks)}">${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}${s.good ? `<p class="good">${esc(s.good)}</p>` : ''}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ''}</div></div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt${two[i] ? ' half' : ''}" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
-export const aimLine = G => esc(goalLine(G));
+export const aimLine = G => `<span>${esc(goalLine(G))}</span>`;
 export function needsBar(G) {
   const m = G.S.me, one = (n, v) => `<div class="need ${v < 25 ? 'low' : v < 45 ? 'mid' : ''}" role="img" aria-label="${n}: ${Math.round(v)} out of 100">${n}<i style="--v:${Math.max(3, Math.round(v))}"></i></div>`;
   return one('Food', m.food) + one('Sleep', m.rest) + one('Neat', m.neat);

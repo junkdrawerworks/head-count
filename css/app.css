@@ -53,8 +53,10 @@ a { color: inherit; }
 .need i::before { content: ''; display: block; height: 100%; width: calc(var(--v) * 1%); border-radius: 4px; background: #6cc4b8; transition: width .3s; }
 .need.mid i::before { background: var(--brass); } .need.low i::before { background: #ff7a5e; } .need.low { color: #ffb29f; }
 
-/* What you came to do, and by when. Always there, always one line. */
-.aim { grid-area: aim; position: relative; padding: 5px 24px 7px 12px; background: #3a2745; color: #fbf3ea; font-size: 14.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* What you came to do, and by when. Always there, always one line. A finger gets a little more of it than you can see, out of
+   the picture below and not out of the bars above. */
+.aim { grid-area: aim; position: relative; z-index: 1; padding: 7px 24px 9px 12px; background: #3a2745; color: #fbf3ea; font-size: 14.5px; font-weight: 600; line-height: 18px; }
+.aim span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .aim::before { content: ''; position: absolute; inset: 0 0 -5px; }
 .aim::after { content: ''; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; margin-top: -5px; border: solid var(--brass); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 @media (max-width: 380px) { .aim { font-size: 14px; } } @media (min-width: 700px) and (max-width: 1100px), (min-width: 560px) and (max-height: 500px) { .aim { font-size: 13.5px; } }
 @media (hover: hover) { .aim:hover { background: #4a3458; } }
