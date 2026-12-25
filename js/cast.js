@@ -212,6 +212,8 @@ export const LOST = [
   { id: 'photo', n: 'A small photograph', at: ['library', 'theatre', 'medical'], ask: 'I keep a photograph in my book and it’s gone. It’s nobody you’d know.' },
   { id: 'ring', n: 'A wedding ring', at: ['spa', 'pool', 'gym'], ask: 'I took my ring off to swim. Don’t say anything. I’ve said it all to myself.' },
   { id: 'harmonica', n: 'A harmonica', at: ['prom', 'obs', 'bag'], ask: 'You haven’t seen a harmonica? No? You’d have heard it, I suppose.' },
-  { id: 'piece', n: 'A jigsaw piece, sky', at: ['library', 'lido', 'laundry'], ask: 'One piece short. It’s sky. It’s all sky.' },
+  { id: 'piece', n: 'A jigsaw piece, sky', at: ['library', 'lido', 'laundry'], ask: 'My jigsaw’s one piece short. It’s sky. It’s all sky.' },
   { id: 'bear', n: 'A stuffed walrus', at: ['laundry', 'pool', 'theatre'], kid: 1, ask: 'Admiral is missing. He’s a walrus. He doesn’t like the dark.' },
 ];
+// The same, further on in a sentence: a jigsaw piece, Frank's jigsaw piece, and whether there's more than one of it.
+export const lostThing = id => { const a = LOST.find(l => l.id === id).n.split(',')[0].toLowerCase(), many = /glasses/.test(a); return { a, bare: a.replace(/^(a|the) /, ''), many, it: many ? 'them' : 'it' }; };

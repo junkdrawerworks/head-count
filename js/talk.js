@@ -4,7 +4,7 @@
 // of it, hint a quieter one, and heart that you said the right thing. ask says they came to you with it, so that
 // leaving the game doesn't get you out of it: 1 for a question, or why you're caught.
 import { chance, pick, between, shuffle, int } from './rng.js';
-import { TOPICS, LOST, START_PORT } from './cast.js';
+import { TOPICS, LOST, lostThing, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId, inThe } from './ship.js';
 import { stewardOf } from './plan.js';
 import { OUTFITS, hour, dayOf, today, level, docked, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark } from './world.js';
@@ -190,12 +190,12 @@ export function talk(G, id) {
   if (n.mode === 'approach' || (n.sus >= 70 && S.t > n.cool && !n.ally)) return challenge(G, id);
   const c = { left: 3 + (n.warm > 40 ? 1 : 0), n: 0 }, fresh = !n.met;
   n.hold = S.t + 2; n.spoke = S.t;
-  let text = fresh ? '“' + p.hi + '”' : '“' + pick(S, n.warm >= 30 ? AGAIN : COOLER) + '”';
+  let hint, text = fresh ? '“' + p.hi + '”' : '“' + pick(S, n.warm >= 30 ? AGAIN : COOLER) + '”';
   if (fresh) { n.met = n.know.name = 1; S.stats.met++; if (p.crew || p.cabin === null) n.know.job = 1; }
   if (isCrewNow(S) && !p.crew) text = pick(S, ['They hold out an empty glass without looking up.', '“Oh, good. Could we get another chair?”', 'They carry on talking as if you were a lamp.']);
   const l = S.lost.find(l => l.who === id && l.got !== 2);
-  if (l && !isCrewNow(S) && n.warm >= 15 && !l.asked) { l.asked = 1; text += `\n“${LOST.find(x => x.id === l.id).ask}”`; }
-  return menu(G, id, c, text);
+  if (l && !isCrewNow(S) && n.warm >= 15 && !l.asked) { const { a, many, it } = lostThing(l.id); l.asked = 1; text += `\n“${LOST.find(x => x.id === l.id).ask}”`; hint = `${p.p === 'she' ? 'She' : 'He'}’s lost ${many ? 'some ' : ''}${a}${l.got ? `, and you’ve got ${it}` : `. “Look around” might turn ${it} up`}.`; }
+  return menu(G, id, c, text, { hint });
 }
 const leave = (G, id, c) => { const S = G.S, n = S.npc[id], m = Math.max(1, c.n * 3.5); n.hold = S.t + m; if (c.n) S.me.busy = { id: 'talked', arg: id, left: m, total: m, label: `Talking to ${first(G.P[id])}` }; };
 
@@ -255,7 +255,7 @@ function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
   if (comforts.length > 2) { const is = comforts.map(o => o.is), all = `${is.slice(0, -1).join(', ')} or ${is.at(-1)}`; opts.push({ t: 'Ask a favour', s: all[0].toUpperCase() + all.slice(1), f: () => ({ who: id, text: '“Go on,” they say. “What is it?”', opts: [...comforts, { t: 'Never mind', bye: 1, f: () => ({ ...scene, heart: 0 }) }] }) }); } else opts.push(...comforts);
   opts.push({ t: c.left > 0 ? 'Leave it there' : 'Let them get on', bye: 1, f: () => leave(G, id, c) });
   // What you're trying to do, and how long they'll stay: every question takes one, whichever it is. Nobody stops for a uniform.
-  if (!crewMe || p.crew) hint = [hint, !c.n && p.t.some(t => !n.used.includes(t)) && 'Find something they like to talk about.', c.left > 0 ? `They’ve time for ${c.left} more.` : ran && 'That’s enough for now.'].filter(Boolean).join(' ');
+  if (!crewMe || p.crew) hint = [hint, !c.n && !hint && p.t.some(t => !n.used.includes(t)) && 'Find something they like to talk about.', c.left > 0 ? `They’ve time for ${c.left} more.` : ran && 'That’s enough for now.'].filter(Boolean).join(' ');
   const scene = { who: id, text, good, hint, heart, opts }; return scene;
 }
 function askCabin(G, id, c, text, notes) {

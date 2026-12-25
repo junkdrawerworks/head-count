@@ -1,6 +1,6 @@
 // What the page says: everything here turns the state of the voyage into HTML and changes nothing.
 import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship.js';
-import { TOPICS, START_PORT } from './cast.js';
+import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, endingText, won, gaveAway, lesson } from './goals.js';
@@ -62,8 +62,8 @@ export const steady = (was, now, urgent) => { const ids = [...was.filter(id => n
 
 // next is what the yellow box means, and leaving is what you've been asked about leaving behind.
 function bagList(G, next, leaving) {
-  const S = G.S, me = S.me, use = b => b.k === 'food' ? 'Eat' : b.k === 'outfit' ? 'Wear' : '';
-  const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : b.k === 'letter' ? `<button type="button" data-do="why"><em>Read</em> ${esc(b.n)}</button>` : `<span>${esc(b.n)}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x${b === leaving ? ' sure' : ''}" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind${b === leaving ? '? Press again to do it' : ''}">${b === leaving ? 'Leave it behind?' : '×'}</button>`}</li>`).join('');
+  const S = G.S, me = S.me, use = b => b.k === 'food' ? 'Eat' : b.k === 'outfit' ? 'Wear' : '', label = b => { const l = b.k === 'lost' && S.lost.find(l => l.id === b.id && l.asked); return l ? `${G.P[l.who].n}’s ${lostThing(l.id).bare}` : b.n; };      // whose it is, if they've told you
+  const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : b.k === 'letter' ? `<button type="button" data-do="why"><em>Read</em> ${esc(b.n)}</button>` : `<span>${esc(label(b))}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x${b === leaving ? ' sure' : ''}" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind${b === leaving ? '? Press again to do it' : ''}">${b === leaving ? 'Leave it behind?' : '×'}</button>`}</li>`).join('');
   // What you came for, and what your grandmother gave you to find it by, are on you, not in the bag: they take up no room, and
   // you can't leave them behind.
   const g = S.goal, shots = g.id === 'log' ? Object.values(g.shots).filter(Boolean).length : 0, chip = t => `<li><button type="button" data-do="why">${t}</button></li>`;
@@ -152,9 +152,9 @@ function peopleTab(G, folded) {
   const rank = id => (met(S.npc[id]) ? 1000 : 0) + (S.npc[id].mode ? 500 : 0) + (S.npc[id].ally ? 200 : 0) + S.npc[id].warm + S.npc[id].sus * .4 + (S.npc[id].last || 0) / 1e4;
   const row = (id, note = '') => {
     const p = G.P[id], n = S.npc[id], k = n.know, likes = p.t.filter((_, i) => k['t' + i]).map(t => TOPICS[t].toLowerCase());
-    const facts = [p.crew ? p.role : cap(p.d), k.home && p.home && !note.startsWith('From') && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
+    const l = S.lost.find(l => l.who === id && l.asked && l.got !== 2), facts = [p.crew ? p.role : cap(p.d), k.home && p.home && !note.startsWith('From') && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
     const mood = n.sus > 40 && !n.ally ? '<p class="hot">Suspicious of you</p>' : `<p class="${n.ally || n.warm >= LIKES ? 'friend' : 'quiet'}">${[feeling(n), wouldDo(G, id)].filter(Boolean).join('. ')}</p>`;
-    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.n)}</strong><p>${esc(facts)}</p>${note ? `<p class="told">${esc(note)}</p>` : ''}${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
+    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.n)}</strong><p>${esc(facts)}</p>${note ? `<p class="told">${esc(note)}</p>` : ''}${l ? `<p class="told">Lost: ${lostThing(l.id).a}${l.got ? `. ${lostThing(l.id).many ? 'They’re' : 'It’s'} in your bag` : ''}</p>` : ''}${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
   };
   ids.sort((a, b) => rank(b) - rank(a)); if (!seek) return ids.map(id => row(id)).join('');
   const at = {}; for (const id of ids) { const [k, note] = groupOf(G, id); (at[k] ||= []).push(row(id, note)); }

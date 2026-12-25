@@ -8,7 +8,7 @@ import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, des
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
 import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
-import { PORTS, START_PORT, HOME_PORT, TOPICS } from '../js/cast.js';
+import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { nameOf, tag } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet } from '../js/ui.js';
@@ -734,7 +734,7 @@ test('what a friend will do for you is in the Notebook, you’re told as they ge
 });
 
 test('a conversation says what you’re after, how long they’ll stay, and whether you got it right', () => {
-  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S), left = c => +(c.hint.match(/They’ve time for (\d) more\./)?.[1] ?? 0), topics = c => c.opts.filter(o => o.topic), page = (G, c) => scenePanel({ ...G, scene: c });
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 700); for (const l of G0.S.lost) l.asked = 1; const kept = JSON.stringify(G0.S), left = c => +(c.hint.match(/They’ve time for (\d) more\./)?.[1] ?? 0), topics = c => c.opts.filter(o => o.topic), page = (G, c) => scenePanel({ ...G, scene: c });
   let right = 0, wrong = 0; for (const id of Object.keys(G0.P)) for (const warm of [0, 45]) for (let seed = 1; seed < 9; seed++) {
     const G = restore(JSON.parse(kept)), S = G.S, p = G.P[id], n = beside(G, id, { warm }); S.r = seed * 7919; let c = talk(G, id); assert.match(c.hint, /^Find something they like to talk about\. They’ve time for [34] more\.$/, p.n); assert.equal(left(c), warm ? 4 : 3);
     // Any question takes one of them, and there are exactly as many as it says.
@@ -752,4 +752,22 @@ test('a conversation says what you’re after, how long they’ll stay, and whet
   const G = restore(JSON.parse(kept)), S = G.S, id = pal(G), n = beside(G, id); S.me.out = 'steward'; assert.equal(talk(G, id).hint, ''); S.me.out = 'casual'; n.used = [...G.P[id].t]; assert.equal(talk(G, id).hint, 'They’ve time for 3 more.');
   // Giving back what they'd lost is the rightest thing of all. Going into the favours and out again isn't.
   const l = S.lost.find(l => !G.P[l.who].kid); S.t = 1440 + 990; S.me.neat = 40; beside(G, l.who, { warm: 40 }); S.me.bag = [{ k: 'lost', id: l.id, n: 'It' }]; l.got = 1; const c = talk(G, l.who).opts[0].f(); assert.ok(c.heart); assert.ok(!c.opts.find(o => o.t === 'Ask a favour').f().opts.at(-1).f().heart);
+});
+
+test('something somebody’s lost is written down when they tell you, and nobody’s named who hasn’t', () => {
+  const G0 = fresh({ voyage: 'cruise', goal: 'ring' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S), kinds = new Set();
+  const row = (G, id) => notebook(G, 'people').split('<div class="known">').find(r => r.includes(`<strong>${G.P[id].n}<`)) || '', chip = G => herePanel(G, {}).match(/<ul class="bag">([^]*?)<\/ul>/)[1];
+  for (const d of LOST) for (const told of [0, 1]) {
+    const G = restore(JSON.parse(kept)), S = G.S, l = S.lost[0], id = l.who, p = G.P[id], n = beside(G, id, { warm: told ? 20 : 0 }); l.id = d.id; S.lost.length = 1; S.me.bag = []; const it = d.n.split(',')[0].toLowerCase(), many = d.id === 'specs';
+    // They have to like you a little before they'll say. Then it's plain what's missing and what to do, and it's in the Notebook.
+    let c = talk(G, id); assert.equal(c.text.includes(d.ask), !!told); assert.equal(row(G, id).includes(`Lost: ${it}<`), !!told, row(G, id)); if (told) { kinds.add(d.id); assert.ok(c.hint.startsWith(`${p.p === 'she' ? 'She' : 'He'}’s lost ${many ? 'some ' : ''}${it}. “Look around” might turn ${many ? 'them' : 'it'} up. They’ve time`), c.hint); assert.doesNotMatch(talk(G, id).hint, /lost/, 'told you twice'); assert.ok(!Object.values(ROOMS).some(r => !r.num && c.hint.includes(r.name))); }
+    // Finding it says whose it is, or that it's somebody's, and never more than you know.
+    put(G, 'casino'); l.room = 'casino'; G.out.length = 0; ACTS.look.done(G); const says = G.out.find(e => e.type === 'say').text; assert.ok(says.startsWith(d.n)); assert.equal(says.includes(p.n), !!told, says); assert.equal(/missing (that|those)\./.test(says), !told); assert.equal(/Not your grandmother’s\./.test(says), d.id === 'ring'); assert.match(says, told ? /and you’ve a friend\.$/ : /and they’ll like you for it\.$/); assert.equal(chip(G).includes(p.n), !!told); assert.equal(row(G, id).includes(' in your bag'), !!told);
+    // And it's true: they do.
+    beside(G, id); c = talk(G, id); assert.doesNotMatch(c.text, /They’ve lost/); c.opts.find(o => /Is this yours/.test(o.t)).f(); assert.equal(feeling(n), told ? 'A friend' : 'Likes you'); assert.doesNotMatch(row(G, id), /Lost:/); assert.equal(S.me.bag.length, 0);
+  }
+  assert.equal(kinds.size, LOST.length);
+  // It's in your bag already when they get round to mentioning it. And on the last day, once they've gone, there's nobody to give it back to.
+  let G = restore(JSON.parse(kept)), S = G.S, l = S.lost[0]; l.got = 1; S.me.bag = [{ k: 'lost', id: l.id, n: 'It' }]; beside(G, l.who, { warm: 20 }); assert.match(talk(G, l.who).hint, /’s lost .*, and you’ve got (it|them)\. They’ve time/);
+  G = restore(JSON.parse(kept)); S = G.S; l = S.lost[0]; skip(G, last(G) + 700); S.me.bag = []; put(G, 'casino'); l.room = 'casino'; G.out.length = 0; ACTS.look.done(G); assert.doesNotMatch(G.out.find(e => e.type === 'say').text, /Give/);
 });

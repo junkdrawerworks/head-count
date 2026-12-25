@@ -1,7 +1,7 @@
 // What you can do where you are. Each act: label, a line about it, how long it takes, when it's offered, what it does.
 import { chance, pick, between } from './rng.js';
 import { ROOMS, CABINS, cabinId, zoneAt } from './ship.js';
-import { LOST } from './cast.js';
+import { LOST, lostThing } from './cast.js';
 import { OUTFITS, nailed, hour, dayOf, today, clock, level, docked, inside, watchers, evidence, say, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd } from './world.js';
 import { challenge, deskScene, gangwayScene, onGate, talk } from './talk.js';
 import { SHOTS, TIPS, OFF, PORTER } from './goals.js';
@@ -172,11 +172,12 @@ function sleep(G, q, dirt, mins, inBed) {
   if (r?.num && !S.cabins[r.num].party?.length && S.id?.cabin !== r.num && !S.cabins[r.num].leak) S.cabins[r.num].slept = 1;
   emit(G, 'sleep', {});
 }
-// Something somebody's lost. With no room for it you leave it where it is, and false says so.
+// Something somebody's lost, and whose it is, if they've told you. With no room for it you leave it where it is, and false says so.
 function found(G, l) {
-  const d = LOST.find(x => x.id === l.id), many = /glasses/.test(d.n);
-  if (full(G.S)) { say(G, `${d.n}. Your bag’s full. ${many ? 'They’re' : 'It’s'} still there.`, 'warn'); return false; }
-  put(G, { k: 'lost', id: l.id, n: d.n }); l.got = 1; say(G, `${d.n}. Somebody will be missing ${many ? 'those' : 'that'}.`, 'good'); return true;
+  const S = G.S, d = LOST.find(x => x.id === l.id), { many, it } = lostThing(l.id), gone = S.npc[l.who].room === 'ashore' && today(S).last;
+  if (full(S)) { say(G, `${d.n}. Your bag’s full. ${many ? 'They’re' : 'It’s'} still there.`, 'warn'); return false; }
+  put(G, { k: 'lost', id: l.id, n: d.n }); l.got = 1;
+  say(G, `${d.n}. ${l.id === 'ring' && S.goal.id === 'ring' ? 'Not your grandmother’s. ' : ''}${l.asked ? `${many ? 'They’re' : 'That’s'} ${G.P[l.who].n}’s.` : `Somebody will be missing ${many ? 'those' : 'that'}.`}${gone ? '' : ` Give ${it} back and ${l.asked ? 'you’ve a friend' : 'they’ll like you for it'}.`}`, 'good'); return true;
 }
 // Nobody tells you what they do themselves as if it were somebody else, and once the missing passenger's aboard, nobody says they aren't.
 const OWN = { vane: ['sauna'], bea: ['bea'], finch: ['finch'], pell: ['pell'], odette: ['mint'], gil: ['boat', 'gil', 'trunk'] };
