@@ -150,13 +150,18 @@ export function caughtScene(G, id, why, line) {
   return { who: id, text: (line ? line + '\n' : '') + (why === 'chase' ? 'There’s a hand on your shoulder. “That’s enough, now.”' : '“I think you’d better come with me.”'), opts, tense: 1, ask: why };
 }
 export function collapseScene(G, why) {
-  const S = G.S, me = S.me;
+  const S = G.S, me = S.me, food = why === 'food';
   // The doctor goes ashore in port like anybody else. Then it's whoever's about.
-  const doc = S.npc.weiss.room !== 'ashore', who = doc ? 'weiss' : ['marisol', 'odette', 'joon', 'bea'].find(id => S.npc[id].room !== 'ashore') || 'weiss', she = G.P[who].p;
+  const doc = S.npc.weiss.room !== 'ashore', who = doc ? 'weiss' : ['marisol', 'odette', 'joon', 'bea'].find(id => S.npc[id].room !== 'ashore') || 'weiss', she = G.P[who].p, her = she === 'he' ? 'him' : 'her';
+  // Somebody's carried you there, so that's where you are, and nobody's after you any more.
+  const there = (a, x, pose) => Object.assign(a, { room: 'medical', at: null, d: 4, x, lane: .7, wp: [], pose });
+  there(me, 716, 'lie'); Object.assign(me, { hidden: false, goal: null, lane: 1 }); S.chase = null; for (const n of Object.values(S.npc)) if (n.mode === 'chase' || n.mode === 'approach') { n.mode = null; n.go = true; }
+  for (const [i, id] of (S.flags.collapsed ? [who, 'dragan'] : [who]).entries()) there(S.npc[id], 744 + i * 22, 'stand').go = true;
   if (S.flags.collapsed) return { who, text: doc ? 'You wake up in the Sick Bay again. Dr. Weiss is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says the doctor. “You’re not anybody.”' : `You wake up in the Sick Bay again. The doctor’s ashore. ${first(G.P[who])} is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says Ms. Dragan. “You’re not anybody.”`, opts: [{ t: 'Go quietly', f: () => caught(G, 'dragan', 'collapse', { why }) }] };
-  return { who, text: `${why === 'food' ? 'The floor comes up.' : 'You shut your eyes for a second, standing up.'} When you open them you’re in the Sick Bay ${doc ? 'with a drip in your arm and a doctor looking at an empty folder' : `with a glass of water in your hand. The doctor’s ashore, so it’s ${first(G.P[who])}, looking at an empty folder`}.\n“${why === 'food' ? 'When did you last eat' : 'When did you last sleep'}?” ${she} says. “And who are you?”`, opts: [{ t: '“I’m fine. I should get back to my cabin.”', s: `${she === 'he' ? 'He' : 'She'} writes something down`, f: () => {
-    S.flags.collapsed = 1; Object.assign(me, { food: 46, rest: 58, room: 'medical', d: 4, x: 716, lane: .7, pose: 'stand', wp: [], hidden: false, at: null }); S.t += 0; S.chase = null; for (const k in S.npc) if (S.npc[k].mode === 'chase' || S.npc[k].mode === 'approach') { S.npc[k].mode = null; S.npc[k].go = true; }
+  return { who, text: `${food ? 'The floor comes up. When you open your eyes' : 'You shut your eyes for a second, standing up. When you open them'} you’re in the Sick Bay ${doc ? 'with a drip in your arm and a doctor looking at an empty folder' : `with a glass of water in your hand. The doctor’s ashore, so it’s ${first(G.P[who])}, looking at an empty folder`}.\n“${food ? 'When did you last eat' : 'When did you last sleep'}?” ${she} says. “And who are you?”`, opts: [{ t: '“I’m fine. I should get back to my cabin.”', s: `${she === 'he' ? 'He' : 'She'} writes it down for the purser`, f: () => {
+    S.flags.collapsed = 1; Object.assign(me, { food: 46, rest: 58, lane: .7, pose: 'stand' });
     evidence(G, 12, 'Sick Bay: a person collapsed. No name, no cabin, no file.');
+    return { who, text: `“I’ll let you go this once,” ${she} says. “If you’re carried in here again, I have to call Ms. Dragan.”`, opts: [{ t: `Thank ${her}, and go`, f() {} }] };
   } }] };
 }
 export const telegramScene = (G, t) => { const S = G.S, N = S.noshow, d = t === undefined ? -1 : dayOf(S) - dayOf({ t }), since = d === 0 && hour({ t }) < 12 ? 'since this morning' : d === 1 ? 'since yesterday' : d > 1 ? 'since the day before yesterday'.slice(0, d > 2 ? 0 : 99) || 'for days' : 'already'; return { who: 'finch', text: `“Well, this is a puzzle,” says Mr. Finch, to nobody. “I have ${N.n} here at the desk, with a suitcase, wanting the key to ${N.cabin}. And I have ${N.n} in ${N.cabin} ${since}.”\nHe reaches for his pen.`, opts: [{ t: 'Be somewhere else', s: 'The card’s no good now', f() {} }] }; };

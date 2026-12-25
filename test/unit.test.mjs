@@ -11,7 +11,7 @@ import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { nameOf, tag, stopBusy, keepsake } from '../js/world.js';
-import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet } from '../js/ui.js';
+import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -833,4 +833,25 @@ test('if the waiter believes you, you eat; if he doesn’t, you don’t; and get
   }
   // Friends at the table, or a card in your pocket, and nobody asks.
   for (let seed = 1; seed < 12; seed++) for (const how of ['friends', 'card']) { const G = sit('dinner', seed), S = G.S, pal = Object.keys(G.P).find(k => !G.P[k].crew && !G.P[k].kid); if (how === 'card') S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; else { S.table = 1; S.tableWith = [pal]; S.npc[pal].warm = 40; } run(G, 99); assert.equal(G.scene, null); assert.ok(S.me.food > 80 && !book(G, 'dinner')); if (how === 'friends') assert.equal(S.npc[pal].warm, 48); }
+});
+
+test('going under reads right, puts you in the Sick Bay while they ask, and says what a second time would mean', () => {
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S);
+  for (const why of ['food', 'rest']) for (const doctor of [1, 0]) for (const chased of [0, 1]) {
+    const G = restore(JSON.parse(kept)), S = G.S, me = S.me, bar = why === 'food' ? 'Food' : 'Sleep', faint = () => { put(G, 'gym'); G.scene = null; Object.assign(me, { food: 60, rest: 60, neat: 60, [why]: .001 }); if (!doctor) S.npc.weiss.room = 'ashore'; for (const n of Object.values(S.npc)) n.sus = 0; tick(G, .5); assert.ok(G.scene, 'still standing'); };
+    if (chased) { S.chase = 'dragan'; Object.assign(S.npc.dragan, { room: null, mode: 'chase', since: S.t, hold: S.t + 20 }); }
+    faint(); let c = G.scene; const who = c.who, p = G.P[who], n0 = S.ledger.length; assert.equal(who === 'weiss', !!doctor);
+    // The words, and the picture they go with: you, and whoever's looking after you, in the Sick Bay before you've said anything.
+    assert.match(c.text, why === 'food' ? /^The floor comes up\. When you open your eyes you’re in the Sick Bay / : /^You shut your eyes for a second, standing up\. When you open them you’re in the Sick Bay /); assert.equal(/The doctor’s ashore/.test(c.text), !doctor); assert.equal(me.room, 'medical'); assert.ok(me.x > ROOMS.medical.x0 && me.x < ROOMS.medical.x1 && me.d === ROOMS.medical.d && !me.hidden && !me.busy && !me.wp.length); assert.equal(S.npc[who].room, 'medical'); assert.equal(S.chase, null); assert.ok(!Object.values(S.npc).some(n => n.mode === 'chase' || n.mode === 'approach'));
+    // Leaving the page doesn't get you out of it, or do it to you twice.
+    { const B = restore(JSON.parse(JSON.stringify(keepsake(G)))); tick(B, .5); assert.equal(B.scene?.who, who); assert.equal(B.scene.opts[0].t, c.opts[0].t); assert.ok(!B.S.flags.collapsed && B.S.ledger.length === n0); }
+    assert.equal(c.opts.length, 1); assert.equal(c.opts[0].s, `${p.p === 'he' ? 'He' : 'She'} writes it down for the purser`); c = c.opts[0].f(); assert.equal(S.ledger.length, n0 + 1); assert.match(S.ledger.at(-1).text, /Sick Bay/); assert.ok(me.food > 40 && me.rest > 40 && me.room === 'medical');
+    assert.equal(c.who, who); assert.ok(c.text.includes(`“I’ll let you go this once,” ${p.p} says. “If you’re carried in here again, I have to call Ms. Dragan.”`), c.text); assert.equal(c.opts[0].f(), undefined); G.scene = null; assert.ok(!S.over);
+    // From then on the box says so, whenever one of them's in the red, and not before.
+    const box = v => { put(G, 'prom'); Object.assign(me, { food: 80, rest: 80, neat: 80, bag: [], [why]: v }); G.hint = null; for (const n of Object.values(S.npc)) { n.sus = 0; n.mode = null; } return advice(G); };
+    for (const t of [1440 + 720, 1440 + 900, 1440 + 1100]) { S.t = t; for (const v of [24, 5]) { const s = box(v); assert.match(s, /Collapse again and they’ll hand you over\./); assert.match(s, new RegExp(`${bar} runs out`)); S.flags.collapsed = 0; assert.doesNotMatch(box(v), /Collapse again/); S.flags.collapsed = 1; } assert.doesNotMatch(box(60), /Collapse again/); }
+    // And they mean it.
+    faint(); assert.match(G.scene.text, /in the Sick Bay again/); assert.equal(me.room, 'medical'); assert.equal(S.npc.dragan.room, 'medical'); G.scene.opts[0].f(); assert.equal(S.over.kind, 'caught');
+  }
+  assert.match(howSheet(), /Collapse a second time and they’ll hand you over\./);
 });

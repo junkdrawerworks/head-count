@@ -95,7 +95,7 @@ function wear(G, ok, why) {
 }
 
 // ---------- food, sleep and soap ----------
-const FALLS = 'If Food runs out you collapse, and wake up in the Sick Bay with no name to give.';
+const falls = (S, bar) => `If ${bar} runs out you collapse${S.flags.collapsed ? '. Collapse again and they’ll hand you over.' : ', and wake up in the Sick Bay with no name to give.'}`;
 function eatBag(G, why) { const i = G.S.me.bag.findIndex(b => b.k === 'food'); return i < 0 ? null : { act: 'eatitem', arg: i, do: `Press “Eat ${G.S.me.bag[i].n}”, in your bag below.`, why }; }
 // The Lido, if something's on. Once they're checking cards it's safer to take it away than to sit down with it.
 function table(G, why) {
@@ -105,7 +105,7 @@ function table(G, why) {
 }
 const nextMeal = S => MEALS.map(([n, a]) => { const d = Math.floor(S.t / DAY) * DAY + a * 60; return [n, d > S.t ? d : d + DAY]; }).sort((a, b) => a[1] - b[1])[0];
 function starving(G) {
-  const S = G.S, room = roomy(S), trays = !room ? [] : Object.keys(S.trays).map(cabinId).filter(r => offer(G, r, 'tray') && (!canEnter(G, r) || empty(G, r))).sort((a, b) => walk(G, a) - walk(G, b));
+  const S = G.S, FALLS = falls(S, 'Food'), room = roomy(S), trays = !room ? [] : Object.keys(S.trays).map(cabinId).filter(r => offer(G, r, 'tray') && (!canEnter(G, r) || empty(G, r))).sort((a, b) => walk(G, a) - walk(G, b));
   const m = nextMeal(S);
   return eatBag(G, FALLS) || table(G, FALLS)
     || trays.length && at(G, trays[0], 'tray', { arg: ROOMS[trays[0]].num, then: 'It’s outside the door.', why: FALLS })
@@ -308,7 +308,7 @@ function plan(G) {
   // Staying on your feet. On the last morning a long sleep would run past the gangway.
   const late = day.last || lastNight(S) && h > 21, oversleeps = () => late && wakesAt(G) > (S.days.length - 1) * DAY + 690;
   if (me.food < 25) return step('food', starving(G), 1);
-  if (me.rest < 25 && !oversleeps() && (s = bed(G, 'If Sleep runs out you collapse where you stand, and wake up in the Sick Bay.'))) return step('sleep', s, 1);
+  if (me.rest < 25 && !oversleeps() && (s = bed(G, falls(S, 'Sleep')))) return step('sleep', s, 1);
   const w = me.room && !me.wp.length && watchers(G).filter(id => wondering(G, id)).sort((a, b) => S.npc[b].sus - S.npc[a].sus)[0];
   if (w) return step('stared', at(G, quiet(G), null, { then: `${cap(whom(G, w))} is wondering about you.`, why: `${reason(odd(G, w))} It fades once you’re out of sight.` }), 1);
   // The first hour.
