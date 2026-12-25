@@ -487,7 +487,7 @@ function needs(G, dt) {
     if (S.t >= me.asleep.until || (me.rest >= 100 && !me.asleep.lie)) wake(G, me.rest > 85 ? 'You wake up properly rested.' : 'You wake up.');
     else if (me.food < 6) wake(G, 'You wake up hungry.');
   } else {
-    me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(0, me.food - 4.1 * h);
+    me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(me.busy?.asked ? Math.min(me.food, .1) : 0, me.food - 4.1 * h);      // nobody starves with their dinner in front of them
     const was = me.neat, grimy = GRIMY.includes(me.room); me.neat = Math.max(0, was - 1.7 * h * (grimy ? 3 : 1));
     if (grimy && was >= 45 && me.neat < 45 && !S.flags.grimy) { S.flags.grimy = 1; say(G, 'It’s grimy in here. You get scruffy three times as fast.'); }
     if (me.food <= 0 || me.rest <= 0) {
