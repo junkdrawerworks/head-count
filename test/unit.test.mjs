@@ -468,6 +468,15 @@ test('the box keeps to one thing while you walk to it, and looking at it changes
   while (G.S.me.wp.length) tick(G, .5); assert.match(guide(G).do, /^Press “Have lunch”/);
 });
 
+test('it doesn’t send you on to talk to somebody you’ve just talked to on the way', () => {
+  for (const seed of [3, 4, 5]) {
+    const G = fresh({ seed, voyage: 'cruise' }), S = G.S; skip(G, 1440 + 700); Object.assign(S, { id: { n: 'x', cabin: 301 }, count: 0 }); S.stats.met = 12; const id = pal(G), n = S.npc[id], me = S.me; for (const k in S.npc) Object.assign(S.npc[k], { sus: 0, mode: null, know: {} });
+    Object.assign(n, { room: 'pool', d: ROOMS.pool.d, x: ROOMS.pool.cx, wp: [], warm: 20, met: 1, know: { name: 1, t0: 1 }, used: [], hold: S.t + 300 }); put(G, 'library'); G.hint = null; const s = guide(G); assert.deepEqual([s.id, s.who, s.room], ['friend', id, 'pool'], s.do);
+    goTo(G, 'pool'); for (let i = 0; i < 400 && me.room; i++) tick(G, .25); assert.equal(guide(G).do, s.do, 'it changed its mind on the way');
+    Object.assign(n, { d: me.d, x: me.x + 10, room: null }); talk(G, id).opts.find(o => o.topic && /You know/.test(o.s)).f(); Object.assign(n, { d: ROOMS.pool.d, x: ROOMS.pool.cx, room: 'pool' }); const now = guide(G); assert.notEqual(now.who, id, `still: ${now.do}`); assert.ok(me.wp.length, 'you stopped');
+  }
+});
+
 test('told to be up by a quarter to five, you aren’t still being told it at ten to', () => {
   let kept = 0; for (const seed of [1, 2, 3, 4, 5, 6]) { const G = fresh({ seed, goal: 'log', voyage: 'cruise' }), S = G.S; skip(G, 2 * 1440 + 283); Object.assign(S.me, { rest: 40, food: 90, neat: 90 }); for (const k in S.goal.shots) if (k !== 'bridge') S.goal.shots[k] = 1; put(G, 'prom'); G.hint = null;
     for (const m of [0, 1, 1, 1, 3, 4]) { S.t += m; const s = guide(G), says = /Be up by 4:45/.test(`${s.do} ${s.why}`); if (says) kept++; assert.ok(!says || S.t % 1440 < 285, `${s.do} ${s.why}, at ${S.t % 1440 - 240} past four`); if (!m && s.room) goTo(G, s.room); } }

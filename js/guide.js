@@ -435,7 +435,7 @@ function stands(G, s) {
   const S = G.S; if (!s.room || s.till <= S.t) return false;
   if (s.act) return !!offer(G, s.room, s.act, s.arg) && !(ALONE.includes(s.act) && upIn(G, s.room).length);
   if (!canEnter(G, s.room)) return false;
-  if (s.who) return S.npc[s.who].room === s.room && up(G, s.who);
+  if (s.who) return S.npc[s.who].room === s.room && up(G, s.who) && !(s.id === 'friend' && chatted(G, s.who));      // you may have met them on the way
   return !s.some || inside(G, s.room).some(id => unmet(G, id));
 }
 // Keeps to one step while you're on your way to it, so the box doesn't change its mind under you: until you're there, or
