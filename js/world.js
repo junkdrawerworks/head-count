@@ -39,6 +39,8 @@ export const nailed = S => { const h = hour(S); return !S.flags.passkey && ((h >
 export const docked = S => { const d = S.days[Math.floor(S.t / DAY)], h = hour(S); return d?.port && h >= 7.75 && (d.last || h < 17) ? d.port : null; };
 export const emit = (G, type, data) => G.out.push({ type, ...data });
 export const say = (G, text, tone) => emit(G, 'say', { text, tone });
+// Something you can't do just now. It sounds like a warning, but nothing's happened, so nothing stops for it.
+export const refuse = (G, text) => emit(G, 'say', { text, tone: 'warn', no: 1 });
 
 // ---------- setting out ----------
 export function people(S) {

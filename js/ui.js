@@ -67,7 +67,7 @@ function bagList(G, next, leaving) {
   const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : b.k === 'letter' ? `<button type="button" data-do="why"><em>Read</em> ${esc(b.n)}</button>` : `<span>${esc(label(b))}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x${b === leaving ? ' sure' : ''}" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind${b === leaving ? '? Press again to do it' : ''}">${b === leaving ? 'Leave it behind?' : '×'}</button>`}</li>`).join('');
   // What you came for, and what your grandmother gave you to find it by, are on you, not in the bag: they take up no room, and
   // you can't leave them behind.
-  const g = S.goal, shots = g.id === 'log' ? Object.values(g.shots).filter(Boolean).length : 0, chip = t => `<li><button type="button" data-do="why">${t}</button></li>`;
+  const g = S.goal, shots = g.id === 'log' ? Object.values(g.shots).filter(Boolean).length : 0, chip = t => `<li class="kept"><button type="button" data-do="why">${t}</button></li>`;
   const kept = shots ? chip(`Photographs: ${shots} of 3`) : g.id === 'ring' && !g.done ? chip('<em>Read</em> The receipt') : '';
   return `<h3>Wearing: ${esc(OUTFITS[me.out].n.toLowerCase())}${me.hat ? ', sunhat and dark glasses' : ''}${g.id === 'ring' && g.done ? ', and your grandmother’s ring' : ''}</h3>${kept || items ? `<ul class="bag">${kept}${items}</ul>` : ''}<h3>${full(S) ? 'Your bag’s full' : me.bag.length ? `${me.bag.length} of ${BAG} in your bag` : kept ? 'Nothing else in your bag' : 'There’s nothing in your bag'}</h3>`;
 }

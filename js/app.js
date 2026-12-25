@@ -7,7 +7,7 @@ import { start, change, drop } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
-import { play, setSound, wakeSound, ambience, piano } from './sound.js';
+import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
 import { esc, tally, around, steady, herePanel, backPanel, leavePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
@@ -24,7 +24,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, news = { tabs: [], tips: [] };      // news: the pages of the Notebook with something you haven't seen, and which tips are new
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false;
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false, flash = null;      // flash: what's just gone in your bag
 
 setSound(prefs.sound);
 
@@ -87,8 +87,8 @@ function fresh(b) {
 // n is what it added to the purser's count. A small picture has room for two of these, or one, and what makes way first is
 // the oldest that isn't a warning. The last few are kept in the Notebook, under Today.
 const small = () => V.w < 700 && V.h < 700 || V.h < 500;
-const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9) => {
-  if (view === 'game') { const said = G.S.said ||= []; said.push({ t: G.S.t, n: Math.round(n), text }); if (said.length > 3) said.shift(); }
+const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9, log = true) => {
+  if (view === 'game' && log) { const said = G.S.said ||= []; said.push({ t: G.S.t, n: Math.round(n), text }); if (said.length > 3) said.shift(); }
   const f = $('feed'), p = document.createElement('p'); p.className = tone; if (loud) p.dataset.loud = 1; p.innerHTML = (n ? `<b>Purser ${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}%</b>` : '') + esc(text); f.append(p);
   while (f.children.length > (small() ? V.h < 260 ? 1 : 2 : 3)) ([...f.children].find(c => !c.dataset.loud) || f.firstChild).remove();
   const life = 3200 + text.length * 62; setTimeout(() => p.classList.add('out'), life); setTimeout(() => p.remove(), life + 500);
@@ -96,19 +96,19 @@ const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9
 // Things that are only explained the first time they happen to you, ever. prefs.seen remembers which.
 const once = (k, text, tone) => { if (prefs.seen[k]) return; prefs.seen[k] = 1; keep(); feedLine(text, tone, 0, true); };
 function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
-const HEAR = { hid: 'hide', ate: 'eat', washed: 'water', changed: 'cloth', horn: 'horn', bells: 'bells', dark: 'dark', purr: 'purr', goal: 'goal', ally: 'good', id: 'good', liked: 'good' };
 const NIGHTS = ['', 'One night', 'Two nights', 'Three nights', 'Four nights', 'Five nights', 'Six nights'];
 function happened() {
   const S = G.S, all = G.out.splice(0), tune = all.some(e => e.type === 'goal'), hear = k => { if (!tune || k === 'goal') play(k); };      // nothing plays over the tune you've waited for
   for (const e of all) {
     if (view !== 'game') continue;
-    if (e.type === 'say') { feedLine(e.text, e.tone, 0, e.loud); if (e.tone === 'warn' || e.tone === 'bad') { waiting = 0; if (speed > 1) speed = 1; hear(e.tone); } else if (e.tone === 'good') hear('good'); }
+    if (e.type === 'say') { feedLine(e.text, e.tone, 0, e.loud); if (e.tone === 'warn' || e.tone === 'bad') { if (!e.no) { waiting = 0; if (speed > 1) speed = 1; } hear(e.tone); } else if (e.tone === 'good') hear('good'); }
     else if (e.type === 'count') { hear('click'); if (e.text) feedLine(e.text, '', e.n); if (!S.audit) once('count', 'Mr. Finch, the purser, writes down anything that doesn’t add up. At 100% he searches the ship.'); }
     else if (e.type === 'bells') waiting = 0;
     else if (e.type === 'goal') { waiting = 0; speed = 1; glad = true; }
     else if (e.type === 'tip' || e.type === 'ally') { const t = e.type === 'tip' ? 'today' : 'people'; news.tabs = [...news.tabs.filter(x => x !== t), t]; if (e.type === 'tip') news.tips.push(e.id); }
     else if (e.type === 'newday') { delete S.tour; const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : `${d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'}. ${NIGHTS[S.days.length - 1 - e.D]} to go`); }
-    else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; }
+    else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; if (e.at) { feedLine('Locked.', '', 0, false, false); hear('lock'); } }
+    else if (e.type === 'bag' && e.item) flash = { item: e.item, from: performance.now() };
     else if (e.type === 'over') record();
     if (HEAR[e.type]) hear(HEAR[e.type]);
   }
@@ -175,7 +175,12 @@ function refresh(force) {
   panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
   const top = panel.scrollTop; panel.innerHTML = html;
   if (G.scene !== wasScene) { panel.scrollTop = 0; wasScene = G.scene; if (had || G.scene) (keys && panel.querySelector('.opt:not(:disabled), .act:not(:disabled)') || panel).focus({ preventScroll: true }); } else { panel.scrollTop = top; if (had?.do) [...panel.querySelectorAll(`[data-do="${had.do}"]`)].find(b => b.dataset.arg === had.arg && b.dataset.id === had.id)?.focus({ preventScroll: true }); }
-  more();
+  more(); light();
+}
+// Whatever's just gone in the bag lights up once, however often the panel's drawn again meanwhile.
+function light() {
+  const at = flash ? performance.now() - flash.from : 0; if (!flash || at > 1400) { flash = null; return; }
+  const li = panel.querySelectorAll('.bag li:not(.kept)')[G.S.me.bag.indexOf(flash.item)]; for (const e of li ? [li, li.firstElementChild] : []) e.animate([{ background: '#ffd35c' }, { background: '#ffd35c', offset: .4 }, {}], 1400).currentTime = at;
 }
 // The bottom edge fades while there's more to scroll to.
 const more = () => panel.classList.toggle('below', panel.scrollHeight - panel.scrollTop - panel.clientHeight > 10); panel.addEventListener('scroll', more, { passive: true });
@@ -322,7 +327,7 @@ addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (view === 'game' && !G.scene && !G.S.over) { paused = true; refresh(); } save(); }); addEventListener('pagehide', () => save());
 new ResizeObserver(() => { if (view === 'title') frameTitle(); else V.size(); }).observe(canvas);
 guardEdges({ surfaces: [canvas] });
-if (new URLSearchParams(location.search).has('test')) window.headcount = { get G() { return G; }, V, go, refresh, begin, newGame, tick, end, evidence, challenge, caught: caughtScene, rooms: ROOMS };   // for the tests and the pictures in docs/
+if (new URLSearchParams(location.search).has('test')) window.headcount = { get G() { return G; }, V, go, refresh, begin, newGame, tick, end, evidence, challenge, caught: caughtScene, rooms: ROOMS, heard };   // for the tests and the pictures in docs/
 
 home();
 document.fonts?.ready.then(() => { V.key = ''; });

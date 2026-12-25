@@ -45,9 +45,17 @@ const S = {
   eat: () => { for (let i = 0; i < 3; i++) hiss(.06, .3, 900 + i * 160, i * .15, 1.6); },
   cloth: () => { hiss(.18, .3, 2300, 0, .6); hiss(.2, .24, 1500, .16, .6); },
   hide: () => { hiss(.24, .22, 700, 0, .7); tone(150, { d: .1, g: .1, t: .1 }); },
+  bag: () => { hiss(.09, .2, 1900, 0, .7); hiss(.13, .17, 1200, .08, .7); tone(330, { t: .19, d: .05, g: .05, type: 'triangle' }); },
+  sleep: () => { tone(330, { d: .55, g: .07, a: .05 }); tone(247, { t: .32, d: 1, g: .07, a: .08 }); },
+  wake: () => { tone(294, { d: .3, g: .06, a: .03 }); tone(392, { t: .17, d: .45, g: .06, a: .03 }); },
+  iron: () => { hiss(.7, .2, 5200, 0, .5); hiss(.5, .14, 3800, .34, .5); },
+  lock: () => { for (let i = 0; i < 4; i++) { hiss(.03, .4, 1500 + i % 2 * 900, i * .075, 3); tone(150, { t: i * .075, d: .04, g: .07, type: 'square' }); } },
   purr: () => { const s = ac.currentTime, o = ac.createOscillator(), a = ac.createOscillator(), m = ac.createGain(), q = ac.createGain(), l = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 52; l.type = 'lowpass'; l.frequency.value = 340; a.type = 'square'; a.frequency.value = 24; m.gain.value = .1; q.gain.setValueAtTime(0, s); q.gain.linearRampToValueAtTime(.13, s + .3); q.gain.linearRampToValueAtTime(.05, s + 1.1); q.gain.linearRampToValueAtTime(.13, s + 1.4); q.gain.linearRampToValueAtTime(0, s + 2.5); a.connect(m); m.connect(q.gain); o.connect(l); l.connect(q); q.connect(out); for (const x of [o, a]) { x.start(s); x.stop(s + 2.6); } },
 };
-export function play(id) { if (!ac || !on || ac.state !== 'running') return; try { S[id]?.(); } catch { /* a sound isn't worth stopping for */ } }
+// What each thing that happens in the game sounds like. Lines and the purser's counter have their own.
+export const HEAR = { hid: 'hide', unhid: 'cloth', ate: 'eat', washed: 'water', changed: 'cloth', pressed: 'iron', bag: 'bag', sleep: 'sleep', wake: 'wake', horn: 'horn', bells: 'bells', dark: 'dark', purr: 'purr', goal: 'goal', ally: 'good', id: 'good', liked: 'good' };
+export const heard = [];                               // the last few asked for, for the tests
+export function play(id) { heard.push(id); if (heard.length > 60) heard.shift(); if (!ac || !on || ac.state !== 'running') return; try { S[id]?.(); } catch { /* a sound isn't worth stopping for */ } }
 
 // Coral at the piano, late, when you're in the lounge to hear her.
 const CHORDS = [[233.1, 277.2, 349.2, 415.3], [207.7, 261.6, 311.1, 392], [185, 233.1, 277.2, 349.2], [174.6, 220, 261.6, 311.1]];

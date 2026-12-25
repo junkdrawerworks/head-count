@@ -10,6 +10,7 @@ import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
+import { HEAR } from '../js/sound.js';
 import { nameOf, tag, stopBusy, keepsake, nailed, awake } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet } from '../js/ui.js';
 
@@ -942,4 +943,19 @@ test('small lines agree with what’s on the screen: Keith, sleeping where you c
     const [G, a] = sleepIn(room), S = G.S; assert.equal(/\. You’ll wake up grubbier$/.test(a.sub), !!dirty, a.sub); start(G, 'sleep'); const was = S.me.neat; for (let i = 0; i < 40 && S.me.asleep; i++) { for (const n of Object.values(S.npc)) { n.sus = 0; if (n.mode) n.mode = null; if (n.room === room) n.room = 'sun'; } tick(G, 10); G.scene = null; } assert.equal(S.me.neat < was - 5, !!dirty, `${room}: ${was - S.me.neat}`);
     const [B] = sleepIn(room, { neat: 45.1, hidden: room !== 'c303' }), lines = () => B.out.splice(0).filter(e => /It’s grimy/.test(e.text || '')).map(e => e.text); lines(); const speed = () => { const n = B.S.me.neat; tick(B, 5); B.scene = null; return n - B.S.me.neat; }; const got = speed(); assert.deepEqual(lines(), dirty ? ['It’s grimy in here. You get scruffy three times as fast.'] : []); if (dirty) { B.S.me.neat = 46; tick(B, 30); assert.deepEqual(lines(), [], 'said it twice'); put(B, 'library'); assert.ok(Math.abs(got / speed() - 3) < .1); }
   }
+});
+
+test('whatever you press, something answers: a line, a sound or somebody talking', () => {
+  const seen = new Set(), did = new Set(), saves = []; for (const [goal, ...at] of [['log', 100, 480, 1040], ['ring', 740, 1170]]) for (const t of at) { const G = fresh({ voyage: 'cruise', goal }); skip(G, 1440 + t); saves.push(JSON.stringify(G.S)); }
+  for (const t of [-120, 515]) { const G = fresh({ goal: 'log' }); skip(G, last(G) + t); saves.push(JSON.stringify(G.S)); }
+  const answered = G => !!G.scene || !!G.S.over || G.out.some(e => e.type === 'say' || e.type === 'count' && e.text || HEAR[e.type]);
+  for (const then of saves) for (const r of ROOM_LIST) for (const out of ['casual', 'steward', 'swim', 'boiler']) for (const alone of [0, 1]) for (const hidden of [false, true]) {
+    if (hidden && (out !== 'casual' || !r.hide && !r.num) || r.num % 100 > 3 || out === 'swim' && r.id !== 'pool') continue; const G = restore(JSON.parse(then)), S = G.S; Object.assign(S.me, { bag: [{ k: 'food', n: 'A pie', v: 9 }], out, neat: 40, rest: 40, food: 40, hidden }); S.flags.job = 1; S.count = 30; put(G, r.id); S.me.hidden = hidden; if (r.num) { S.trays[r.num] = 'Toast, with one bite gone'; if (alone) S.cabins[r.num].slept = 1; } if (r.id === 'bag' && alone) S.flags.trunk = 2;
+    if (alone) for (const id in S.npc) if (S.npc[id].room === r.id) S.npc[id].room = null;
+    const now = JSON.stringify(S); for (const a of actsHere(G)) { const key = [a.id, a.arg, r.num ? '' : r.id, alone, hidden, then.length].join(); if (a.off || did.has(key)) continue; did.add(key); for (let k = 0; k < 2; k++) { const H = restore(JSON.parse(now)); H.S.r = 11 + k * 977; H.out.length = 0; ACTS[a.id].done(H, a.arg, H.S.t); seen.add(a.id); assert.ok(answered(H), `${a.label}, in ${r.name}, and nothing happened`); } }
+  }
+  assert.deepEqual(Object.keys(ACTS).filter(id => !seen.has(id) && !['talked', 'knockdown'].includes(id)), []);
+  // It says what you've got, and what stops you isn't a danger.
+  const G = fresh(), S = G.S; skip(G, 1440 + 480); put(G, 'c301'); S.me.bag = []; S.trays[301] = 'Chips under a silver lid'; G.out.length = 0; ACTS.tray.done(G, 301); assert.equal(G.out.find(e => e.type === 'say').text, 'Chips under a silver lid. They’re in your bag.'); assert.equal(G.out.find(e => e.type === 'bag').item, S.me.bag[0]);
+  S.trays[301] = 'Half a club sandwich'; G.out.length = 0; ACTS.tray.done(G, 301); assert.equal(G.out.find(e => e.type === 'say').text, 'Half a club sandwich. It’s in your bag.'); while (S.me.bag.length < 6) S.me.bag.push({ k: 'food', n: 'A pie', v: 9 }); S.trays[301] = 'Toast'; G.out.length = 0; ACTS.tray.done(G, 301); assert.deepEqual(G.out.map(e => [e.type, e.no]), [['say', 1]]);
 });
