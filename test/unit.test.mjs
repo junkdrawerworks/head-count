@@ -1,10 +1,10 @@
 import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inside, newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
+import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
 import { ROOMS, ROOM_LIST, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
-import { challenge, gangwayScene, collapseScene, caughtScene, canTalk } from '../js/talk.js';
+import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
 import { advice, guide, fits } from '../js/guide.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
@@ -92,6 +92,18 @@ test('a meal is the one you sat down to, even if it’s cleared away while you e
     assert.ok(actsHere(G).some(x => x.id === id), `no ${id} at ${name}`); start(G, id); if (old) delete S.me.busy.at; for (let i = 0; i < 25 && S.me.busy; i++) { for (const n in S.npc) S.npc[n].sus = 0; tick(G, 1); }
     assert.deepEqual(Object.keys(S.used).filter(k => k.startsWith(id)), [id + name]); if (id === 'buffet') assert.ok(S.me.food > 60 && !S.ledger.some(l => /Lido: one more (null|undefined)/.test(l.text)) && S.ledger.some(l => l.text.includes(`one more ${name} served`)));
     else assert.equal(S.me.bag.length, 1); skip(G, (next[name] === 'breakfast' ? 2 : 1) * 1440 + MEALS.find(m => m[0] === next[name])[1] * 60 + 5); put(G, 'lido'); assert.ok(actsHere(G).some(x => x.id === id), `${name} used up the ${next[name]}`);
+  }
+});
+
+test('somebody off to report you goes straight away, and describes what they saw', () => {
+  // Every way of setting them off while you're talking: they're walking inside two minutes, whatever they were in the middle of.
+  const who = G => Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid && !['ashore', null].includes(G.S.npc[id].room) && G.P[id].nosy < .9);
+  for (const [t, desk] of [[1440 + 810, 'the purser'], [1440 + 1350, 'Security']]) for (const swap of [0, 1]) {
+    const G = fresh(), S = G.S, me = S.me; skip(G, t); put(G, 'library'); const id = who(G), n = S.npc[id]; Object.assign(n, { room: 'library', d: me.d, x: me.x + 16, lane: .5, wp: [], warm: 60, hold: 0, mode: null, sus: 0, lastOut: 'boiler' }); n.know.name = 1;
+    G.scene = talk(G, id); startReport(G, id); G.scene = null; const x = n.x; for (const o in S.npc) if (o !== id) S.npc[o].sus = 0; tick(G, 2); assert.equal(n.mode, 'report'); assert.ok(n.room !== 'library' || Math.abs(n.x - x) > 5, 'still standing there');
+    if (swap) me.out = 'steward'; for (let i = 0; i < 200 && n.mode === 'report'; i++) { Object.assign(me, { food: 90, rest: 90, hidden: true }); for (const o in S.npc) if (o !== id) S.npc[o].sus = 0; tick(G, 1); G.scene = null; }
+    assert.deepEqual(S.wanted, { out: 'casual' }, 'it’s what you had on when they saw you'); assert.match(S.ledger.at(-1).text, /a person in day clothes who couldn’t/);
+    const line = G.out.filter(e => e.type === 'count').at(-1).text; assert.ok(line.includes(`has told ${desk} about someone in day clothes. ${swap ? 'You’ve changed since. Good.' : 'Wear something else.'}`), line);
   }
 });
 

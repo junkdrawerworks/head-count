@@ -89,7 +89,7 @@ export function challenge(G, id, why) {
 function run(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   S.me.hidden = false; S.stats.ran = (S.stats.ran || 0) + 1;
-  if (p.sec) { n.mode = 'chase'; n.since = S.t; n.follow = 0; n.hold = S.t + 1.6; S.chase = id; n.lastOut = S.me.out; S.wanted = { out: S.me.out }; evidence(G, 9, `${p.role} ${p.n.split(' ').pop()} pursued a person in ${OUTFITS[S.me.out].n.toLowerCase()}. Person ran.`); say(G, 'Go. Get out of sight, then hide.', 'bad'); } else { n.lastOut = S.me.out; n.sus = 100; startReport(G, id); }
+  if (p.sec) { n.mode = 'chase'; n.since = S.t; n.follow = 0; n.hold = S.t + 1.6; S.chase = id; n.lastOut = S.me.out; S.wanted = { out: S.me.out }; evidence(G, 9, `${p.role} ${p.n.split(' ').pop()} pursued a person in ${OUTFITS[S.me.out].a}. Person ran.`); say(G, 'Go. Get out of sight, then hide.', 'bad'); } else { n.lastOut = S.me.out; n.sus = 100; startReport(G, id); }
 }
 export function foundScene(G, id) {
   const S = G.S, p = G.P[id], n = S.npc[id], r = ROOMS[S.me.room];
@@ -147,7 +147,7 @@ export function talk(G, id) {
   if (n.mode === 'report') return intercept(G, id);
   if (n.mode === 'approach' || (n.sus >= 70 && S.t > n.cool && !n.ally)) return challenge(G, id);
   const c = { left: 3 + (n.warm > 40 ? 1 : 0), n: 0 }, fresh = !n.know.name;
-  n.hold = S.t + 60; n.spoke = S.t;
+  n.hold = S.t + 2; n.spoke = S.t;
   let text = fresh ? '“' + p.hi + '”' : '“' + pick(S, n.warm >= 30 ? AGAIN : COOLER) + '”';
   if (fresh) { n.know.name = 1; S.stats.met++; if (p.crew || p.cabin === null) n.know.job = 1; }
   if (isCrewNow(S) && !p.crew) text = pick(S, ['They hold out an empty glass without looking up.', '“Oh, good. Could we get another chair?”', 'They carry on talking as if you were a lamp.']);
@@ -155,7 +155,7 @@ export function talk(G, id) {
   if (l && !isCrewNow(S) && n.warm >= 15 && !l.asked) { l.asked = 1; text += `\n“${LOST.find(x => x.id === l.id).ask}”`; }
   return menu(G, id, c, text);
 }
-const leave = (G, id, c) => { const S = G.S, n = S.npc[id], m = Math.max(1, c.n * 3.5); n.hold = S.t + m; if (c.n) S.me.busy = { id: 'talked', left: m, total: m, label: `Talking to ${first(G.P[id])}` }; };
+const leave = (G, id, c) => { const S = G.S, n = S.npc[id], m = Math.max(1, c.n * 3.5); n.hold = S.t + m; if (c.n) S.me.busy = { id: 'talked', arg: id, left: m, total: m, label: `Talking to ${first(G.P[id])}` }; };
 
 function menu(G, id, c, text) {
   const S = G.S, n = S.npc[id], p = G.P[id], me = S.me, opts = [], crewMe = isCrewNow(S), pr = p.p === 'she' ? 'her' : p.p === 'he' ? 'him' : 'them';
@@ -245,7 +245,7 @@ function learnOther(G, id) {
 }
 function intercept(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id], lv = level(S), opts = [];
-  n.hold = S.t + 60;
+  n.hold = S.t + 2;
   const go = (t, s, base, yes) => { const pp = clamp(base - p.strict * .2 - lv * .06 - (n.talkedDown || 0) * .3); opts.push({ t, s, p: pp, f: () => { n.talkedDown = (n.talkedDown || 0) + 1; n.hold = S.t + 1; if (chance(S, pp)) { n.mode = null; n.sus = 22; n.cool = S.t + 300; n.go = true; return { who: id, text: yes, opts: [{ t: 'Breathe', f() {} }] }; } n.mode = 'report'; return { who: id, text: 'They shake their head and keep walking.', opts: [{ t: 'Let them go', f() {} }] }; } }); };
   go('“Please. I can explain.” Then explain, badly', '', .58, 'It takes a while. Somewhere in the middle they stop looking at the desk and start looking at you.');
   go('“You’re right to say something. I’d do the same.”', 'Sound like someone who’d know the purser', .5 + (S.me.neat > 70 ? .14 : -.1), '“Well,” they say. “As long as somebody’s dealing with it.”');
@@ -258,7 +258,7 @@ function intercept(G, id) {
 // ---------- the front desk, and the gangway ----------
 export function deskScene(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id], N = S.noshow, opts = [], kind = id === 'bea';
-  n.hold = S.t + 60;
+  n.hold = S.t + 2;
   const bad = text => { n.sus = 100; n.hold = S.t + 1; startReport(G, id); return { who: id, text, opts: [{ t: 'Walk away', f() {} }] }; };
   if (S.flags.noshow && !S.flags.joined && (S.flags.burnt || 0) < 2) opts.push({ t: `“${N.n}. ${N.cabin}.”`, s: 'Who booked, and never boarded', f: () => {
     const towns = shuffle(S, [N.home, ...shuffle(S, ['Duluth', 'Halifax', 'Cork', 'Tucson', 'Leeds', 'Toledo', 'Savannah'].filter(h => h !== N.home)).slice(0, 2)]);

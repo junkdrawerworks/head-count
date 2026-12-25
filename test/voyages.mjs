@@ -40,7 +40,7 @@ export function clean(G) {
   is(me.wp.length || !me.goal || me.room === me.goal || me.at === me.goal, 'on the way somewhere, and standing still');
   is(!S.muster || S.t <= S.muster.to + 1, 'the muster never ended'); is(!S.sofa || S.t <= S.sofa.until + 1, 'the sofa’s still yours after nine');
   const after = Object.keys(S.npc).filter(id => S.npc[id].mode === 'chase'); is(S.chase ? after.includes(S.chase) : !after.length, `${S.chase || 'nobody'} is after you, and ${after.join() || 'nobody'} is running`);
-  for (const id in S.npc) { const n = S.npc[id]; is(n.wp.length || !(n.d % 1) || n.mode, `${id} is standing between decks`); is(n.plan.length, `${id} has nothing to do`); is(!n.mode || S.t - n.since < 90, `${id} has been on the way to ${n.mode} for an hour and a half`); }
+  for (const id in S.npc) { const n = S.npc[id]; is(n.wp.length || !(n.d % 1) || n.mode, `${id} is standing between decks`); is(n.plan.length, `${id} has nothing to do`); is(!(n.hold > S.t + (n.mode === 'report' ? 5 : 15)) || me.busy?.arg === id, `${id} is standing still for ${Math.round(n.hold - S.t)} minutes`); is(!n.mode || S.t - n.since < 90, `${id} has been on the way to ${n.mode} for an hour and a half`); }
 }
 
 export function voyages(voyage, seeds) {

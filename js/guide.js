@@ -315,7 +315,7 @@ function plan(G) {
   }
   if (S.t + walk(G, 'linen3') < 1064 && !S.flags.passkey && (s = at(G, 'linen3', 'passkey', { why: 'Every passenger is out on deck until 17:45, so hardly anybody’s about. It opens every cabin.' }))) return step('drill', s);
   if (S.wanted?.out === me.out && lv >= 2 && !me.hat) {
-    const why = `The crew are looking for someone in ${OUTFITS[me.out].n.toLowerCase()}.`, warm = h >= 17 || h < 6, passes = o => o !== me.out && (o === 'casual' || o === 'formal' && warm);
+    const why = `The crew are looking for someone in ${OUTFITS[me.out].a}.`, warm = h >= 17 || h < 6, passes = o => o !== me.out && (o === 'casual' || o === 'formal' && warm);
     s = wear(G, passes, why) || h > 8.2 && h < 23 && at(G, 'shop', 'hat', { why }) || wear(G, o => o !== me.out && OUTFITS[o].k === 'crew' && o !== 'officer', why); if (s) return step('wanted', s);
   }
   if (S.table === dayOf(S) && (s = at(G, 'dining', 'dinner', { then: 'Before 20:15.', why: 'You’re invited, and it’s the best meal aboard.' }))) return step('dinner', s);

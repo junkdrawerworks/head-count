@@ -14,10 +14,10 @@ export const VOYAGES = {
   cruise: { n: 'The cruise', nights: 4, d: 'Four nights. Formal evening, and probably weather.' },
   long: { n: 'The long way round', nights: 7, d: 'A week, three ports, and people start to know your face.' },
 };
-export const OUTFITS = {
-  casual: { n: 'Day clothes', k: 'pax' }, swim: { n: 'Swimsuit and robe', k: 'pax' }, formal: { n: 'Evening clothes', k: 'pax' },
-  steward: { n: 'Steward’s jacket', k: 'crew', dept: 'steward' }, cook: { n: 'Kitchen whites', k: 'crew', dept: 'cook' },
-  boiler: { n: 'Boiler suit', k: 'crew', dept: 'boiler' }, officer: { n: 'Officer’s whites', k: 'crew', dept: 'officer' },
+export const OUTFITS = {      // a: how you'd say what somebody's in
+  casual: { n: 'Day clothes', a: 'day clothes', k: 'pax' }, swim: { n: 'Swimsuit and robe', a: 'a swimsuit and robe', k: 'pax' }, formal: { n: 'Evening clothes', a: 'evening clothes', k: 'pax' },
+  steward: { n: 'Steward’s jacket', a: 'a steward’s jacket', k: 'crew', dept: 'steward' }, cook: { n: 'Kitchen whites', a: 'kitchen whites', k: 'crew', dept: 'cook' },
+  boiler: { n: 'Boiler suit', a: 'a boiler suit', k: 'crew', dept: 'boiler' }, officer: { n: 'Officer’s whites', a: 'officer’s whites', k: 'crew', dept: 'officer' },
 };
 export const LEVELS = [
   { n: 'Nobody’s counting', d: 'The numbers look right to everyone who looks.' },
@@ -330,6 +330,8 @@ export function startReport(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   if (n.mode === 'report' || n.ally) return;
   if (p.kid) { n.sus = 20; n.cool = S.t + 400; evidence(G, 2, `${p.n}, aged ${p.a}, says there’s an extra person. Noted.`); return; }
+  // They set off at once, and it's what you had on just now that they'll describe.
+  n.lastOut = S.me.out; n.hold = Math.min(n.hold || 0, S.t + 1);
   if (p.sec || id === 'finch') { file(G, id); return; }
   n.mode = 'report'; n.since = S.t; n.pose = 'stand';
   const h = hour(S), to = h > 8.3 && h < 22 ? 'lobby' : 'security';
@@ -341,16 +343,17 @@ export function startReport(G, id) {
 function file(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   n.mode = null; n.sus = 35; n.cool = S.t + 260; n.go = true;
-  const o = OUTFITS[S.me.out];
   S.wanted = { out: n.lastOut || S.me.out };
+  const on = OUTFITS[S.wanted.out].a, told = p.sec || id === 'finch' ? 'has written down' : n.dest === 'security' ? 'has told Security about' : 'has told the purser about';
   const who = p.crew ? `${p.role} ${p.n.split(' ').pop()}` : `${p.n}, ${p.cabin}`;
-  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${OUTFITS[S.wanted.out].n.toLowerCase()} who couldn’t say where they belonged.`);
+  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${on} who couldn’t say where they belonged.`, `${nameOf(G, id)} ${told} someone in ${on}. ${S.wanted.out === S.me.out ? 'Wear something else.' : 'You’ve changed since. Good.'}`);
 }
-export function evidence(G, n, text) {
+// What goes in the purser's ledger. The line you see at the time can say more than he'd write down.
+export function evidence(G, n, text, line = text) {
   const S = G.S;
   if (n <= 0) return;
   S.count = Math.min(100, S.count + n); S.ledger.push({ t: S.t, n, text }); S.lastEv = S.t;
-  emit(G, 'count', { n, text });
+  emit(G, 'count', { n, text: line });
   if (S.count >= 100 && !S.muster && !today(S).last) {
     const h = hour(S), b = Math.floor(S.t / DAY) * DAY;
     const t = h < 7 ? b + 450 : h > 21.5 ? b + DAY + 450 : S.t + 30;
@@ -427,7 +430,7 @@ function arrived(G, id) {
 
 // ---------- you ----------
 export function wake(G, text) { const me = G.S.me; me.asleep = null; me.pose = 'stand'; emit(G, 'wake', {}); if (text) say(G, text); }
-export function stopBusy(G) { const me = G.S.me; if (me.busy) { me.busy = null; if (!me.asleep) me.pose = 'stand'; emit(G, 'stopped', {}); } }
+export function stopBusy(G) { const me = G.S.me, b = me.busy; if (b) { me.busy = null; if (b.id === 'talked' && G.S.npc[b.arg]) G.S.npc[b.arg].hold = G.S.t; if (!me.asleep) me.pose = 'stand'; emit(G, 'stopped', {}); } }
 function needs(G, dt) {
   const S = G.S, me = S.me, h = dt / 60;
   if (me.asleep) {
