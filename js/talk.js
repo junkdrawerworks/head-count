@@ -1,6 +1,7 @@
 // Everything anyone says to you, and what you can say back.
 // A scene is { who, text, opts: [{ t, s, p, f }] }. t is what you say, s a line under it, p the odds (shown as a word),
-// and f runs when it's picked and gives the next scene, or nothing to end.
+// and f runs when it's picked and gives the next scene, or nothing to end. ask says they came to you with it, so that
+// leaving the game doesn't get you out of it: 1 for a question, or why you're caught.
 import { chance, pick, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId } from './ship.js';
@@ -79,7 +80,7 @@ export function challenge(G, id, why) {
   const friend = Object.keys(S.npc).filter(f => f !== id && (S.npc[f].warm >= 45 || S.npc[f].ally) && !G.P[f].kid && !(crewMe && !G.P[f].crew)).sort((a, b) => (S.npc[b].ally ? 100 : 0) + S.npc[b].warm - (S.npc[a].ally ? 100 : 0) - S.npc[a].warm)[0];
   if (friend && !used['f' + friend]) { const q = S.npc[friend], here = q.room && q.room === me.room; roll({ t: `“I’m with ${G.P[friend].n}. Ask them.”`, s: here ? 'They’re right there' : q.ally ? 'They’ll back you up' : 'If they’re asked, they might', key: 'f' + friend }, .6 + q.warm / 300 + (q.ally ? .2 : 0) + (here ? .15 : 0), [`“Oh, you’re with ${first(G.P[friend])}! Why didn’t you say?”`], [`“${first(G.P[friend])} says they’ve no idea who you are.” It isn’t true. Or they were flustered. Either way.`], () => { q.warm = Math.max(0, q.warm - 4); }); }
   if (!S.muster && !S.flags.noRun) opts.push({ t: 'Run', s: p.sec ? 'They’ll come after you' : 'They’ll go straight to the purser', f: () => run(G, id) });
-  return { who: id, text: '“' + pick(S, ASK[kind] || ASK.security) + '”', opts, tense: 1 };
+  return { who: id, text: '“' + pick(S, ASK[kind] || ASK.security) + '”', opts, tense: 1, ask: 1 };
 }
 function run(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
@@ -101,7 +102,7 @@ export function caughtScene(G, id, why, line) {
   if (why !== 'chase' && !S.chase) opts.push({ t: 'Run', s: 'You know the ship as well as they do by now', f: () => run(G, id) });
   if (why === 'chase' && !S.flags.slipped) opts.push({ t: 'Slip out of your jacket and keep going', s: 'It’ll only work once', p: .4, f: () => { S.flags.slipped = 1; if (!chance(S, .4)) return end(G, 'caught'); S.npc[id].hold = S.t + 7; run(G, id); S.npc[id].hold = S.t + 7; } });
   opts.push({ t: 'Go quietly', f: () => end(G, 'caught') });
-  return { who: id, text: (line ? line + '\n' : '') + (why === 'chase' ? 'There’s a hand on your shoulder. “That’s enough, now.”' : '“I think you’d better come with me.”'), opts, tense: 1 };
+  return { who: id, text: (line ? line + '\n' : '') + (why === 'chase' ? 'There’s a hand on your shoulder. “That’s enough, now.”' : '“I think you’d better come with me.”'), opts, tense: 1, ask: why };
 }
 export function collapseScene(G, why) {
   const S = G.S, me = S.me;

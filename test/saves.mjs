@@ -1,0 +1,73 @@
+// Nothing is lost: leaving in the middle of things, coming back, a second tab, a new voyage over an old one, a browser
+// that keeps nothing, and a save that can't be read:   node test/saves.mjs   (needs Playwright)
+import assert from 'node:assert/strict';
+import { phone, base, until, sail, server } from './serve.mjs';
+
+const { browser, ctx, page, problems } = await phone();
+const S = (f, p = page) => p.evaluate(`(S => ${f})(headcount.G.S)`), has = (q, p = page) => p.isVisible(q);
+const saved = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem('head-count.v1'))?.S ?? null), prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('head-count.prefs')));
+const back = async (p = page) => { await p.reload(); await p.click('[data-do=continue]'); };
+const settle = (p = page) => p.waitForTimeout(500);                   // a question, or a page that opens by itself, takes no taps at first
+// Somebody walks up to you in whatever room you're in: beside you, and not believing a word of it.
+const comes = (id, o = {}, p = page) => p.evaluate(([id, o]) => { const { G } = headcount, m = G.S.me; Object.assign(G.S.npc[id], { room: m.room, d: m.d, x: m.x + 18, lane: m.lane, wp: [], mode: 'approach', since: G.S.t, follow: 0, hold: 0, sus: 90, cool: 0, warm: 0, ...o }); }, [id, o]);
+const asked = (p = page) => p.evaluate(() => headcount.G.scene && { who: headcount.G.scene.who, tense: !!headcount.G.scene.tense, ask: headcount.G.scene.ask, n: headcount.G.scene.opts.length });
+await page.goto(base + '?test');
+
+// Asked something, and the phone locks, or the tab goes, or you leave by the menu: the same minute, and they ask again.
+for (const how of ['reload', 'menu', 'crash']) {
+  await sail(page, { goal: 'passage' }); await page.evaluate(() => { headcount.G.S.t += 41; }); await comes('dragan'); await until(asked, 5000, 'she never asked'); const t = await S('S.t'), close = await S('S.stats.close'), n = await S('S.npc.dragan.challenged');
+  assert.ok(Math.abs((await saved()).t - t) < .1, `${how}: not saved when the question came up`);
+  if (how === 'reload') await page.reload(); else if (how === 'menu') { await page.click('[data-do=menu]'); await page.click('.sheet [data-do=home]'); }
+  else { await page.evaluate(() => { headcount.G.S.t += 300; }); const kept = await page.evaluate(() => localStorage.getItem('head-count.v1')); await page.goto('about:blank'); await page.goto(base + '?test'); await page.evaluate(k => localStorage.setItem('head-count.v1', k), kept); await page.reload(); }
+  await page.click('[data-do=continue]'); assert.ok(Math.abs(await S('S.t') - t) < 2, `${how}: came back ${t - await S('S.t')} minutes earlier`);
+  await until(async () => (await asked())?.who === 'dragan', 5000, `${how}: leaving got you out of the question`); assert.ok(await S('S.t') - t < 3, 'she took her time'); assert.equal(await S('S.stats.close'), close, 'counted twice'); assert.equal(await S('S.npc.dragan.challenged'), n, 'it’s a harder question the second time');
+}
+// Caught is still caught. Somebody on the way to the purser is still on the way. Somebody only chatting gets on with it.
+await page.evaluate(() => { const { G } = headcount; G.scene = null; Object.assign(G.S.npc.dragan, { mode: null, sus: 0 }); headcount.refresh(true); }); await comes('dragan'); await until(asked, 5000, 'she never asked');
+await settle(); await page.evaluate(() => { const { G } = headcount, o = G.scene.opts[0]; G.S.r = 1; G.scene.opts = [{ ...o, f: () => headcount.caught(G, 'dragan', 'card') }]; headcount.refresh(true); }); await page.click('.opt');
+assert.equal((await asked()).ask, 'card'); const opts = await page.locator('.opt').allTextContents(); await back(); await until(asked, 3000, 'she let you go'); assert.deepEqual(await page.locator('.opt').allTextContents(), opts);
+const pal = await (async () => { await sail(page, { goal: 'letter', room: 'library' }); return page.evaluate(() => { const { G } = headcount, id = G.S.goal.who, m = G.S.me; G.S.t += 41; for (const k in G.S.npc) G.S.npc[k].sus = 0; Object.assign(G.S.npc[id], { room: m.room, d: m.d, x: m.x + 18, lane: m.lane, wp: [], hold: G.S.t + 200, what: 'sit', pose: 'stand', know: { name: 1 }, told: 'vague' }); headcount.refresh(true); return id; }); })();
+
+// The letter goes over, and it stays over.
+await page.click(`[data-do=talk][data-arg=${pal}]`); for (let i = 0; i < 6 && !await S('S.goal.done'); i++) { const l = page.locator('.opt', { hasText: 'I think this is for you' }); await (await l.count() ? l : page.locator('.opt')).first().click(); }
+assert.ok(await S('S.goal.done')); const given = await S('S.t'); await back(); assert.ok(await S('S.goal.done') && await S('S.t') >= given, 'the letter came back'); await page.waitForTimeout(400); assert.equal(await asked(), null); assert.ok(await S(`(S.npc.${pal}.hold || 0) <= S.t`), 'they’d stand there for an hour');
+await sail(page, { goal: 'passage' }); await page.evaluate(() => { const { G } = headcount, id = Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid), m = G.S.me; Object.assign(G.S.npc[id], { room: m.room, d: m.d, x: m.x + 18, lane: m.lane, mode: 'report', dest: 'lobby', hold: 0, wp: [['x', m.x + 500], ['d', 4]] }); headcount.refresh(true); }); await page.click('.person.hot'); assert.ok((await asked()).tense); await back(); await page.waitForTimeout(300);
+assert.equal(await S("Object.values(S.npc).filter(n => n.mode === 'report').length"), 1, 'they forgot what they were going to say'); assert.equal(await S("Object.values(S.npc).filter(n => n.mode === 'approach').length"), 0);
+
+// The purser's page is there again if you left before you'd read it, and the next one starts where it stopped.
+await sail(page, { goal: 'passage', room: 'bag', t: 1440 + 1377, me: { hidden: true } }); await page.evaluate(() => headcount.evidence(headcount.G, 9, 'Laundry: a jacket short.')); await until(() => has('.ledger'), 9000, 'no page');
+await back(); await until(() => has('.ledger'), 5000, 'the page never came back'); assert.match(await page.textContent('.ledger'), /a jacket short/); await settle(); await page.click('.sheet .big'); await page.waitForTimeout(300); assert.equal(await has('.ledger'), false); assert.equal(await S('S.audit'), false); assert.ok(await S('S.t - S.lastAudit < 9')); await back(); await page.waitForTimeout(500); assert.equal(await has('.ledger'), false, 'it came up again after you’d read it');
+
+// A voyage that's over is over at once: the postcard's there, and nothing to carry on with, before the page about it is.
+await page.evaluate(() => { headcount.end(headcount.G, 'card'); }); await until(async () => (await prefs())?.found.card === 1, 600, 'no postcard yet'); assert.equal(await saved(), null); await page.reload(); assert.equal(await has('[data-do=continue]'), false, 'a finished voyage was still there');
+
+// A new voyage says what it ends, and asks twice.
+await sail(page, { t: 2 * 1440 + 700, goal: 'passage' }); await page.click('[data-do=menu]'); await page.click('.sheet [data-do=home]'); const was = await saved(); await page.click('[data-do=new]');
+assert.equal(await page.textContent('#over'), 'You have a voyage on day 3. Slipping aboard again ends it.'); await page.click('[data-do=start]'); assert.deepEqual(await saved(), was, 'one press and it was gone'); assert.match(await page.textContent('[data-do=start]'), /^Press again/); await page.click('[data-do=start]'); assert.equal(await S('S.t < 980'), true); assert.ok((await saved()).t < 980);
+
+// Two tabs. The one that opened it last has it; the other stops, says so, and never writes over it.
+const two = await ctx.newPage(); two.setDefaultTimeout(15000); two.on('pageerror', e => problems.push(e.message)); await two.goto(base + '?test'); await two.click('[data-do=continue]');
+await until(() => has('.sheet'), 5000, 'the first tab carried on'); assert.equal(await page.textContent('.sheet h2'), 'This voyage is open in another tab'); const stop = await S('S.t'); await page.waitForTimeout(300); assert.equal(await S('S.t'), stop);
+await two.evaluate(() => { const { G } = headcount; G.S.stats.met = 20; while (G.S.t < 1440 + 600) { Object.assign(G.S.me, { food: 90, rest: 90, hidden: true }); G.S.count = 0; headcount.tick(G, 10); G.scene = null; G.S.audit = false; } }); await two.click('[data-do=menu]'); await two.click('.sheet [data-do=home]');
+const late = await saved(); assert.equal(late.stats.met, 20); await page.evaluate(() => { dispatchEvent(new Event('pagehide')); }); assert.deepEqual(await saved(), late, 'the older tab wrote over it'); await page.click('[data-do=home]'); assert.deepEqual(await saved(), late); assert.match(await page.textContent('[data-do=continue]'), /day 2/);
+// Without the word from the browser that another tab has it, the next save finds out.
+await two.click('[data-do=continue]'); await two.evaluate(() => { window.addEventListener('storage', e => e.stopImmediatePropagation(), true); const k = JSON.parse(localStorage.getItem('head-count.v1')); localStorage.setItem('head-count.v1', JSON.stringify({ ...k, tab: 'another' })); dispatchEvent(new Event('pagehide')); }); assert.equal(await two.textContent('.sheet h2'), 'This voyage is open in another tab');
+// Carry on here, and it's the later one, in this tab now.
+await two.click('.sheet [data-do=continue]'); assert.equal(await S('S.stats.met', two), 20); assert.equal(await has('.sheet', two), false);
+// Every postcard is kept, whichever tab it came from, and a voyage finished in one can't come back from the other.
+await page.reload(); await page.click('[data-do=continue]'); await until(() => has('.sheet', two), 5000, 'the second tab carried on'); await two.click('.sheet [data-do=continue]'); await until(() => has('.sheet'), 5000, 'the first tab carried on'); await two.evaluate(() => { headcount.end(headcount.G, 'family'); }); await until(() => has('.post', two), 5000, 'no ending');
+assert.equal(await page.textContent('.sheet h2'), 'This voyage is open in another tab'); await page.click('.sheet [data-do=continue]'); assert.equal(await has('[data-do=continue]'), false, 'it came back'); assert.equal(await saved(), null);
+await page.click('[data-do=new]'); await page.click('[data-do=start]'); await page.click('[data-do=menu]'); await page.click('.sheet [data-do=sound]'); assert.deepEqual((await prefs()).found, { card: 1, family: 1 }, 'a postcard went missing'); await two.close();
+
+// A save this game can't read is left alone, and there's a new voyage to be had.
+for (const bad of ['{"S":{"v":1}}', 'not json', '{"S":{"v":1,"t":970,"days":[],"parties":[],"npc":{},"me":{}}}', '{"S":{"v":0,"t":970}}', '[]']) {
+  await page.evaluate(() => { document.querySelector('.sheet[open]')?.close(); }); await page.goto('about:blank'); await page.goto(base + '?test'); await page.evaluate(b => localStorage.setItem('head-count.v1', b), bad); await page.reload(); assert.equal(await has('[data-do=continue]'), false, bad); await page.click('[data-do=new]'); assert.equal(await page.textContent('#over'), ''); await page.click('[data-do=start]'); assert.ok(await S('S.t < 980'), bad); assert.ok((await saved()).t < 980);
+}
+// A browser that keeps nothing says so, once, and leaving says what it costs.
+const none = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }); await none.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } })); const bare = await none.newPage(); bare.setDefaultTimeout(15000); bare.on('pageerror', e => problems.push(e.message)); await bare.goto(base + '?test');
+await bare.click('[data-do=new]'); await bare.click('[data-do=start]'); assert.match(await bare.textContent('#feed'), /This browser isn’t keeping anything/); await bare.evaluate(() => { document.getElementById('feed').innerHTML = ''; dispatchEvent(new Event('pagehide')); headcount.G.S.t += 50; }); await bare.waitForTimeout(300); assert.doesNotMatch(await bare.textContent('#feed'), /isn’t keeping/); assert.equal(await has('.sheet', bare), false);
+await bare.click('[data-do=menu]'); assert.equal(await bare.textContent('.menu [data-do=home]'), 'Leave it, and lose the voyage');
+
+assert.deepEqual(problems, [], 'problems while playing');
+await browser.close(); server.close();
+console.log('all good');

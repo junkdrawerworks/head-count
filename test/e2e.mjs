@@ -1,7 +1,7 @@
 // Goes aboard, walks about, changes, talks, saves and comes back, and gets caught, all by pressing what's on the page:
 //   node test/e2e.mjs   (needs Playwright)
 import assert from 'node:assert/strict';
-import { phone, base, until, server } from './serve.mjs';
+import { phone, base, until, sail, server } from './serve.mjs';
 
 const { browser, page, problems } = await phone();
 await page.goto(base + '?test&seed=5');
@@ -55,11 +55,7 @@ await tap('[data-do=menu]'); await tap('[data-do=giveup]'); await tap('[data-do=
 assert.equal(await page.isVisible('[data-do=continue]'), false, 'a finished voyage was still there'); await tap('.gates [data-do=album]'); assert.equal(await page.locator('.cards li:not(.un)').count(), 1); await fits('the postcards');
 
 // The yellow box: it takes you to the room it names, puts the button first and rings it, and leaves the pressing to you.
-const scene = (o = {}) => page.evaluate(({ t = 1440 + 768, room = 'library', goal = 'letter', me = {} }) => {
-  const h = headcount, G = h.newGame({ seed: 8, voyage: 'cruise', goal }), S = G.S, r = h.rooms[room];
-  while (S.t < t) { Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: true }); S.count = 0; h.tick(G, Math.min(5, t - S.t)); G.scene = null; S.audit = false; }
-  Object.assign(S.me, { room, d: r.d, x: r.cx + 14, lane: .75, wp: [], hidden: false, food: 41, rest: 70, neat: 83, ...me }); G.out.length = 0; h.begin(G);
-}, o);
+const scene = o => sail(page, o);
 const inView = q => page.evaluate(q => { const b = document.querySelector(q)?.getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return !!b && b.top >= p.top - 1 && b.bottom <= p.bottom + 1; }, q);
 for (const how of ['box', 'arrow', 'T']) {
   await scene(); assert.match(await page.textContent('.step'), /^Go to the Lido Buffet and press “Have lunch”.*Take me there$/); assert.ok(await page.isVisible('#point'), 'the Lido is out of the picture, and no arrow');

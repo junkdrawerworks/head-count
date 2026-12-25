@@ -1,41 +1,62 @@
 // Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
 import { ROOMS, floorY } from './ship.js';
-import { newGame, restore, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayName, docked, level, nameOf, LEVELS, awake } from './world.js';
+import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayName, docked, level, nameOf, LEVELS, awake } from './world.js';
 import { won } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
 import { guide, there } from './guide.js';
-import { talk, canTalk, feeling, challenge } from './talk.js';
+import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, herePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, setupSheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, herePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: the game still plays, it just won't be here tomorrow */ } };
-const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, found: {}, ...load(PREFS) };
-const keep = () => store(PREFS, prefs);
+// Whether it worked. In a private window it may not: the game still plays, it just won't be here tomorrow.
+const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return v !== null; } catch { return false; } };
+const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, ...load(PREFS) }; prefs.found = { ...prefs.found };
+// Postcards are all that outlasts a voyage, and another tab may have some of its own: the higher count of each is kept.
+const gather = () => { const found = load(PREFS)?.found; for (const k in found) prefs.found[k] = Math.max(prefs.found[k] || 0, +found[k] || 0); };
+const keep = () => { gather(); store(PREFS, prefs); };
 
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let G = null, view = 'title', speed = 1, paused = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0;
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false;
 
 setSound(prefs.sound);
 
+// ---------- keeping the voyage ----------
+// One voyage is kept, and the tab that opened it last has it. TAB is written beside it, so a tab that's fallen behind
+// can tell, stops, and never writes over what's there. kept is whether the last save went in.
+const TAB = Math.random().toString(36).slice(2); let kept = false, away = false, told = false;
+const voyage = () => { const old = load(SAVE); return opens(old?.S) ? old.S : null; };
+function save({ claim, quiet } = {}) {
+  if (!G || view !== 'game' || G.S.over || away) return;
+  const old = claim ? null : load(SAVE);
+  if (!claim && (old ? old.tab !== TAB : kept)) { if (!quiet) elsewhere(); return; }
+  saved = G.S.t; kept = store(SAVE, { S: keepsake(G), tab: TAB });
+  if (!kept && !told) { told = true; feedLine('This browser isn’t keeping anything, so the voyage lasts until you close the page.', 'warn'); }
+}
+function elsewhere() { away = true; waiting = 0; show('away', awaySheet(voyage(), G.S)); }
+addEventListener('storage', e => {
+  if (e.key !== SAVE && e.key !== null) return;
+  if (view === 'title') { if (!sheet.open) { $('title').innerHTML = titleHTML(voyage()); five(); } } else if (!G.S.over && !away && load(SAVE)?.tab !== TAB) elsewhere();
+});
+
 // ---------- the front page ----------
+const five = () => { const s = $('title').querySelector('.strip'); if (s) s.style.transform = 'translateY(-50%)'; return s; };
 function home() {
-  if (sheet.open) sheet.close();
-  if (view === 'game' && G && !G.S.over && !G.scene) save();
-  view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
-  const old = load(SAVE); $('title').innerHTML = titleHTML(old?.S?.v === 1 ? old.S : null);
+  shut(); save({ quiet: true });
+  view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; away = false; $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
+  $('title').innerHTML = titleHTML(voyage());
   // The ship goes about its evening behind the title.
   G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }); G.S.me.food = G.S.me.rest = 100;
   while (G.S.t < 1440 + 1082) { tick(G, 15); G.S.me.food = G.S.me.rest = 100; G.scene = null; }
   V.demo = true; V.hover = V.sel = null; frameTitle();
-  setTimeout(() => { const s = $('title').querySelector('.strip'); if (s) { s.style.transform = 'translateY(-50%)'; play('click'); } }, 1100);
+  setTimeout(() => { if (five()) play('click'); }, 1100);
 }
 function frameTitle() {
   V.size(); const box = $('title').querySelector('.name'), top = box.offsetTop + box.offsetHeight + 12, tall = V.h > V.w * 1.05;
@@ -45,18 +66,18 @@ function frameTitle() {
 }
 
 function begin(S) {
-  if (sheet.open) sheet.close();
+  shut(); away = false;
   G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; unread = 0; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0;
   $('feed').innerHTML = ''; panel.scrollTop = 0;
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
-  refresh(true);
+  refresh(true); wasScene = null; save({ claim: true });
 }
-function fresh() {
+function fresh(b) {
+  const old = voyage(); if (old && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to slip aboard'; $('over').textContent = overLine(old); return; }
   const f = new FormData($('setup')); prefs.face = +f.get('face'); prefs.voyage = f.get('voyage'); prefs.goal = f.get('goal'); keep();
   const N = newGame({ seed: seed || Math.floor(Math.random() * 2 ** 31), voyage: prefs.voyage, goal: prefs.goal }); N.S.me.face = prefs.face;
-  begin(N); save(); banner('Day 1', `${START_PORT}. She sails at half past four`); play('hide');
+  begin(N); banner('Day 1', `${START_PORT}. She sails at half past four`); play('hide');
 }
-const save = () => { if (G && view === 'game' && !G.S.over) { saved = G.S.t; store(SAVE, { S: G.S }); } };
 
 // ---------- what just happened ----------
 const feedLine = (text, tone = '', n = 0) => {
@@ -76,21 +97,32 @@ function happened() {
     else if (e.type === 'tip' || e.type === 'ally') unread = 1;
     else if (e.type === 'newday') { const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
     else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; }
-    else if (e.type === 'over') { toEnd = performance.now() + 700; }
+    else if (e.type === 'over') record();
     if (HEAR[e.type]) play(HEAR[e.type]);
   }
 }
+// The voyage is over: the postcard is yours and there's nothing to carry on with, from this moment. The page about it
+// waits a breath.
+function record() {
+  const k = G.S.over.kind, tab = load(SAVE)?.tab; gather(); first = !prefs.found[k]; prefs.found[k] = (prefs.found[k] || 0) + 1; keep();
+  if (tab === TAB) store(SAVE, null); kept = false; toEnd = performance.now() + 700;
+}
 function finish() {
-  toEnd = 0; const S = G.S, k = S.over.kind, first = !prefs.found[k];
-  prefs.found[k] = (prefs.found[k] || 0) + 1; keep(); store(SAVE, null);
+  toEnd = 0; const S = G.S, k = S.over.kind;
   show('end', endSheet(G, first)); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught') play('horn');
 }
 
 // ---------- drawing the page ----------
 function show(name, html) { open = name; sheet.className = 'sheet'; sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
+// Closes it because something else is happening, so nothing follows from its being closed.
+function shut() { open = null; if (sheet.open) sheet.close(); }
 sheet.addEventListener('cancel', e => { if (open === 'end') e.preventDefault(); });
-sheet.addEventListener('close', () => { if (open === 'audit' && G) { G.S.lastAudit = G.S.t; G.S.auditNote = null; } open = null; sheet.innerHTML = ''; });
-sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end') sheet.close(); });
+sheet.addEventListener('close', () => {
+  if (sheet.open) return;                                        // another one is up already
+  const was = open; open = null; sheet.innerHTML = '';
+  if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away') home();
+});
+sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end' && open !== 'away') sheet.close(); });
 
 const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3.6v14H5zM11.4 3H15v14h-3.6z"/></svg>', play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.8 16.6 10 5 17.2z"/></svg>' };
 const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
@@ -128,10 +160,10 @@ function frame(now) {
     if (!paused && !sheet.open && !G.scene && !S.over) {
       const rate = m.asleep ? 50 : waiting > 0 ? 40 : m.busy ? Math.max(9, SPEED[speed]) : S.chase ? 1.6 : SPEED[speed], was = S.t;
       tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw;
-      if (S.t - saved > 45 && !G.scene) save();
+      if (S.t - saved > 45) save();
     }
-    if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); refresh(true); }
-    if (S.audit && !G.scene && !S.over && !sheet.open) { S.audit = false; waiting = 0; show('audit', auditSheet(G)); play('click'); }
+    if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); refresh(true); save(); }
+    if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G)); play('click'); save(); }
     if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 - V.y) * k; V.clamp(); }
   }
   if (G.out.length) happened();
@@ -157,14 +189,14 @@ function go(id) {
   if (m.asleep) { feedLine('You’re asleep. Get up first.'); return; }
   goTo(G, id); follow = true; waiting = 0; paused = false; play('tap'); refresh();
 }
-const step = next => { if (G.S.over) { G.scene = null; } else G.scene = next || null; happened(); refresh(true); };
+const step = next => { if (G.S.over) { G.scene = null; } else G.scene = next || null; happened(); refresh(true); save(); };
 const DO = {
-  new: () => show('setup', setupSheet(prefs)), start: fresh, home,
-  continue: () => { const s = load(SAVE); if (s?.S?.v === 1) { begin(restore(s.S)); banner(dayName(G.S), today(G.S).port || 'At sea'); } else home(); },
-  how: () => show('how', howSheet()), album: () => show('album', albumSheet(prefs.found)), close: () => sheet.close(),
-  menu: () => show('menu', menuSheet(prefs.sound, true)),
+  new: () => show('setup', setupSheet(prefs, voyage())), start: fresh, home: () => home(),
+  continue: () => { const S = voyage(); if (S) { begin(restore(S)); banner(dayName(S), today(S).port || 'At sea'); } else home(); },
+  how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found)); }, close: () => sheet.close(),
+  menu: () => show('menu', menuSheet(prefs.sound, true, kept)),
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
-  giveup: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to hand yourself in'; return; } sheet.close(); G.scene = null; end(G, 'caught'); },
+  giveup: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to hand yourself in'; return; } shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
   pause: () => { paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; paused = false; refresh(); },
   wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (!G.scene) show('places', placesSheet(G)); }, go: (b, arg) => { sheet.close(); go(arg); },
@@ -234,10 +266,10 @@ addEventListener('keydown', e => {
   else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; paused = false; refresh(); }
   else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 't') DO.step(); else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.scene) save(); }); addEventListener('pagehide', () => { if (G && !G.scene) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', () => save());
 new ResizeObserver(() => { if (view === 'title') frameTitle(); else V.size(); }).observe(canvas);
 guardEdges({ surfaces: [canvas] });
-if (new URLSearchParams(location.search).has('test')) window.headcount = { get G() { return G; }, V, go, refresh, begin, newGame, tick, end, evidence, challenge, rooms: ROOMS };   // for the tests and the pictures in docs/
+if (new URLSearchParams(location.search).has('test')) window.headcount = { get G() { return G; }, V, go, refresh, begin, newGame, tick, end, evidence, challenge, caught: caughtScene, rooms: ROOMS };   // for the tests and the pictures in docs/
 
 home();
 document.fonts?.ready.then(() => { V.key = ''; });

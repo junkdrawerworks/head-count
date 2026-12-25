@@ -98,7 +98,20 @@ export function newGame({ seed = 1, voyage = 'cruise', goal = 'passage' } = {}) 
   for (const id in S.npc) settle(G, id);
   return G;
 }
-export function restore(S) { return { S, P: people(S), scene: null, out: [] }; }
+// What goes in the save: S, and who was in the middle of asking you something. What you could say back is code, so the
+// question itself can't be kept.
+export const keepsake = G => ({ ...G.S, talking: G.scene?.who ? { id: G.scene.who, ask: G.scene.ask ?? 0 } : null });
+// Whether a save can be opened: it's this version's, and all there.
+export const opens = S => S?.v === 1 && Number.isFinite(S.t) && !!(S.days?.length && S.parties?.length && S.goal?.id && S.me?.bag) && ['finch', 'dragan', 'gil'].every(id => S.npc?.[id]?.plan);
+// Opens a save. Whoever was asking comes and asks again, and whoever was only talking to you gets on with their day.
+export function restore(S) {
+  const G = { S, P: people(S), scene: null, out: [] }, k = S.talking, n = k && S.npc[k.id]; delete S.talking;
+  if (!n) return G;
+  n.hold = S.t;
+  if (typeof k.ask === 'string') G.scene = caughtScene(G, k.id, k.ask);
+  else if (k.ask && n.mode !== 'report') { Object.assign(n, { mode: 'approach', since: S.t, follow: 0, challenged: Math.max(0, (n.challenged || 0) - 1) }); S.stats.close = Math.max(0, S.stats.close - 1); }   // the same question, not a second one
+  return G;
+}
 const at = (S, t, id) => { S.q.push({ t, id }); S.q.sort((a, b) => a.t - b.t); };
 
 function planDay(G, D, from = D * DAY + 240) {

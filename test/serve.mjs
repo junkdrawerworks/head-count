@@ -67,3 +67,10 @@ export async function phone() {
   page.on('request', r => { if (!r.url().startsWith(base)) problems.push('left the site: ' + r.url()); });
   return { browser, ctx, page, problems };
 }
+
+// Sails a voyage to a given minute with you kept out of everyone's way, then puts you in a room and hands you the controls.
+export const sail = (page, o = {}) => page.evaluate(({ t = 1440 + 768, room = 'library', goal = 'letter', me = {} }) => {
+  const h = headcount, G = h.newGame({ seed: 8, voyage: 'cruise', goal }), S = G.S, r = h.rooms[room];
+  while (S.t < t) { Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: true }); S.count = 0; h.tick(G, Math.min(5, t - S.t)); G.scene = null; S.audit = false; }
+  Object.assign(S.me, { room, d: r.d, x: r.cx + 14, lane: .75, wp: [], hidden: false, food: 41, rest: 70, neat: 83, ...me }); G.out.length = 0; h.begin(G);
+}, o);

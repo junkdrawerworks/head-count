@@ -4,6 +4,6 @@
   "type": "module",
   "description": "A stowaway game: 54 people on the manifest, and you make 55.",
   "scripts": {
-    "test": "node --test test/unit.test.mjs test/weekend.test.mjs test/cruise.test.mjs test/long.test.mjs test/e2e.mjs test/offline.mjs"
+    "test": "node --test test/unit.test.mjs test/weekend.test.mjs test/cruise.test.mjs test/long.test.mjs test/e2e.mjs test/saves.mjs test/offline.mjs"
   }
 }

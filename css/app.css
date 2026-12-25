@@ -137,6 +137,7 @@ canvas.drag { cursor: grabbing; }
 .close { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #e0d4e8; text-align: center; font-size: 21px; line-height: 40px; }
 .body { overflow: hidden auto; padding: 0 18px 20px; overscroll-behavior: contain; }
 .sheet > footer { padding: 12px 18px 16px; border-top: 1.5px solid var(--line); }
+.over { margin-bottom: 9px; font-weight: 600; line-height: 1.3; text-align: center; } .over:empty { margin: 0; }
 .big { display: block; width: 100%; padding: 13px 18px; border-radius: 12px; background: var(--redlite); color: #fff; font-size: 18px; font-weight: 700; text-align: center; box-shadow: 0 3px 0 var(--ox); }
 .big:active { transform: translateY(3px); box-shadow: none; } .big.alt { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line), 0 3px 0 var(--line); }
 @media (hover: hover) { .big:hover { background: #c5381f; } .big.alt:hover { background: #f4ecf8; } }
