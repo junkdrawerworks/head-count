@@ -17,6 +17,10 @@ await tap('[data-do=new]'); await fits('the first form');
 await tap('label:has([name=face][value="3"])'); await tap('label:has([name=goal][value=letter])'); await tap('[data-do=start]');
 assert.deepEqual(await S('[S.me.face, S.voyage, S.goal.id, S.me.room]'), [3, 'weekend', 'letter', 'bag']);
 await fits('the game');
+// The first voyage has a tour in the yellow box. It's still there after a reload, and still counting.
+const tourAt = async () => (await page.textContent('#panel')).match(/First voyage, (\d) of 6/)?.[1] ?? null; assert.equal(await tourAt(), '1'); assert.ok(await page.isVisible('.step .idea'));
+await page.evaluate(() => { const { G } = headcount; G.S.flags.trunk = 4; headcount.refresh(true); }); assert.equal(await tourAt(), '2'); await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); assert.equal(await tourAt(), '2', 'the tour was lost, or started again');
+await page.evaluate(() => { headcount.G.S.flags.trunk = 0; headcount.refresh(true); }); assert.equal(await tourAt(), null, 'an idea you’ve had came round again');
 
 // What you're doing stays on one line whatever it is and however small the phone, and opens the page that says more.
 for (const [width, height] of [[390, 844], [360, 640], [844, 390], [1280, 800]]) {
@@ -61,7 +65,7 @@ for (const [width, height] of [[390, 844], [390, 664], [360, 640], [844, 390]]) 
 await page.setViewportSize({ width: 390, height: 844 });
 // Escape puts the postcard away, and there's no ship behind it: it's the front page, whichever way you leave.
 await page.keyboard.press('Escape'); await until(() => page.isVisible('#title [data-do=new]'), 1000, 'Escape on the ending didn’t reach the front page'); assert.equal(await page.isVisible('[data-do=continue]'), false); await sail(page, { goal: 'passage' }); await page.evaluate(() => headcount.end(headcount.G, 'caught')); await until(() => page.isVisible('.post'), 5000, 'no second ending'); await settle(); await tap('.sheet [data-do=home]');
-assert.equal(await page.isVisible('[data-do=continue]'), false, 'a finished voyage was still there'); await tap('.gates [data-do=album]'); assert.equal(await page.locator('.cards li:not(.un)').count(), 1); await fits('the postcards');
+assert.equal(await page.isVisible('[data-do=continue]'), false, 'a finished voyage was still there'); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('head-count.prefs')).seen.tour), 1); await tap('.gates [data-do=album]'); assert.equal(await page.locator('.cards li:not(.un)').count(), 1); await fits('the postcards');
 
 // The yellow box: it takes you to the room it names, puts the button first and rings it, and leaves the pressing to you.
 const scene = o => sail(page, o);
@@ -138,6 +142,15 @@ await comes(); await settle(); assert.ok(await page.evaluate(() => document.acti
 const small = where => page.evaluate(() => [...document.querySelectorAll('button, a')].filter(b => b.offsetParent && !b.closest('[hidden]') && b.id !== 'aim').map(b => { const r = b.getBoundingClientRect(), a = getComputedStyle(b, '::after'), g = a.content !== 'none' && a.position === 'absolute' ? -(parseFloat(a.top) || 0) - (parseFloat(a.bottom) || 0) : 0; return [b.textContent.trim().slice(0, 20) || b.getAttribute('aria-label'), Math.round(r.height + Math.max(0, g))]; }).filter(([n, h]) => h < 44)).then(l => assert.deepEqual(l, [], `too small to press, ${where}`));
 for (const width of [390, 360]) { await page.setViewportSize({ width, height: 740 }); await scene({ room: 'lido', t: 1440 + 760 }); await page.waitForTimeout(100); await small(`in the Lido, ${width} wide`); await tap('[data-do=notebook]'); await small(`in the notebook, ${width} wide`); await tap('.close'); }
 await page.setViewportSize({ width: 390, height: 844 });
+
+// Skipping the tour ends it for good, and so does starting a second voyage. Neither the clock nor any button waits for it.
+const aboard = async () => { await tap('[data-do=new]'); await tap('[data-do=start]'); if (await page.isVisible('[data-do=start]')) await tap('[data-do=start]'); await until(() => page.isVisible('.step'), 3000, 'never got aboard'); };
+for (const how of ['skipped', 'left alone']) {
+  await page.evaluate(() => localStorage.clear()); await page.reload(); await page.evaluate(() => localStorage.clear()); await aboard(); assert.equal(await tourAt(), '1', how); const t = await S('S.t'); await wait(`S.t > ${t}`, 'the tour stopped the clock'); assert.equal(await page.locator('.act:disabled').count(), 0);
+  if (how === 'skipped') { await tap('[data-do=skip]'); assert.equal(await tourAt(), null); assert.ok(await page.isVisible('.step')); }
+  await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); assert.equal(await tourAt(), how === 'skipped' ? null : '1', how);
+  await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await aboard(); assert.equal(await tourAt(), null, `${how}: a second voyage had a tour`);
+}
 
 assert.deepEqual(problems, [], 'problems while playing');
 await browser.close(); server.close();

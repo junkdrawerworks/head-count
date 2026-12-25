@@ -364,5 +364,18 @@ export function guide(G) {
 }
 // Whether you're where the box wants you, so that all that's left is the button.
 export const there = (G, s) => { const { me, npc } = G.S; return s.who ? canTalk(G, s.who) || !!me.room && npc[s.who].room === me.room : !s.room || me.room === s.room || me.at === s.room; };
+// The first voyage's tour: six ideas, each hung on the first of the box's own steps that needs it. S.tour is the ones
+// you've had so far, in order, and it's only there on a first voyage. An idea shows until the box moves on to the next.
+export const TOUR = {
+  shirt: 'People judge you by your clothes. Look as if you belong, and fewer of them wonder.', drill: 'An empty room is a safe one. There’s nobody in it to ask who you are.',
+  key: 'Keys, names and gossip are lying about all over the ship. Take what you need while nobody can see you.', eat: 'The whole ship keeps to a timetable, and so do the people. It’s in the Notebook, under Today.',
+  talk: 'Find out what somebody likes, and talk about that. Friends will say you’re with them.', sleep: 'Nobody can question somebody they can’t see. Sleep out of sight, or behind a door.',
+};
+const LESSON = { drill: 'key', papers: 'key', eat: 'eat', food: 'eat', dinner: 'eat', meet: 'talk', friend: 'talk', night: 'sleep', sleep: 'sleep' };
+export function tour(G, s) {
+  const had = G.S.tour, k = s.id === 'first' ? s.wait ? 'drill' : 'shirt' : s.id === 'goal' && (s.who || s.some) ? 'talk' : LESSON[s.id], i = had && k ? had.indexOf(k) : -1;
+  if (!had || !k || s.hot || i >= 0 && i < had.length - 1) return null;
+  return { k, fresh: i < 0, n: k === 'sleep' ? 6 : i < 0 ? had.length + 1 : i + 1, idea: TOUR[k] };
+}
 // The same in one line, for the simulated players and the tests.
 export const advice = G => { const s = guide(G); return `${s.do} ${s.why}`.trim(); };

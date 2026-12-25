@@ -6,7 +6,8 @@ import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson } from '../js/goals.js';
-import { advice, guide, fits } from '../js/guide.js';
+import { advice, guide, fits, tour, TOUR } from '../js/guide.js';
+import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { nameOf, tag } from '../js/world.js';
@@ -265,6 +266,18 @@ test('getting caught says who, where and why, what gave you away, and one thing 
 test('a passenger you haven’t met is a man or a woman, and the crew go by their jobs', () => {
   const G = fresh({ voyage: 'cruise' }); for (const id in G.P) { const p = G.P[id], s = nameOf(G, id); assert.match(s, /^The [a-z]/); assert.ok(p.crew || tag(G, id) === p.d); assert.ok(!/,/.test(s), s); G.S.npc[id].know.name = 1; assert.equal(nameOf(G, id), p.n); }
   assert.ok(!Object.values(G.P).some(p => p.role && /nights/.test(nameOf(fresh(), p.id))));
+});
+
+test('the first voyage has a tour of six ideas on the box’s own steps, one at a time, and it’s over the first night', () => {
+  for (const goal of ['passage', 'letter', 'ring', 'log']) for (const seed of [3, 21]) {
+    let t = null, at = 0; const shown = [], check = G => { const S = G.S; if (!t) t = S.tour = []; if (!S.tour) return; if (S.me.asleep && S.tour.includes('sleep') || S.t > 1440 + 240) { delete S.tour; at = S.t; return; }
+      if (G.scene || S.me.busy || S.me.asleep) return; const s = guide(G), was = JSON.stringify(s), l = tour(G, s); assert.equal(JSON.stringify(s), was); if (!l) { assert.ok(!/First voyage/.test(herePanel(G, {}))); return; }
+      const html = herePanel(G, {}); assert.ok(html.includes(`First voyage, ${l.n} of 6`) && html.includes('Skip the tour') && html.includes(TOUR[l.k])); if (l.fresh) { S.tour.push(l.k); shown.push([l.k, l.n]); } };
+    play({ seed, voyage: 'weekend', goal, style: 'box', check });
+    assert.deepEqual(shown.slice(0, 3), [['shirt', 1], ['drill', 2], ['key', 3]], `${goal} ${seed}`); assert.equal(new Set(shown.map(s => s[0])).size, shown.length); assert.deepEqual(shown.at(-1), ['sleep', 6]); if (goal !== 'log') assert.equal(shown.length, 6, `${goal} ${seed}: ${shown}`); assert.ok(at > 0 && at < 1440 + 241, 'it went on after the first night');
+  }
+  const G = fresh(); assert.equal(tour(G, guide(G)), null); assert.doesNotMatch(herePanel(G, {}), /First voyage/);
+  for (const s of Object.values(TOUR)) assert.ok(s.length < 105 && /^[A-Z].*\.$/.test(s), s);
 });
 
 test('the day has one number everywhere, and the small hours belong to the night before', () => {

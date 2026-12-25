@@ -4,7 +4,7 @@ import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy
 import { won } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
-import { guide, there } from './guide.js';
+import { guide, there, tour } from './guide.js';
 import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { play, setSound, wakeSound, ambience, piano } from './sound.js';
@@ -76,6 +76,7 @@ function fresh(b) {
   const old = voyage(); if (old && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to slip aboard'; $('over').textContent = overLine(old); return; }
   const f = new FormData($('setup')); prefs.face = +f.get('face'); prefs.voyage = f.get('voyage'); prefs.goal = f.get('goal'); keep();
   const N = newGame({ seed: seed || Math.floor(Math.random() * 2 ** 31), voyage: prefs.voyage, goal: prefs.goal }); N.S.me.face = prefs.face;
+  if (!prefs.seen.tour && !Object.keys(prefs.found).length) N.S.tour = []; prefs.seen.tour = 1; keep();      // the first voyage has a tour, and only the first
   begin(N); banner('Day 1', `${START_PORT}. She sails at half past four`); play('hide');
 }
 
@@ -97,7 +98,7 @@ function happened() {
     else if (e.type === 'count') { play('click'); if (e.text) feedLine(e.text, '', e.n); }
     else if (e.type === 'bells') waiting = 0;
     else if (e.type === 'tip' || e.type === 'ally') unread = 1;
-    else if (e.type === 'newday') { const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
+    else if (e.type === 'newday') { delete S.tour; const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
     else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; }
     else if (e.type === 'over') record();
     if (HEAR[e.type]) play(HEAR[e.type]);
@@ -145,6 +146,7 @@ function refresh(force) {
   text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep || !!G.scene;
   // Where the box is pointing. If it said to wait, waiting stops as soon as it has something better.
   const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (waiting > 0 && idle && s.do && !s.wait) waiting = 0;
+  const idea = tour(G, s); if (idea?.fresh) S.tour.push(idea.k); if (m.asleep && S.tour?.includes('sleep')) delete S.tour;      // one idea at a time, and the first night's the end of it
   $('wait').classList.toggle('next', !!s.wait && !(waiting > 0));
   $('unread').hidden = !unread;
   const [sx, sy] = V.toScreen(m.x, floorY(m.d) - 20); $('findme').hidden = sx > -10 && sy > -10 && sx < V.w + 10 && sy < V.h + 10;
@@ -220,6 +222,7 @@ const DO = {
     if (s.tab) { tab = s.tab; show('notebook', notebook(G, tab)); return; }
     const b = s.wait ? $('wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
   },
+  skip: () => { delete G.S.tour; refresh(true); save(); },
   why: () => { tab = 'why'; show('notebook', notebook(G, tab)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
   talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o && !o.off || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },

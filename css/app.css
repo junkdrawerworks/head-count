@@ -81,8 +81,11 @@ canvas.drag { cursor: grabbing; }
 .panel h3, .sheet h3 { margin: 15px 0 6px; font-size: 14px; font-weight: 700; color: var(--mute); }
 .state { margin-top: 2px; color: var(--ink2); font-size: 15px; }
 .state.seen { color: var(--red); font-weight: 600; }
+.tour { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 9px; font-size: 14px; font-weight: 700; color: var(--mute); } .tour + .step { margin-top: 5px; }
+.tour button { position: relative; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; } .tour button::after { content: ''; position: absolute; inset: -13px -10px -12px; }
 .step { display: block; width: 100%; margin-top: 10px; padding: 9px 12px 10px; border-radius: 10px; background: var(--brasslite); color: #42310a; font-size: 16px; font-weight: 600; line-height: 1.28; text-align: left; box-shadow: inset 0 0 0 1.5px #d9b75c, 0 2px 0 #d9b75c; }
 .step small { display: block; margin-top: 3px; font-size: 14px; font-weight: 500; line-height: 1.3; }
+.step .idea { margin-top: 6px; padding-top: 6px; border-top: 1.5px solid #d9b75c; font-weight: 600; }
 .step b { display: inline-block; margin-top: 7px; padding: 6px 13px 7px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 700; } .step b.going { background: none; padding: 0; color: inherit; }
 .step.hot { background: #fbe0d6; color: #6b1a10; box-shadow: inset 0 0 0 1.5px var(--red), 0 2px 0 var(--red); }
 .step:active { transform: translateY(2px); box-shadow: inset 0 0 0 1.5px #d9b75c; } .step.hot:active { box-shadow: inset 0 0 0 1.5px var(--red); }

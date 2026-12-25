@@ -5,7 +5,7 @@ import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG } from './acts.js';
-import { guide, there } from './guide.js';
+import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
 import { canTalk, feeling, oddsWord } from './talk.js';
 
@@ -72,7 +72,8 @@ const odds = p => p === undefined ? '' : `<em class="o${p >= .7 ? 3 : p >= .5 ? 
 // The yellow box. Pressing it takes you there, or shows you the button once you're there. It never presses that for you.
 function stepBox(G, s) {
   const me = G.S.me, on = there(G, s), go = on ? s.tab ? 'Open the Notebook' : s.who ? 'Show me who' : s.use !== undefined || s.act === 'eatitem' ? 'Show me' : '' : me.goal === s.room && me.wp.length ? 'On your way' : 'Take me there';
-  return `<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}</button>`;
+  const t = tour(G, s), head = t ? `<div class="tour"><span>First voyage, ${t.n} of 6</span><button type="button" data-do="skip">Skip the tour</button></div>` : '';
+  return `${head}<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}${t ? `<small class="idea">${esc(t.idea)}</small>` : ''}</button>`;
 }
 export function herePanel(G, ui) {
   const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), first = (a, is) => a.sort((x, y) => is(y) - is(x)), nextAct = a => a.id === s.act && a.arg === s.arg;
