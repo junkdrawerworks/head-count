@@ -12,7 +12,7 @@ import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
 import { deal } from '../js/rng.js';
-import { nameOf, tag, stopBusy, keepsake, nailed, awake, clock } from '../js/world.js';
+import { nameOf, tag, stopBusy, keepsake, nailed, awake, clock, LEVELS } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
@@ -1208,6 +1208,10 @@ test('a room says when it’s crew only, shut, or has a tray outside, before you
   { let G = at('lobby', 15, {}, ['bea']); assert.equal(shutLine(G), 'Nobody’s on the desk. Bea’s on it from 18:15 until 22:00.'); G = at('lobby', 15, { id: { n: 'x', cabin: G0.S.noshow.cabin } }); assert.equal(shutLine(G), ''); G = at('lobby', 19); Object.assign(G.S.npc.bea, { room: 'lobby', what: 'desk' }); assert.equal(shutLine(G), ''); for (const [d, h] of [[3, 23], [4, 7]]) { G = at('lobby', 0, {}, ['bea']); G.S.t = d * 1440 + h * 60; assert.equal(shutLine(G), 'Nobody’s on the desk.'); } }
   // The list again: what's on, until when, unless you've had it; and trays.
   { const G = at('library', 13), S = G.S; assert.match(tile(G, 'lido'), /^Lunch until 14:30/); S.used.buffetlunch = 1; assert.doesNotMatch(tile(G, 'lido'), /Lunch/); S.t = 1440 + 11 * 60; delete S.used.buffetlunch; assert.doesNotMatch(tile(G, 'lido'), /until/); S.trays = { 303: 'Half a sandwich' }; assert.match(tile(G, 'c303'), /[Tt]ray outside/); assert.doesNotMatch(tile(G, 'c304'), /tray/i); }
+});
+
+test('advice that turns on how sure the purser is says it in the words under the clock', () => {
+  const calm = LEVELS[0].n[0].toLowerCase() + LEVELS[0].n.slice(1); for (const k of ['cart', 'porter']) assert.ok(next({ k }).endsWith(` while ${calm}`), next({ k }));
 });
 
 test('small lines agree with what’s on the screen: Keith, sleeping where you can be seen or in a wardrobe, and grime', () => {

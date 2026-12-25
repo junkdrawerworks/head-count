@@ -29,7 +29,7 @@ const ODD = {
   took: both('They saw you take something.', 'wait until nobody’s watching'),
   camera: both('They heard your camera.', 'wait until the room’s empty'),
   papers: both('They saw you at the purser’s papers.', 'wait until the office is empty'),
-  cart: both('They caught you at their cart.', 'try it while nobody suspects you'),
+  cart: both('They caught you at their cart.', 'try it while the count looks right'),
   locker: both('They caught you at the locker.', 'wait until there’s nobody else in the Spa'),
   search: ['They’re searching the room you’re in.', 'They were searching the room you were in.', 'be hidden before they get there'],
   found: both('They found you hiding.', 'hide somewhere different each time'),
@@ -44,7 +44,7 @@ const ODD = {
   buffet: ['They’re checking cards at the buffet today.', 'They were checking cards at the buffet.', 'take something away with you instead of sitting down'],
   dinner: ['The waiter knows every table, and you aren’t at one.', 'The waiter knew every table, and you weren’t at one.', 'get yourself invited first'],
   muster: ['Everyone’s being counted.', 'Everyone was being counted.', 'be hidden before the muster starts'],
-  porter: both('The bosun knows who his porters are.', 'do it while nobody suspects you'),
+  porter: both('The bosun knows who his porters are.', 'do it while the count looks right'),
 };
 export const KEYS = Object.keys(ODD);
 const words = (o, then) => { const w = ODD[o?.k] || ODD.placed, f = OUTFITS[o?.out] || OUTFITS.casual; return typeof w === 'function' ? w({ in: o.at ? inThe(o.at) : `in ${then ? 'that' : 'this'} passage`, a: f.a, crew: f.k === 'crew' }) : w; };
