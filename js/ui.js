@@ -59,12 +59,17 @@ export const around = G => {
 
 // The same people in the order they were in, so that a row isn't somebody else's by the time your thumb gets to it.
 // Newcomers go at the end. Only somebody who starts coming over, or goes to report you, moves to the top.
-export const steady = (was, now, urgent) => { const ids = [...was.filter(id => now.includes(id)), ...now.filter(id => !was.includes(id))]; return [...ids.filter(urgent), ...ids.filter(id => !urgent(id))]; };
+// up is whoever's under the yellow box instead, and had is who that was a moment ago. If up had a place in the list it's kept
+// for them, and had takes it if they've none of their own, so nobody else moves.
+export const steady = (was, now, urgent, up, had) => {
+  const old = up !== had && was.includes(up) && now.includes(had) && !was.includes(had) ? was.map(id => id === up ? had : id) : was, here = now.filter(id => id !== up || old.includes(id));
+  const ids = [...old.filter(id => here.includes(id)), ...here.filter(id => !old.includes(id))], top = id => id !== up && urgent(id); return [...ids.filter(top), ...ids.filter(id => !top(id))];
+};
 
-// next is what the yellow box means, and leaving is what you've been asked about leaving behind.
-function bagList(G, next, leaving) {
+// up is what's under the yellow box instead, and leaving is what you've been asked about leaving behind.
+function bagList(G, up, leaving) {
   const S = G.S, me = S.me, use = b => b.k === 'food' ? 'Eat' : b.k === 'outfit' ? 'Wear' : '', label = b => { const l = b.k === 'lost' && S.lost.find(l => l.id === b.id && l.asked); return l ? `${G.P[l.who].n}’s ${lostThing(l.id).bare}` : b.n; };      // whose it is, if they've told you
-  const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : b.k === 'letter' ? `<button type="button" data-do="why"><em>Read</em> ${esc(b.n)}</button>` : `<span>${esc(label(b))}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x${b === leaving ? ' sure' : ''}" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind${b === leaving ? '? Press again to do it' : ''}">${b === leaving ? 'Leave it behind?' : '×'}</button>`}</li>`).join('');
+  const items = me.bag.map((b, i) => i === up ? '' : `<li data-n="${i}">${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : b.k === 'letter' ? `<button type="button" data-do="why"><em>Read</em> ${esc(b.n)}</button>` : `<span>${esc(label(b))}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x${b === leaving ? ' sure' : ''}" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind${b === leaving ? '? Press again to do it' : ''}">${b === leaving ? 'Leave it behind?' : '×'}</button>`}</li>`).join('');
   // What you came for, and what your grandmother gave you to find it by, are on you, not in the bag: they take up no room, and
   // you can't leave them behind.
   const g = S.goal, shots = g.id === 'log' ? Object.values(g.shots).filter(Boolean).length : 0, chip = t => `<li class="kept"><button type="button" data-do="why">${t}</button></li>`;
@@ -74,12 +79,13 @@ function bagList(G, next, leaving) {
 
 // How likely something is to come off, in a word.
 const odds = p => p === undefined ? '' : `<em class="o${p >= .7 ? 3 : p >= .5 ? 2 : p >= .32 ? 1 : 0}">${oddsWord(p)}</em>`;
-// The yellow box. Pressing it takes you there, or shows you the button once you're there. It never presses that for you.
-function stepBox(G, s, ticked) {
-  const me = G.S.me, on = there(G, s), go = on ? s.tab ? 'Open the Notebook' : s.who ? 'Show me who' : s.use !== undefined || s.act === 'eatitem' ? 'Show me' : '' : me.goal === s.room && me.wp.length ? 'On your way' : 'Take me there';
+// The yellow box, and straight under it whatever it names: the person, the button or the thing in your bag. Pressing the box
+// takes you there, or points at that once you're there. It never presses it for you.
+function stepBox(G, s, named, ticked) {
+  const me = G.S.me, on = there(G, s), go = on ? s.tab ? 'Open the Notebook' : '' : me.goal === s.room && me.wp.length ? 'On your way' : 'Take me there';
   // The tour's line stays up between one idea and the next. ticked is the one you've just done with, for a moment.
   const t = tour(G, s), idea = !ticked && t?.idea, head = t ? `<div class="tour"><span>${ticked ? `Done: ${ticked} of 6` : t.k ? `First voyage, ${t.n} of 6` : t.done ? `First voyage, ${t.done} of 6 done` : 'First voyage'}</span><button type="button" data-do="skip">Skip the tour</button></div>` : '';
-  return `${head}<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}${idea ? `<small class="idea">${esc(idea)}</small>` : ''}${G.S.waits ? '<small class="starts">The clock starts when you do.</small>' : ''}</button>`;
+  return `${head}<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}${G.S.waits ? '<small class="starts">The clock starts when you do.</small>' : ''}</button>${named ? `<div class="named">${named}</div>` : ''}${idea ? `<p class="idea">${esc(idea)}</p>` : ''}`;
 }
 // Asleep: when you'll wake, and the one thing worth getting up for.
 function sleeping(G) {
@@ -100,21 +106,25 @@ export function backPanel(G) {
   const next = me.asleep ? sleeping(G)[1] : s.do;
   return `<h2>${esc(dayAndTime(S))}</h2>${S.chase ? '<p class="state seen">Security is after you.</p>' : ''}<p class="state">${esc(now.filter(Boolean).join(' '))}</p><p class="state what">${esc(goalLine(G))}.</p>${next ? `<p class="lesson${s.hot ? ' hot' : ''}">${esc(next)}</p>` : ''}<button type="button" class="big" data-do="resume">Carry on</button>`;
 }
+// Whoever the box is telling you to talk to, if they're here.
+export const namedHere = (G, s) => s.who && there(G, s) && around(G).includes(s.who) ? s.who : null;
 // data-live marks the few words that change from one minute to the next: app.js changes those where they are, and leaves
 // the rest of the panel alone.
 export function herePanel(G, ui) {
-  const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), first = (a, is) => a.sort((x, y) => is(y) - is(x)), nextAct = a => a.id === s.act && a.arg === s.arg && there(G, s);
-  const folk = ui.folk || first(around(G), id => id === s.who), acts = first(actsHere(G), nextAct);
+  const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), up = namedHere(G, s), bag = up ? undefined : s.use ?? (s.act === 'eatitem' ? s.arg : undefined);
+  const folk = ui.folk || around(G).filter(id => id !== up), all = actsHere(G), next = !up && bag === undefined && s.do && there(G, s) && all.find(a => a.id === s.act && a.arg === s.arg), acts = all.filter(a => a !== next);
+  const actRow = a => `<button type="button" class="act${a === next ? ' next' : ''}" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}><span>${esc(a.label)}${a.cost && (ui.counted ?? S.ledger.length) ? ` <b title="What it adds to the purser’s count">+${a.cost}</b>` : ''}</span><small data-live="${a.id}${a.arg ?? ''}">${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`;
+  const item = me.bag[bag], named = up ? personRow(G, up, true) : item ? `<button type="button" class="act next" data-do="use" data-arg="${bag}"><span>${item.k === 'food' ? 'Eat' : 'Wear'} ${esc(item.n)}</span><small>From your bag</small></button>` : next ? actRow(next) : '';
   const no = me.wp.length || me.busy || me.asleep || me.hidden ? '' : shut(G);
   let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}" data-live="seen">${esc(st)}</p>${no ? `<p class="state">${esc(no)}</p>` : ''}`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><p>${esc(sleeping(G)[0])}</p><button type="button" class="act" data-do="getup">Get up</button>${sleeping(G)[1] ? `<p>${esc(sleeping(G)[1])}</p>` : ''}</div>`;
-  else h += stepBox(G, s, ui.ticked);
+  else h += stepBox(G, s, named, ui.ticked);
   if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked. ${ROOMS[me.at].num ? 'You’d need a pass key, or their card.' : `An officer’s key ring opens it. ${S.tips.includes('sauna') ? 'Staff Captain Vane leaves his in the Spa from about 17:15 to 18:00.' : 'Officers carry them.'}`}</p>`;
-  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act${nextAct(a) ? ' next' : ''}" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}><span>${esc(a.label)}${a.cost && (ui.counted ?? S.ledger.length) ? ` <b title="What it adds to the purser’s count">+${a.cost}</b>` : ''}</span><small data-live="${a.id}${a.arg ?? ''}">${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;
-  // The first six, and whoever the yellow box means if they're further down than that.
-  if (folk.length && !me.asleep) { const some = folk.filter((id, i) => ui.allFolk || i < 6 || id === s.who); h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${some.map(id => personRow(G, id, id === s.who)).join('')}${folk.length > some.length ? `<button data-live="more" type="button" class="more" data-do="allfolk" aria-label="and ${plural(folk.length - some.length, 'more person', 'more people')}">and ${folk.length - some.length} more</button>` : ''}</div>`; }
-  return h + bagList(G, s.use ?? (s.act === 'eatitem' ? s.arg : undefined), ui.leaving);
+  if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(actRow).join('')}</div>`;
+  // The first six. Somebody who was in the list and is under the box now keeps their place in it.
+  if (folk.length && !me.asleep) { const some = folk.filter((id, i) => ui.allFolk || i < 6), left = folk.filter(id => id !== up && !some.includes(id)).length; h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${some.map(id => id === up ? `<div class="gap" aria-hidden="true">${esc(tag(G, id))}<small>Under the yellow box</small></div>` : personRow(G, id)).join('')}${left ? `<button data-live="more" type="button" class="more" data-do="allfolk" aria-label="and ${plural(left, 'more person', 'more people')}">and ${left} more</button>` : ''}</div>`; }
+  return h + bagList(G, bag, ui.leaving);
 }
 
 // You said the right thing.

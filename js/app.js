@@ -9,7 +9,7 @@ import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, around, steady, herePanel, backPanel, leavePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -24,7 +24,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, news = { tabs: [], tips: [] };      // news: the pages of the Notebook with something you haven't seen, and which tips are new
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false, asked = 0, flash = null, ticked = null, begun = 0;      // flash: what's just gone in your bag
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, lifted = 0, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false, asked = 0, flash = null, ticked = null, begun = 0;      // flash: what's just gone in your bag
 
 setSound(prefs.sound);
 
@@ -196,9 +196,9 @@ function refresh(force) {
   $('wait').classList.toggle('next', !!s.wait && !(waiting > 0));
   $('unread').hidden = !news.tabs.length;
   const [sx, sy] = V.toScreen(m.x, floorY(m.d) - 20); $('findme').hidden = sx > -10 && sy > -10 && sx < V.w + 10 && sy < V.h + 10;
-  if (held && !force) return;                                  // don't move a button that's being pressed
+  if ((held || performance.now() < lifted) && !force) return;      // don't move a button that's being pressed, or has just been, in case you're about to press it again
   // The people here keep the order they were in when you came in.
-  const at = m.room || m.at || ''; if (row.G !== G || row.at !== at) row = { G, at, ids: s.who ? [s.who] : [] }; if (!G.scene) row.ids = steady(row.ids, around(G), id => !!S.npc[id].mode);
+  const at = m.room || m.at || ''; if (row.G !== G || row.at !== at) row = { G, at, ids: [] }; if (!G.scene) { const up = namedHere(G, s); row.ids = steady(row.ids, around(G), id => !!S.npc[id].mode, up, row.up); row.up = up; }
   const html = V.leave ? leavePanel(G) : G.scene ? scenePanel(G) : back ? backPanel(G) : herePanel(G, { counted: !!prefs.seen.count || S.ledger.length, allFolk, folk: row.ids, leaving: leaving?.it, ticked: performance.now() < ticked?.till && ticked.n }), sig = html.replace(/--v:\d+/g, '').replace(LIVE, '<$2>');
   if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); inPlace(html); return; }
   shown = sig; const on = document.activeElement, had = panel.contains(on) ? on : null;
@@ -210,7 +210,7 @@ function refresh(force) {
 // Whatever's just gone in the bag lights up once, however often the panel's drawn again meanwhile.
 function light() {
   const at = flash ? performance.now() - flash.from : 0; if (!flash || at > 1400) { flash = null; return; }
-  const li = panel.querySelectorAll('.bag li:not(.kept)')[G.S.me.bag.indexOf(flash.item)]; for (const e of li ? [li, li.firstElementChild] : []) e.animate([{ background: '#ffd35c' }, { background: '#ffd35c', offset: .4 }, {}], 1400).currentTime = at;
+  const i = G.S.me.bag.indexOf(flash.item), li = panel.querySelector(`.bag [data-n="${i}"], .named [data-do="use"][data-arg="${i}"]`); for (const e of li ? [li, li.firstElementChild] : []) e.animate([{ background: '#ffd35c' }, { background: '#ffd35c', offset: .4 }, {}], 1400).currentTime = at;
 }
 // The bottom edge fades while there's more to scroll to.
 const more = () => panel.classList.toggle('below', panel.scrollHeight - panel.scrollTop - panel.clientHeight > 10); panel.addEventListener('scroll', more, { passive: true });
@@ -271,7 +271,7 @@ function go(id) {
   const m = G.S.me;
   if (G.scene || G.S.over) return;
   if (m.asleep) { feedLine('You’re asleep. Get up first.'); return; }
-  goTo(G, id); follow = true; waiting = 0; paused = false; play('tap'); refresh();
+  goTo(G, id); follow = true; waiting = 0; paused = false; play('tap'); refresh(true);
 }
 // Opens the Notebook at a page, which is then a page you've seen. With something new in it, that's the page the button opens.
 const book = t => { tab = t; news.tabs = news.tabs.filter(x => x !== t); show('notebook', notebook(G, tab, folded, news)); };
@@ -321,7 +321,7 @@ addEventListener('keydown', e => { if (e.key === 'Tab') keys = true; if (e.repea
 addEventListener('pointerdown', () => { keys = false; }, true);
 document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (e.detail) { if (b && !b.closest('.sheet')) b.blur(); } else keys = true; if (b && !b.disabled && !(V.leave && toEnd) && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
 panel.addEventListener('pointerdown', () => { held = true; }); addEventListener('pointerdown', () => { if (performance.now() < quiet) early = true; });
-for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = early = false; }, 60));
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { if (held) lifted = performance.now() + 350; setTimeout(() => { held = early = false; }, 60); });
 
 // ---------- fingers on the ship ----------
 const fingers = new Map(); let pinch = 0, moved = 0, downAt = 0, from = [0, 0], holding = false;

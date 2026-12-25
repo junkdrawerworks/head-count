@@ -94,7 +94,7 @@ const quiet = G => { const S = G.S, n = r => upIn(G, r).reduce((k, id) => k + (G
 const PRIVATE = ['library', 'theatre', 'spa', 'gym', 'linen3', 'linen2', 'bag', 'stores', 'laundry'];
 function wear(G, ok, why) {
   const S = G.S, i = S.me.bag.findIndex(b => b.k === 'outfit' && ok(b.o)); if (i < 0) return null;
-  const press = `press “Wear ${S.me.bag[i].n}”, in your bag.`, seen = watchers(G).length;
+  const press = `press “Wear ${S.me.bag[i].n}”, from your bag.`, seen = watchers(G).length;
   if (!seen) return { use: i, do: cap(press), why };
   const rooms = PRIVATE.filter(r => r !== S.me.room && empty(G, r)); if (!rooms.length) return null;
   const room = near(G, rooms); return { room, do: `Go to ${the(room)}, where nobody can see you, and ${press}`, why };
@@ -127,7 +127,7 @@ function leave(G) {
 
 // ---------- food, sleep and soap ----------
 const falls = (S, bar) => `If ${bar} runs out you collapse${S.flags.collapsed ? '. Collapse again and they’ll hand you over.' : ', and wake up in the Sick Bay with no name to give.'}`;
-function eatBag(G, why) { const i = G.S.me.bag.findIndex(b => b.k === 'food'); return i < 0 ? null : { act: 'eatitem', arg: i, do: `Press “Eat ${G.S.me.bag[i].n}”, in your bag below.`, why }; }
+function eatBag(G, why) { const i = G.S.me.bag.findIndex(b => b.k === 'food'); return i < 0 ? null : { act: 'eatitem', arg: i, do: `Press “Eat ${G.S.me.bag[i].n}”, from your bag.`, why }; }
 // The Lido, if something's on. Once they're checking cards it's safer to take it away than to sit down with it.
 function table(G, why) {
   const S = G.S, w = walk(G, 'lido'), h = hour({ t: S.t + w * .7 }), late = hour({ t: S.t + w * 1.2 }), m = MEALS.find(([, a, b]) => h >= a && late < b); if (!m) return null;

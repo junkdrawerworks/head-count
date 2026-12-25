@@ -248,8 +248,11 @@ test('she sails from one port and ends at another, and nothing calls the last po
 test('the people in a room keep their places, and only somebody on their way over moves up', () => {
   const none = () => false; assert.deepEqual(steady([], ['a', 'b', 'c'], none), ['a', 'b', 'c']); assert.deepEqual(steady(['a', 'b', 'c'], ['c', 'd', 'b', 'a'], none), ['a', 'b', 'c', 'd']);
   assert.deepEqual(steady(['a', 'b', 'c'], ['e', 'c', 'a'], none), ['a', 'c', 'e']); assert.deepEqual(steady(['a', 'b', 'c'], ['a', 'b', 'c'], id => id === 'c'), ['c', 'a', 'b']);
-  // Whoever the box means is there to be tapped, however far down the list, and nobody's counted twice.
-  const G = fresh(); skip(G, 1440 + 760); put(G, 'lido'); const s = guide(G), ids = inside(G, 'lido'); if (s.who) { const h = herePanel(G, { folk: [...ids.filter(id => id !== s.who), s.who] }); assert.match(h, /class="person[^"]* next"/); assert.equal(+h.match(/and (\d+) more/)[1], ids.length - 7); }
+  // Whoever's under the yellow box leaves their place empty if they had one. When it's somebody else's turn, they go back to it, or take the place of whoever it is now.
+  assert.deepEqual(steady([], ['a', 'b', 'c'], none, 'a', null), ['b', 'c']); assert.deepEqual(steady(['b', 'c', 'd'], ['a', 'b', 'c', 'd'], none, 'c', 'a'), ['b', 'a', 'd']); assert.deepEqual(steady(['b', 'a', 'd'], ['a', 'b', 'c', 'd'], none, 'c', 'c'), ['b', 'a', 'd']);
+  assert.deepEqual(steady(['b', 'c', 'd'], ['b', 'c', 'd'], none, 'c', null), ['b', 'c', 'd']); assert.deepEqual(steady(['b', 'c', 'd'], ['b', 'c', 'd'], none, null, 'c'), ['b', 'c', 'd']); assert.deepEqual(steady(['b', 'c', 'd'], ['a', 'b', 'c', 'd'], none, null, 'a'), ['b', 'c', 'd', 'a']); assert.deepEqual(steady(['b', 'c', 'd'], ['b', 'c', 'd'], id => id === 'd', 'd', null), ['b', 'c', 'd']);
+  // Whoever the box means is there to be tapped, straight under it, and nobody's shown or counted twice.
+  const G = fresh(); skip(G, 1440 + 760); put(G, 'lido'); const s = guide(G), ids = inside(G, 'lido'); if (s.who) { for (const folk of [undefined, [...ids.filter(id => id !== s.who), s.who], [s.who, ...ids.filter(id => id !== s.who)]]) { const h = herePanel(G, { folk }), seen = h.match(/class="person[^"]*" data-do="talk" data-arg="\w+"/g).map(b => b.split('"').at(-2)); assert.match(h, /<\/button><div class="named"><button type="button" class="person[^"]* next"/); assert.equal(seen[0], s.who); assert.equal(new Set(seen).size, seen.length); assert.equal(+h.match(/and (\d+) more/)[1], ids.length - seen.length); assert.equal(/class="gap"/.test(h), folk?.[0] === s.who); } }
   assert.ok(ids.length > 8 && s.who, 'nobody at lunch');
 });
 

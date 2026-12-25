@@ -91,7 +91,8 @@ canvas.drag { cursor: grabbing; }
 .tour button { position: relative; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; } .tour button::after { content: ''; position: absolute; inset: -13px -10px -12px; }
 .step { display: block; width: 100%; margin-top: 10px; padding: 9px 12px 10px; border-radius: 10px; background: var(--brasslite); color: #42310a; font-size: 16px; font-weight: 600; line-height: 1.28; text-align: left; box-shadow: inset 0 0 0 1.5px #d9b75c, 0 2px 0 #d9b75c; }
 .step small { display: block; margin-top: 3px; font-size: 14px; font-weight: 500; line-height: 1.3; }
-.step .idea { margin-top: 6px; padding-top: 6px; border-top: 1.5px solid #d9b75c; font-weight: 600; }
+.named { display: grid; margin-top: 8px; } .idea { margin-top: 9px; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink2); }
+@media (max-height: 500px) { .step { margin-top: 6px; padding: 6px 12px 7px; } .named { margin-top: 6px; } }      /* so that what it names is on the screen with it */
 .step .starts { margin-top: 6px; font-size: 14.5px; font-weight: 700; }
 .step b { display: inline-block; margin-top: 7px; padding: 6px 13px 7px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 700; } .step b.going { background: none; padding: 0; color: inherit; }
 .step.hot { background: #fbe0d6; color: #6b1a10; box-shadow: inset 0 0 0 1.5px var(--red), 0 2px 0 var(--red); }
@@ -103,7 +104,7 @@ canvas.drag { cursor: grabbing; }
 .act:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .act:disabled { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--mute); }
 /* the button the yellow box names */
-:is(.act, .person, .dock button, .bag li).next { box-shadow: inset 0 0 0 2.5px var(--brass), 0 2px 0 var(--brass); }
+:is(.act, .person, .dock button).next { box-shadow: inset 0 0 0 2.5px var(--brass), 0 2px 0 var(--brass); scroll-margin-bottom: 24px; }
 .look { animation: look .9s ease-out; } @keyframes look { 0%, 50% { outline: 3px solid var(--brass); outline-offset: 0; } 25%, 75% { outline: 3px solid var(--brass); outline-offset: 5px; } 100% { outline: 3px solid transparent; outline-offset: 0; } }
 @media (hover: hover) { .act:hover:not(:disabled), .person:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--ink), 0 2px 0 var(--ink); } }
 .act.main { background: var(--ink); color: #fff; box-shadow: 0 2px 0 #0f0713; } .act.main small { color: #d9cbe2; }
@@ -111,6 +112,7 @@ canvas.drag { cursor: grabbing; }
 .person:disabled { box-shadow: inset 0 0 0 1.5px var(--line); background: transparent; }
 .person img, .who img { flex: none; width: 42px; height: 42px; border-radius: 8px; }
 .person span { min-width: 0; overflow-wrap: anywhere; } .person small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; color: var(--mute); }
+.gap { align-content: center; min-height: 52px; padding: 5px 10px; border-radius: 10px; border: 1.5px dashed var(--line); font-size: 13.5px; font-weight: 600; line-height: 1.17; color: var(--mute); } .gap small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; }
 .person.wary small { color: #8a5a00; font-weight: 600; } .person.hot small { color: var(--red); font-weight: 700; } .person.friend small { color: var(--teal); font-weight: 600; }
 .more { grid-column: 1 / -1; min-height: 44px; padding: 6px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
 .doing { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; }
@@ -245,7 +247,7 @@ textarea { width: 100%; margin-top: 10px; padding: 9px 11px; border: 1.5px solid
 @media (forced-colors: active) {
   .sheet { border: 2px solid; }
   :is(.act, .person, .opt, .big, .step, .key, .tally, .findme, .more, .close, .dock button, .deck button, .bag li, .tabs button, .pick span, .doing, .fold, .clue, .lesson, .cards li, .stats li, .feed p, kbd) { border: 1px solid; } .feed p { border-left-width: 5px; }
-  :is(.need, .doing) i { height: 11px; border: 1px solid CanvasText; background: Canvas; } .dock i, .tabs .new { border: 5px solid Highlight; } :is(.act, .person, .dock button, .bag li).next { border: 3px solid Highlight; }
+  :is(.need, .doing) i { height: 11px; border: 1px solid CanvasText; background: Canvas; } .dock i, .tabs .new { border: 5px solid Highlight; } :is(.act, .person, .dock button).next { border: 3px solid Highlight; }
   :is(.need, .doing) i::before { forced-color-adjust: none; background: Highlight !important; } :is(.key.on, .dock button.on, .tabs [aria-selected=true], .deck .here, .pick input:checked + span) { forced-color-adjust: none; background: Highlight; color: HighlightText; } :is(.deck .here, .pick input:checked + span) small { color: inherit !important; }
   .steps li::before { border: 2px solid; } .steps li:is(.done, .have)::before { forced-color-adjust: none; background: Highlight; } .panel::after { display: none; } .chased .stage { outline: 4px solid Highlight; outline-offset: -4px; }
 }
