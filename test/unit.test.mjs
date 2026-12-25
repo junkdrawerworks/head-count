@@ -575,7 +575,10 @@ test('each clue says how to check it, and the letter and the receipt open the pa
     // Under the clue it belongs to: the town, the job, or what they love. And the questions are the ones you'll be offered, in that order.
     for (const [clue, how] of hints) assert.match(how, clue.includes(w.home) ? /^Where they’re from\. Ask “Where’s home\?”$/ : goal === 'letter' && clue.includes(w.jc) ? /^What they did\. Ask “Where’s home\?”, then “What do you do\?”$/ : /cabin number/.test(clue) ? /^That(’s| can only be) \d/ : /^Something they love\. Talk to people about it$/);
     if (goal === 'letter') assert.match(chips(G).find(c => /The letter/.test(c)), /data-do="why"><em>Read<\/em> The letter<\/button><\/li>/);
-    skip(G, 1440 + 700); const n = S.npc[w.id]; put(G, 'library'); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 30, told: 'vague', what: 'sit', pose: 'sit' }); let c = talk(G, w.id); for (const q of asks) { assert.equal(c.opts.filter(o => asks.includes(o.t)).map(o => o.t).join(), q); c = c.opts.find(o => o.t === q).f(); }
+    skip(G, 1440 + 700); const n = S.npc[w.id]; put(G, 'library');
+    // The box, in a room with somebody you haven't met, asks only what the clues can use.
+    { for (const id in S.npc) Object.assign(S.npc[id], { room: 'dining', d: 4, sus: 0, mode: null }); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], hold: S.t + 60 }); G.hint = null; assert.match(advice(G), goal === 'ring' ? /and talk\. Ask “Where’s home\?”, and find what they like to talk about\./ : /and talk\. Ask “Where’s home\?” and “What do you do\?”/); }
+    Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 30, told: 'vague', what: 'sit', pose: 'sit' }); let c = talk(G, w.id); for (const q of asks) { assert.equal(c.opts.filter(o => asks.includes(o.t)).map(o => o.t).join(), q); c = c.opts.find(o => o.t === q).f(); }
   }
   // Go to… says whose cabin it is, once you know both.
   const G = fresh({ goal: 'ring' }), S = G.S, w = G.P[S.goal.who], n = S.npc[w.id], tile = () => placesSheet(G).match(new RegExp(`data-arg="c${w.cabin}">[^]*?</button>`))[0]; for (const id in S.npc) S.npc[id].know = {};

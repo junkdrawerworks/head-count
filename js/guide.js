@@ -184,7 +184,7 @@ const civvies = G => pax(G.S) ? null : wear(G, o => o === 'casual' && !(G.S.want
 function meet(G, why) {
   const S = G.S, me = S.me; if (!pax(S)) return civvies(G);
   const here = me.room ? inside(G, me.room).filter(id => unmet(G, id) && !chatted(G, id) && canTalk(G, id)).sort((a, b) => Math.abs(S.npc[a].x - me.x) - Math.abs(S.npc[b].x - me.x))[0] : null;
-  if (here) return { who: here, do: `Tap ${whom(G, here)} and talk. Ask “Where’s home?” and “What do you do?”`, why };
+  if (here) return { who: here, do: `Tap ${whom(G, here)} and talk. Ask “Where’s home?”${S.goal.id === 'ring' ? ', and find what they like to talk about.' : ' and “What do you do?”'}`, why };      // what they do isn't one of the clues to the ring
   const n = r => inside(G, r).filter(id => unmet(G, id) && !chatted(G, id)).length, r = CHAT.filter(r => r !== me.room && !wary(G, r) && !(r === 'theatre' && hour(S) >= 20.5 && hour(S) < 22)).sort((a, b) => n(b) - n(a) || walk(G, a) - walk(G, b))[0], k = inside(G, r).filter(id => unmet(G, id) && !met(S.npc[id])).length;
   return n(r) ? { room: r, some: 1, do: `Go to ${the(r)}. ${k > 1 ? `There are ${k} people` : 'There’s somebody'} there you ${k ? 'haven’t met' : 'don’t know much about'}.`, why } : null;
 }
