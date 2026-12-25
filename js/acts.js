@@ -24,7 +24,8 @@ export { learn };
 const BEDS = { boat: [8.5, 1.3, 'Under the canvas in Lifeboat 4'], bag: [8.5, 1.2, 'Behind the trunks, on somebody’s fur coat'], linen3: [8, .4, 'On forty clean towels'], linen2: [8, .4, 'On forty clean towels'], stores: [6.5, .8, 'On a sack of rice'], engine: [6, 2.6, 'Behind the boiler, where it’s warm'], laundry: [7, .3, 'In a cart of warm sheets'] };
 const NAPS = { sun: 7.5, pool: 7, library: 7.5, theatre: 7 };
 
-// arg is what the act is about: an item's place in the bag, a cabin number, an outfit.
+// arg is what the act is about: an item's place in the bag, a cabin number, an outfit. done also gets when you started,
+// because breakfast is still breakfast if they clear it away while you're sitting there.
 export const ACTS = {
   hide: { label: G => 'Hide ' + ROOMS[G.S.me.room].hide.replace(/^./, c => c.toLowerCase()), sub: G => watchers(G).length ? 'Someone’s watching' : 'Get out of sight', mins: 1, off: G => watchers(G).length > 0,
     when: (G, r) => r?.hide && !G.S.me.hidden, done(G) { if (watchers(G).length) { say(G, 'Not while someone’s looking.', 'warn'); return; } G.S.me.hidden = true; G.S.me.pose = 'hide'; emit(G, 'hid', {}); if (G.S.chase && !G.S.npc[G.S.chase].sees) say(G, 'You keep very still.'); } },
@@ -33,15 +34,15 @@ export const ACTS = {
   // Food
   eatitem: { label: (G, i) => `Eat: ${G.S.me.bag[i]?.n.toLowerCase()}`, sub: () => 'From your bag', mins: 4, bag: 1, done(G, i) { const b = G.S.me.bag.splice(i, 1)[0]; if (b) { feed(G.S, b.v); G.S.stats.meals++; emit(G, 'ate', {}); } } },
   buffet: { label: G => `Have ${meal(hour(G.S))}`, sub: G => G.S.id ? 'Fill up. It’s on your card' : 'Fill up. Mr. Finch counts plates', mins: 20, when: (G, r) => r?.id === 'lido' && meal(hour(G.S)) && once(G.S, 'buffet' + meal(hour(G.S))),
-    done(G) {
-      const S = G.S, m = meal(hour(S)) || 'lunch', card = has(S, 'card');
+    done(G, _, at) {
+      const S = G.S, m = meal(hour({ t: at })), card = has(S, 'card');
       const waiter = ['ivo', 'santos'].find(id => S.npc[id].room === 'lido');
       if (!S.id && !card && asPax(S) && level(S) >= 1 && waiter && S.npc[waiter].warm < 50 && chance(S, .25 + .15 * level(S))) { G.scene = challenge(G, waiter, 'buffet'); return; }
       mark(S, 'buffet' + m); feed(S, 48); S.stats.meals++; emit(G, 'ate', {});
       if (!S.id) evidence(G, 2, `Lido: one more ${m} served than passengers aboard.`);
     } },
   pocket: { label: () => 'Pocket something for later', sub: () => 'Rolls, in a napkin', mins: 3, when: (G, r) => r?.id === 'lido' && meal(hour(G.S)) && once(G.S, 'pocket' + meal(hour(G.S))),
-    done(G) { const S = G.S; mark(S, 'pocket' + meal(hour(S))); if (put(G, { k: 'food', n: pick(S, ['Two bread rolls', 'A banana and a muffin', 'Cheese in a napkin', 'Three small sausages']), v: 22 })) { nosy(G, 7); if (!S.id && chance(S, .5)) evidence(G, 1, 'Lido: a napkin and several rolls unaccounted for.'); } } },
+    done(G, _, at) { const S = G.S; mark(S, 'pocket' + meal(hour({ t: at }))); if (put(G, { k: 'food', n: pick(S, ['Two bread rolls', 'A banana and a muffin', 'Cheese in a napkin', 'Three small sausages']), v: 22 })) { nosy(G, 7); if (!S.id && chance(S, .5)) evidence(G, 1, 'Lido: a napkin and several rolls unaccounted for.'); } } },
   tray: { label: (G, n) => 'Take what’s left on the tray', sub: (G, n) => G.S.trays[n], mins: 2, door: 1, when: (G, r, n) => n && G.S.trays[n],
     done(G, n) { const S = G.S, t = S.trays[n]; if (!t) return; if (put(G, { k: 'food', n: t, v: 24 })) { delete S.trays[n]; nosy(G, 12, 'Somebody saw you take that.'); } } },
   galley: { label: () => 'Take something from the cold room', sub: G => crewIn(G, 'galley').length && G.S.me.out !== 'cook' ? 'With them standing there' : 'A proper meal. Chef counts', mins: 5, when: (G, r) => r?.id === 'galley' && once(G.S, 'galley'),
@@ -203,7 +204,7 @@ export function start(G, id, arg) {
   if (!a || me.busy || me.asleep) return;
   if (!a.mins) { a.done(G, arg); return; }
   me.pose = ['buffet', 'dinner', 'messmeal', 'olives', 'eatitem'].includes(id) ? 'sit' : 'work';
-  me.busy = { id, arg, left: a.mins, total: a.mins, label: a.label(G, arg) };
+  me.busy = { id, arg, at: S.t, left: a.mins, total: a.mins, label: a.label(G, arg) };
 }
 export function change(G, i) {
   const S = G.S, me = S.me, b = me.bag[i];

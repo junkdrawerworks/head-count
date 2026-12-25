@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
 import { ROOMS, ROOM_LIST, STAIRS, route } from '../js/ship.js';
-import { start, actsHere, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
+import { start, actsHere, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
 import { advice, guide, fits } from '../js/guide.js';
@@ -83,6 +83,16 @@ test('somebody who came over to ask you something goes back to what they were do
     yes ? won++ : lost++; assert.ok(n.room !== 'library' || n.wp.length, `${id} is still standing there, ${yes ? 'satisfied' : 'on the way to the purser'}`);
   }
   assert.ok(won > 5 && lost > 5, `${won} satisfied, ${lost} not`);
+});
+
+test('a meal is the one you sat down to, even if it’s cleared away while you eat', () => {
+  const next = { breakfast: 'lunch', lunch: 'tea', tea: 'supper', supper: 'breakfast' };
+  for (const [name, a, b] of MEALS) for (const id of ['buffet', 'pocket']) for (const old of [0, 1]) {
+    const G = fresh(), S = G.S; skip(G, 1440 + b * 60 - (id === 'buffet' ? 9 : 2)); put(G, 'lido'); Object.assign(S.me, { food: 20, rest: 90, bag: [] }); S.count = 0;
+    assert.ok(actsHere(G).some(x => x.id === id), `no ${id} at ${name}`); start(G, id); if (old) delete S.me.busy.at; for (let i = 0; i < 25 && S.me.busy; i++) { for (const n in S.npc) S.npc[n].sus = 0; tick(G, 1); }
+    assert.deepEqual(Object.keys(S.used).filter(k => k.startsWith(id)), [id + name]); if (id === 'buffet') assert.ok(S.me.food > 60 && !S.ledger.some(l => /Lido: one more (null|undefined)/.test(l.text)) && S.ledger.some(l => l.text.includes(`one more ${name} served`)));
+    else assert.equal(S.me.bag.length, 1); skip(G, (next[name] === 'breakfast' ? 2 : 1) * 1440 + MEALS.find(m => m[0] === next[name])[1] * 60 + 5); put(G, 'lido'); assert.ok(actsHere(G).some(x => x.id === id), `${name} used up the ${next[name]}`);
+  }
 });
 
 test('the same start and the same moves give the same voyage, and a save carries on where it left off', () => {

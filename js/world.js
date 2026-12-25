@@ -449,7 +449,7 @@ function busyStep(G, dt) {
   b.left -= dt;
   if (b.left > 0) return;
   me.busy = null; me.pose = 'stand';
-  ACTS[b.id]?.done(G, b.arg);
+  ACTS[b.id]?.done(G, b.arg, b.at ?? G.S.t - b.total);
 }
 
 const NEST = {
