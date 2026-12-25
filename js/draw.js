@@ -24,6 +24,9 @@ export function makeView(canvas) {
   const clouds = Array.from({ length: 7 }, (_, i) => [(i * 397 % 1000) / 1000, .08 + (i * 211 % 100) / 100 * .3, .7 + (i * 53 % 10) / 14]);
   const LX = 40, LY = -70, LW = 1680, LH = 790;
   let layerQ = 0, drawn = 0;
+  // The ship's outline: her decks, the open ones with them, and the hull.
+  const outline = new Path2D(); for (const [d, a, b] of [[3, 80, 1518], [4, 86, 1476], [5, 124, 1401], [6, 224, 1346], [7, 486, 1306]]) outline.rect(a, floorY(d) - H, b - a, H + 5);
+  outline.moveTo(66, 420); outline.lineTo(1648, 420); outline.quadraticCurveTo(1632, 470, 1610, 500); outline.quadraticCurveTo(1580, 560, 1552, 610); outline.quadraticCurveTo(1534, 664, 1480, 668); outline.lineTo(178, 668); outline.quadraticCurveTo(108, 660, 96, 600); outline.quadraticCurveTo(84, 520, 66, 420);
 
   V.size = () => { const r = canvas.getBoundingClientRect(); V.dpr = Math.min(2, devicePixelRatio || 1); V.w = r.width; V.h = r.height; canvas.width = Math.round(r.width * V.dpr); canvas.height = Math.round(r.height * V.dpr); V.clamp(); };
   V.fit = () => Math.max(.02, Math.min(V.w / 1690, V.h / 800));
@@ -104,6 +107,13 @@ export function makeView(canvas) {
     for (const r of ROOM_LIST) { if (r.out) continue; const f = floorY(r.d); g.fillStyle = '#fbf9fd'; g.fillRect(r.x0 - 2.2, f - 67, 2.6, 58); g.fillRect(r.x1 - .4, f - 67, 2.6, 58); g.fillStyle = 'rgba(43,27,51,.5)'; g.fillRect(r.x0 - 2.4, f - 67, .6, 58); g.fillRect(r.x1 + 2, f - 67, .6, 58); }
     g.fillStyle = INK; g.font = '600 7px Jost, sans-serif'; g.textAlign = 'center';
     for (const r of CABINS) { const f = floorY(r.d); g.fillStyle = '#fbf9fd'; g.beginPath(); g.roundRect(r.cx - 8, f - 65, 16, 9, 2); g.fill(); g.fillStyle = INK; g.fillText(r.num, r.cx, f - 58); }
+  }
+
+  // With the lights out she's a dark shape: the outline, and whatever sticks up from it, like the funnel and the rails.
+  function shade() {
+    if (V.shade?.key === V.key) return V.shade;
+    const s = V.shade ||= document.createElement('canvas'), q = Math.min(layerQ, 1.5), g = s.getContext('2d'); s.key = V.key; s.width = Math.round(LW * q); s.height = Math.round(LH * q);
+    g.scale(q, q); g.translate(-LX, -LY); g.drawImage(V.layer, LX, LY, LW, LH); g.fill(outline); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(14,9,32,.84)'; g.fillRect(LX, LY, LW, LH); return s;
   }
 
   V.draw = (G, dt) => {
@@ -198,7 +208,8 @@ export function makeView(canvas) {
     const lit = {};
     for (const id in S.npc) { const n = S.npc[id]; if (n.room && n.room !== 'ashore' && awake(S, n) && !(n.pose === 'lie' && n.what !== 'about')) lit[n.room] = 1; }
     if (me.room && !me.hidden && !me.asleep && !ROOMS[me.room].num) lit[me.room] = lit[me.room] || .5;
-    if (dark) { c.fillStyle = 'rgba(14,9,32,.84)'; c.fillRect(40, -80, 1640, 760); torch(me); return; }
+    if (dark) { c.drawImage(shade(), LX, LY, LW, LH); torch(me); return; }
+    V.shade = null;
     for (const r of ROOM_LIST) {
       const f = floorY(r.d), y = f - 67, w = r.x1 - r.x0, below = r.d < 2;
       if (r.out) { if (night > .5) for (let x = r.x0 + 30; x < r.x1; x += 76) { const q = c.createRadialGradient(x, f - 40, 2, x, f - 26, 44); q.addColorStop(0, `rgba(255,214,150,${night * .2})`); q.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = q; c.fillRect(x - 44, f - 66, 88, 66); } continue; }
