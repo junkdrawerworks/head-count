@@ -907,6 +907,13 @@ test('you hear that the missing passenger is coming in time to do something abou
   for (const known of [0, 1]) { const G = fresh({ seed: S.seed, voyage: 'cruise' }), Q = G.S, said = []; skip(G, (J - 1) * 1440 + 500); Q.flags.noshow = known; while (Q.t < (J - 1) * 1440 + 640) { Object.assign(Q.me, { food: 90, rest: 90, hidden: true }); tick(G, 1); said.push(...G.out.splice(0).filter(e => e.text?.includes(n)).map(e => e.text)); G.scene = null; } assert.deepEqual(said, known ? [`${n} is joining the ship at ${port} tomorrow afternoon, so don’t use that name.`] : []); assert.equal(!!Q.flags.wire, !!known); }
 });
 
+test('whichever telegram it is, it’s followed by what it means for you', () => {
+  for (const joins of [null, 2]) for (const card of [false, true]) {
+    const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 600); S.noshow.joins = joins; delete S.flags.joined; delete S.flags.wire; put(G, 'radio'); if (card) S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; G.out.length = 0; ACTS.wire.done(G);
+    const said = G.out.find(e => /STOP/.test(e.text)).text, [wire, means] = said.split('” '); assert.ok(wire.endsWith(` ${S.noshow.n.toUpperCase()}.`), said); assert.match(means, joins ? card ? /^They come aboard at .*, and your card is no good after that\.$/ : /^So don’t use .*’s name\. They come aboard at .*\.$/ : card ? /^So nobody’s coming for your cabin\.$/ : /^So nobody’s using that name, or that cabin\.$/);
+  }
+});
+
 test('the box promises a name for a card only if they aren’t on their way, and says so once when they are', () => {
   const G0 = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(seed => fresh({ seed, voyage: 'cruise' })).find(G => G.S.noshow.joins > 1), J = G0.S.noshow.joins, { n } = G0.S.noshow, port = G0.S.days[J].port, NO = new RegExp(`${n}’s name is no good now`); skip(G0, (J - 1) * 1440 + 560); const kept = JSON.stringify(G0.S);
   const at = (o = {}, f) => { const G = restore(JSON.parse(kept)), S = G.S; Object.assign(S.flags, { passkey: 1, trunk: 4 }); Object.assign(S.me, { food: 90, rest: 90, neat: 90, bag: [], ...o }); f?.(G); return G; }, tell = (t, G = at()) => { put(G, 'radio'); G.S.t = t; for (const n of Object.values(G.S.npc)) if (n.room === 'radio') n.room = 'sun'; G.out.length = 0; ACTS.wire.done(G); return G; }, said = G => G.out.find(e => /MISSED BOAT/.test(e.text)).text;
