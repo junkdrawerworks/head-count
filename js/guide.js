@@ -164,7 +164,7 @@ function gangway(G) {
   const now = gate(G), open = now.open && !plannedAt(G, S.t + walk(G, 'lobby')), o = open ? now : gate(G, { manned: true }), lunch = h < 12.6;
   if (!open && !pax(S) && best > o.p + .05) return wear(G, k => OUTFITS[k].k === 'pax', 'You’ve something to show the bosun, but not in a uniform.');
   if (open || o.p >= .6 || !lunch) {
-    const s = at(G, 'lobby', 'gangway', { then: `Then “${o.t.replace(/^“|”$/g, '')}”.`, why: open ? 'Nobody’s checking cards at the moment. It won’t last.' : o.p >= .6 ? 'She sails at 16:00, and from 13:00 the crew search every room.' : `${o.p >= .5 ? 'It’s better than even' : 'It’s a long shot'}, and it’s what’s left. She sails at 16:00.` });
+    const s = at(G, 'lobby', 'gangway', { then: `Then “${o.t.replace(/^“|\.?”$/g, '')}”.`, why: open ? 'Nobody’s checking cards at the moment. It won’t last.' : o.p >= .6 ? 'She sails at 16:00, and from 13:00 the crew search every room.' : `${o.p >= .5 ? 'It’s better than even' : 'It’s a long shot'}, and it’s what’s left. She sails at 16:00.` });
     return s && { ...s, gate: o.p, open };
   }
   const knows = S.tips.includes('gil'), why = knows ? 'At 11:40 the bosun goes for his lunch, and nobody covers the gangway.' : NOTHING;
@@ -301,7 +301,7 @@ function plan(G) {
   const g = goal(G), t = trunk(G);
   if (t && !t.early) return step('trunk', t);
   if (day.last && !(g && h < 11.4)) { s = gangway(G); if (s && !(s.slack && (me.food < 25 || me.neat < 40 || g))) return step('off', s); }
-  if (!day.last && docked(S) && goalDone(S) && S.goal.id !== 'passage') { const e = gate(G); s = e.p >= .7 && at(G, 'lobby', 'gangway', { then: `Then “${e.t.replace(/^“|”$/g, '')}”.`, why: 'You have what you came for. You can get off here.' }); if (s) return step('early', { ...s, gate: e.p }); }
+  if (!day.last && docked(S) && goalDone(S) && S.goal.id !== 'passage') { const e = gate(G); s = e.p >= .7 && at(G, 'lobby', 'gangway', { then: `Then “${e.t.replace(/^“|\.?”$/g, '')}”.`, why: 'You have what you came for. You can get off here.' }); if (s) return step('early', { ...s, gate: e.p }); }
   // Staying on your feet. On the last morning a long sleep would run past the gangway.
   const late = day.last || lastNight(S) && h > 21, oversleeps = () => late && wakesAt(G) > (S.days.length - 1) * DAY + 690;
   if (me.food < 25) return step('food', starving(G), 1);

@@ -18,7 +18,7 @@ const BAD = /undefined|NaN|\[object|null\b|Infinity/;
 // is named before you've heard their name; and that a room it calls empty is.
 export function truth(G, s) {
   const S = G.S, me = S.me, is = (ok, why) => assert.ok(ok, `${why}: “${s.do} ${s.why}” (${s.id}, minute ${Math.round(S.t)}, in ${me.room || me.at || 'the passage'})`), said = `${s.do} ${s.why}`;
-  is(/[.”?]$/.test(s.do) && !/\.\.|  /.test(said) && s.do.length < 160 && said.length < 330, 'reads badly');
+  is(/[.”?]$/.test(s.do) && !/\.\.|\.”\.|  /.test(said) && s.do.length < 160 && said.length < 330, 'reads badly');
   if (s.act && s.act !== 'eatitem') {
     const door = !canEnter(G, s.room), here = me.room === s.room || door && me.at === s.room; is(ROOMS[s.room] && (!door || ['tray', 'knock'].includes(s.act)), 'can’t get in');
     if (here && !me.wp.length) { const a = actsHere(G).find(a => a.id === s.act && a.arg === s.arg); is(a, 'no such button'); is(s.do.includes(`“${a.label}”`) && !a.off, 'the button says something else'); }
