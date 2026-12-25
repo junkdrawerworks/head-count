@@ -160,18 +160,22 @@ function wash(G) {
 
 // ---------- the last day ----------
 // The best thing you could say on the gangway: { t, p }, and open if nobody's there to say it to. manned asks what
-// it would be with the bosun on his stool, and out how you'd do in other clothes.
+// it would be with the bosun on his stool, and out how you'd do in other clothes. With nothing left to say, t is empty.
 export function gate(G, { manned = false, out = G.S.me.out } = {}) {
   const S = G.S, g = S.npc.gil, d = S.npc.dragan, was = [g.room, g.what, d.room, S.me.out];
   try {
     S.me.out = out; if (manned) { g.room = 'lobby'; g.what = 'gate'; if (d.room === 'lobby') d.room = 'prom'; }
-    const sc = gangwayScene(G), o = sc.opts.filter(o => !o.bye).sort((a, b) => (b.p ?? 1) - (a.p ?? 1))[0];
-    return { t: o.t, p: o.p ?? 1, open: !sc.who };
+    const sc = gangwayScene(G), o = sc.opts.filter(o => !o.bye && !o.off).sort((a, b) => (b.p ?? 1) - (a.p ?? 1))[0];
+    return o ? { t: o.t, p: o.p ?? 1, open: !sc.who } : { t: '', p: 0, open: false };
   } finally { [g.room, g.what, d.room, S.me.out] = was; }
 }
 const paxOut = S => pax(S) ? S.me.out : S.me.bag.find(b => b.k === 'outfit' && OUTFITS[b.o].k === 'pax')?.o;
 const bestGate = G => { const o = paxOut(G.S); return Math.max(gate(G, { manned: true }).p, o ? gate(G, { manned: true, out: o }).p : 0); };
-const nothing = G => `${pastBosun(G) ? 'What you have may not get you past the bosun, and he' : 'You’ve no card and no friend to walk off with. The bosun'} won’t stand there all day.`;
+const LUNCH = 12.6;      // when the bosun's back from it on the last day, and there for good
+function nothing(G) {
+  const S = G.S, had = pastBosun(G); if (today(S).last && hour(S) >= LUNCH) return `${had ? 'What you have may not' : 'You’ve nothing that will'} get you past the bosun, and he’s there until she sails at 16:00.`;
+  return `${had ? 'What you have may not get you past the bosun, and he' : S.used.minute === undefined ? 'You’ve no card and no friend to walk off with. The bosun' : 'The bosun’s got his eye on you now, and you’ve no card and no friend to walk off with. He'} won’t stand there all day.`;
+}
 const lastNight = S => dayOf(S) === S.days.length - 2;
 // The night before: a trunk, unless there's something as good to show the bosun in the morning, or they're looking for
 // you, when it's a coin toss.
@@ -191,14 +195,22 @@ function gangway(G) {
     const s = fits(S.me.out) ? at(G, 'bag', 'porter', { then: 'Before 9:00.', why }) : wear(G, fits, 'Porters carry the bags ashore from the Baggage Hold until 9:00, and nobody looks at them.'); if (s) return s;
   }
   if (h < OFF.gangway[0] - walk(G, 'lobby') / 60) return null;
-  const o = onArrival(G), open = o.open, lunch = h < 12.6;
+  const o = onArrival(G), open = o.open, lunch = h < LUNCH;
   if (!open && !pax(S) && best > o.p + .05) return wear(G, k => OUTFITS[k].k === 'pax', 'You’ve something to show the bosun, but not in a uniform.');
-  if (open || o.p >= .6 || !lunch) {
-    const s = at(G, 'lobby', 'gangway', { then: `Then “${o.t.replace(/^“|\.?”$/g, '')}”.`, why: open ? 'Nobody’s checking cards at the moment. It won’t last.' : o.p >= .6 ? 'She sails at 16:00, and from 13:00 the crew search every room.' : `${o.p >= .5 ? 'It’s better than even' : 'It’s a long shot'}, and it’s what’s left. She sails at 16:00.` });
+  const s = !open && !lunch && carry(G, o.p); if (s) return s;
+  if (open || o.p >= .6 || !lunch && o.t) {
+    const s = at(G, 'lobby', 'gangway', { then: `Then “${o.t.replace(/^“|\.?”$/g, '')}”.`, why: open ? 'Nobody’s checking cards at the moment. It won’t last.' : o.p >= .6 ? 'She sails at 16:00, and from 13:00 the crew search every room.' : `${o.p >= .5 ? 'It’s better than even' : 'It’s a long shot'}, ${/minute/.test(o.t) ? 'and you get one go' : 'and it’s what’s left'}. She sails at 16:00.` });
     return s && { ...s, gate: o.p, open };
   }
+  if (!lunch) return null;
   const knows = S.tips.includes('gil'), why = knows ? 'At 11:40 the bosun goes for his lunch, and nobody covers the gangway.' : nothing(G);
   return { slack: 1, ...waitHidden(G, why) };
+}
+// With nothing to show him and no more lunches, whoever's in a uniform can still pick up a case and carry it down.
+function carry(G, p) {
+  const S = G.S, crew = o => OUTFITS[o].k === 'crew', i = S.me.bag.find(b => b.k === 'outfit' && crew(b.o)), out = i?.o || (S.wanted?.out === 'steward' ? 'boiler' : 'steward'); if (!pax(S) || gate(G, { manned: true, out }).p < Math.max(p + .1, .3)) return null;
+  const why = 'In a uniform you could pick up a case and carry it down the gangway. She sails at 16:00.';
+  return i ? wear(G, o => o === out, why) : roomy(S) && (empty(G, 'laundry') && at(G, 'laundry', 'rack', { arg: out, why }) || empty(G, 'wardrobe') && at(G, 'wardrobe', 'costume', { arg: 'officer', why })) || null;
 }
 // The best you could say when you got there. If there's nobody on it now, and there will be by the time you've walked down
 // and found the button, it's as if they were on it already. Whoever's due is late by as long as it takes them to walk there.
