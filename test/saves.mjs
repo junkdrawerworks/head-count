@@ -54,7 +54,7 @@ await page.evaluate(() => { headcount.end(headcount.G, 'card'); }); await until(
 
 // A new voyage says what it ends, and asks twice.
 await sail(page, { t: 2 * 1440 + 700, goal: 'passage' }); await page.click('[data-do=menu]'); await page.click('.sheet [data-do=home]'); const was = await saved(); await page.click('[data-do=new]');
-assert.equal(await page.textContent('#over'), 'You have a voyage on day 3. Slipping aboard again ends it.'); await page.click('[data-do=start]'); assert.deepEqual(await saved(), was, 'one press and it was gone'); assert.match(await page.textContent('[data-do=start]'), /^Press again/); await page.click('[data-do=start]'); assert.equal(await S('S.t < 980'), true); assert.ok((await saved()).t < 980);
+assert.equal(await page.textContent('#over'), 'You have a voyage on day 3. Slipping aboard again ends it.'); await page.dblclick('[data-do=start]'); assert.deepEqual(await saved(), was, 'one press, or a double tap, and it was gone'); assert.match(await page.textContent('[data-do=start]'), /^Press again/); await page.waitForTimeout(400); await page.click('[data-do=start]'); assert.equal(await S('S.t < 980'), true); assert.ok((await saved()).t < 980);
 
 // Two tabs. The one that opened it last has it; the other stops, says so, and never writes over it.
 const two = await ctx.newPage(); two.setDefaultTimeout(15000); two.on('pageerror', e => problems.push(e.message)); await two.goto(base + '?test'); await two.click('[data-do=continue]');

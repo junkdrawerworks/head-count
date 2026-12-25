@@ -56,7 +56,7 @@ await page.reload(); await tap('[data-do=continue]'); await tap('[data-do=resume
 // The purser's page at eleven at night, and an ending: a postcard, and nothing left to carry on with.
 await page.evaluate(() => { const { G } = headcount; G.scene = null; Object.assign(G.S.me, { room: 'bag', d: 1, x: 1300, hidden: true, wp: [], asleep: null, busy: null }); for (const id in G.S.npc) Object.assign(G.S.npc[id], { mode: null, sus: 0 }); while (G.S.t % 1440 < 1378) { G.S.me.food = G.S.me.rest = 90; headcount.tick(G, 2); G.scene = null; } headcount.evidence(G, 9, 'Laundry: a jacket short.'); });
 await until(() => page.isVisible('.ledger'), 15000, 'the purser never wrote up his book'); await fits('the purser’s page'); assert.match(await page.textContent('.ledger'), /a jacket short/); await tap('.sheet .big'); assert.ok(await page.isVisible('.ledger'), 'a tap as it opened shut the purser’s page'); await settle(); await tap('.sheet .big');
-await tap('[data-do=menu]'); await tap('[data-do=giveup]'); await tap('[data-do=giveup]'); await until(() => page.isVisible('.post'), 5000, 'no ending'); await fits('the ending'); await settle();
+await tap('[data-do=menu]'); await page.dblclick('[data-do=giveup]'); await settle(); assert.equal(await S('!!S.over'), false, 'a double tap gave you up'); await tap('[data-do=giveup]'); await until(() => page.isVisible('.post'), 5000, 'no ending'); await fits('the ending'); await settle();
 // The postmark is part of the postcard: it's clear of the words, and goes up with them.
 for (const [width, height] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
   await page.setViewportSize({ width, height }); const m = await page.evaluate(() => { const at = q => document.querySelector(q).getBoundingClientRect(), body = document.querySelector('.sheet .body'), s = at('.stamp'), a = s.top - at('.post h2').top, r = document.createRange(); let over = 0; for (const q of ['.post h2', '.post .got']) { r.selectNodeContents(document.querySelector(q)); for (const l of r.getClientRects()) if (l.right > s.left + 4 && l.bottom > s.top + 4 && l.top < s.bottom - 4) over++; } body.scrollTop = 60; const moved = body.scrollTop; const b = at('.stamp').top - at('.post h2').top; body.scrollTop = 0; return { over, stays: Math.abs(a - b) < 1, moved }; });
@@ -189,7 +189,7 @@ for (const width of [390, 360]) { await page.setViewportSize({ width, height: 74
 await page.setViewportSize({ width: 390, height: 844 });
 
 // Skipping the tour ends it for good, and so does starting a second voyage. Neither the clock nor any button waits for it.
-const aboard = async () => { await tap('[data-do=new]'); await tap('[data-do=start]'); if (await page.isVisible('[data-do=start]')) await tap('[data-do=start]'); await until(() => page.isVisible('.step'), 3000, 'never got aboard'); };
+const aboard = async () => { await tap('[data-do=new]'); await tap('[data-do=start]'); if (await page.isVisible('[data-do=start]')) { await settle(); await tap('[data-do=start]'); } await until(() => page.isVisible('.step'), 3000, 'never got aboard'); };
 for (const how of ['skipped', 'left alone']) {
   await page.evaluate(() => localStorage.clear()); await page.reload(); await page.evaluate(() => localStorage.clear()); await aboard(); assert.equal(await tourAt(), '1', how); const t = await S('S.t'); await wait(`S.t > ${t}`, 'the tour stopped the clock'); assert.equal(await page.locator('.act:disabled').count(), 0);
   if (how === 'skipped') { await tap('[data-do=skip]'); assert.equal(await tourAt(), null); assert.ok(await page.isVisible('.step')); }

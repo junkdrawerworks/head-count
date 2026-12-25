@@ -73,8 +73,10 @@ function begin(S) {
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
 }
+// What ends a voyage asks first. A double tap is one press, not an answer.
+function sure(b, ask) { const now = performance.now(); if (b.dataset.sure) return now - b.dataset.sure > 350; b.dataset.sure = now; b.textContent = ask; return false; }
 function fresh(b) {
-  const old = voyage(); if (old && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to slip aboard'; $('over').textContent = overLine(old); return; }
+  const old = voyage(); if (old) { $('over').textContent = overLine(old); if (!sure(b, 'Press again to slip aboard')) return; }
   const f = new FormData($('setup')); prefs.face = +f.get('face'); prefs.voyage = f.get('voyage'); prefs.goal = f.get('goal'); keep();
   const N = newGame({ seed: seed || Math.floor(Math.random() * 2 ** 31), voyage: prefs.voyage, goal: prefs.goal }); N.S.me.face = prefs.face;
   if (!prefs.seen.tour && !Object.keys(prefs.found).length) N.S.tour = []; prefs.seen.tour = 1; keep();      // the first voyage has a tour, and only the first
@@ -217,7 +219,7 @@ const DO = {
   how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found)); }, close: () => sheet.close(),
   menu: () => show('menu', menuSheet(prefs.sound, true, kept)),
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
-  giveup: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to hand yourself in'; return; } shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
+  giveup: b => { if (!sure(b, 'Press again to hand yourself in')) return; shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
   pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; paused = false; refresh(); },
   wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (!G.scene) show('places', placesSheet(G)); }, go: (b, arg) => { sheet.close(); go(arg); },
