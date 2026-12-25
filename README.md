@@ -7,23 +7,23 @@
 <p align="center">
   <img src="docs/phone-lunch.png" alt="Lunch in the Lido Buffet, drawn as a cutaway of the ship. Twenty-odd passengers sit in a row, one with a question mark over her head. Below, a yellow box says who to talk to next and what to ask, and there are buttons for having lunch, pocketing something for later and looking around" width="250">
   &nbsp;
-  <img src="docs/phone-question.png" alt="The Chief of Security asks which cabin you’re in. The answers are cabin 306, cabin 302, being completely lost, and running, each marked with how likely it is to work" width="250">
+  <img src="docs/phone-question.png" alt="The Chief of Security asks which cabin you’re in, because she keeps seeing you and can’t place you. The answers are cabin 306, cabin 302, being completely lost, and running, each marked with how likely it is to work" width="250">
   &nbsp;
-  <img src="docs/phone-purser.png" alt="A page of the purser’s ledger. Breakfast: 41 plates out, 42 back. A steward’s jacket short. 55 covers. He writes fifty-four, then counts it again" width="250">
+  <img src="docs/phone-purser.png" alt="A page of the purser’s ledger. Breakfast: 41 plates out, 42 back. A steward’s jacket short. 55 covers. He writes fifty-four, then counts it again. He’s 31% sure there’s one too many" width="250">
 </p>
 
 ## How it plays
 
-- **Tap a room to walk there.** Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed under the picture, or beside it on a wide screen. The Go to button has every room as a list.
-- **The yellow box says what to do next,** where, and with which button. Tap it and you walk there. The button is outlined when you arrive, and pressing it is up to you.
+- **Tap a room to walk there.** Hold a finger on a room or a person to see the name and stay where you are. Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed under the picture, or beside it on a wide screen. The Go to button has every room as a list.
+- **The yellow box says what to do next,** where, and with which button. Tap it and you walk there. The button is outlined when you arrive, and pressing it is up to you. The first voyage has a short tour, which you can skip.
 - **Everybody has a timetable.** Twenty-four crew work shifts, thirty passengers have breakfast and hobbies and a dinner table. Cabins are empty when the people in them are at the show, so the game is mostly about knowing where everyone is.
-- **People wonder about things that don't fit:** the wrong clothes, the wrong deck, the same face too often. When the bubble over someone's head fills up, they come and ask. You can name a cabin, but remember which one. They will.
+- **People wonder about things that don't fit:** the wrong clothes, the wrong deck, the same face too often. When the bubble over someone's head fills up, they come and ask, and you're told what it is about you. You can name a cabin, but remember which one. They will.
 - **What you wear matters.** Passengers look through a uniform. The people who really wear one look twice.
 - **Friends help.** Find out what someone likes and talk about it. They'll bring you a plate, lend you a shower or a sofa, and if you tell them the truth, some of them will lie for you.
 - **The purser is counting.** Every missing sandwich goes in his ledger, and the counter in the corner rolls from 54 towards 55. When he's sure, there's a full muster and a search.
 - **Four reasons to be aboard,** three lengths of voyage, and twelve ways off the ship. You get a postcard for each. Every voyage deals a different set of passengers into different cabins.
 - On a computer: Space pauses, 1 to 3 set the speed, the arrow keys look around, G lists the rooms, T takes you where the yellow box says, N opens the notebook, W waits an hour and F finds you.
-- No account and no server. Your voyage and postcards stay in your browser, and if you leave in the middle of a question, they're still asking when you come back. With the game open in two tabs, the one you opened last has the voyage. It works offline and installs to a phone's home screen.
+- No account and no server. Your voyage and postcards stay in your browser, and if you leave in the middle of a question, they're still asking when you come back. Put the phone away and the ship waits until you press Carry on. With the game open in two tabs, the one you opened last has the voyage. It works offline and installs to a phone's home screen.
 
 ## Running it
 
@@ -55,6 +55,6 @@ To put it online with GitHub Pages: **Settings → Pages → Build and deploymen
 - `js/sound.js`: the sea, the engine, the horn and the rest, also made in code.
 - `js/ui.js`: the words and buttons on the page. `js/app.js`: time, fingers, keys and saving.
 - `js/edge-guard.js`: keeps a drag near the side of a phone's screen from counting as Back.
-- `test/bots.mjs`: four kinds of player. One presses anything, one hides the whole way, one makes friends, and one does only what the yellow box says. `test/voyages.mjs` holds the box to the truth: every room it sends you to opens, and every button it names is there. It also checks after every step that nothing's been left hanging: nobody stuck between decks, no chase with nobody chasing. `test/saves.mjs` leaves at awkward moments and comes back.
+- `test/bots.mjs`: four kinds of player. One presses anything, one hides the whole way, one makes friends, and one does only what the yellow box says. `test/voyages.mjs` holds the box to the truth: every room it sends you to opens, and every button it names is there. It also checks after every step that nothing's been left hanging: nobody stuck between decks, no chase with nobody chasing, no good evening in the morning. `test/saves.mjs` leaves at awkward moments and comes back.
 - `fonts/`: Corben and Jost (SIL Open Font License), served from here so nothing loads from elsewhere.
 - `sw.js`: keeps a copy for using offline, and opens from it when the connection isn't answering. `FILES` in it is a fingerprint of the files it keeps: change one and `npm test` says what to set it to, so a release never leaves the copy half old.
