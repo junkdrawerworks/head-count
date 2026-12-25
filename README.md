@@ -7,7 +7,7 @@
 <p align="center">
   <img src="docs/phone-lunch.png" alt="Lunch in the Lido Buffet, drawn as a cutaway of the ship. Twenty-odd passengers sit in a row, one with a question mark over her head. Below, a yellow box says who to talk to next and what to ask, with a button for her right under it. After that come buttons for having lunch and pocketing something for later" width="250">
   &nbsp;
-  <img src="docs/phone-question.png" alt="The Chief of Security asks which cabin you’re in, because she keeps seeing you and can’t place you. The answers are cabin 306, cabin 302, being completely lost, and running, each marked with how likely it is to work" width="250">
+  <img src="docs/phone-question.png" alt="The Chief of Security asks which cabin you’re in, because she keeps seeing you and can’t place you. The answers are cabin 306, cabin 302, being completely lost, and running. The first three are marked with how likely they are to work" width="250">
   &nbsp;
   <img src="docs/phone-purser.png" alt="A page of the purser’s ledger. Breakfast: 41 plates out, 42 back. A steward’s jacket short. 55 covers. He writes fifty-four, then counts it again. He’s 31% sure there’s one too many" width="250">
 </p>
