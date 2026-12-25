@@ -9,7 +9,7 @@ import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, herePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, around, steady, herePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -24,7 +24,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let G = null, view = 'title', speed = 1, paused = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false;
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {};
 
 setSound(prefs.sound);
 
@@ -40,7 +40,7 @@ function save({ claim, quiet } = {}) {
   saved = G.S.t; kept = store(SAVE, { S: keepsake(G), tab: TAB });
   if (!kept && !told) { told = true; feedLine('This browser isn’t keeping anything, so the voyage lasts until you close the page.', 'warn'); }
 }
-function elsewhere() { away = true; waiting = 0; show('away', awaySheet(voyage(), G.S)); }
+function elsewhere() { away = true; waiting = 0; show('away', awaySheet(voyage(), G.S), true); }
 addEventListener('storage', e => {
   if (e.key !== SAVE && e.key !== null) return;
   if (view === 'title') { if (!sheet.open) { $('title').innerHTML = titleHTML(voyage()); five(); } } else if (!G.S.over && !away && load(SAVE)?.tab !== TAB) elsewhere();
@@ -109,11 +109,14 @@ function record() {
 }
 function finish() {
   toEnd = 0; const S = G.S, k = S.over.kind;
-  show('end', endSheet(G, first)); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught') play('horn');
+  show('end', endSheet(G, first), true); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught') play('horn');
 }
 
 // ---------- drawing the page ----------
-function show(name, html) { open = name; sheet.className = 'sheet'; sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
+// Something that comes up by itself can land under a thumb that was on its way to something else. So for a moment it takes
+// no taps and no number keys, and its buttons fade in over that moment. early is a finger that was already down.
+const hush = () => { quiet = performance.now() + 450; early = held; }, hushed = () => early || performance.now() < quiet;
+function show(name, html, itself) { if (itself) hush(); else quiet = early = 0; open = name; sheet.className = 'sheet' + (itself ? ' fresh' : ''); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
 // Closes it because something else is happening, so nothing follows from its being closed.
 function shut() { open = null; if (sheet.open) sheet.close(); }
 sheet.addEventListener('cancel', e => { if (open === 'end') e.preventDefault(); });
@@ -122,7 +125,7 @@ sheet.addEventListener('close', () => {
   const was = open; open = null; sheet.innerHTML = '';
   if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away') home();
 });
-sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end' && open !== 'away') sheet.close(); });
+sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end' && open !== 'away' && !hushed()) sheet.close(); });
 
 const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3.6v14H5zM11.4 3H15v14h-3.6z"/></svg>', play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.8 16.6 10 5 17.2z"/></svg>' };
 const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
@@ -142,10 +145,12 @@ function refresh(force) {
   $('unread').hidden = !unread;
   const [sx, sy] = V.toScreen(m.x, floorY(m.d) - 20); $('findme').hidden = sx > -10 && sy > -10 && sx < V.w + 10 && sy < V.h + 10;
   if (held && !force) return;                                  // don't move a button that's being pressed
-  const html = G.scene ? scenePanel(G) : herePanel(G, { allFolk }), sig = html.replace(/--v:\d+/g, '');
+  // The people here keep the order they were in when you came in.
+  const at = m.room || m.at || ''; if (row.G !== G || row.at !== at) row = { G, at, ids: s.who ? [s.who] : [] }; if (!G.scene) row.ids = steady(row.ids, around(G), id => !!S.npc[id].mode);
+  const html = G.scene ? scenePanel(G) : herePanel(G, { allFolk, folk: row.ids }), sig = html.replace(/--v:\d+/g, '');
   if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); return; }
   shown = sig; const had = panel.contains(document.activeElement) ? document.activeElement.dataset : null;
-  panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') : '');
+  panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
   const top = panel.scrollTop; panel.innerHTML = html;
   if (G.scene !== wasScene) { panel.scrollTop = 0; wasScene = G.scene; if (had || G.scene) panel.querySelector('.opt, .act:not(:disabled)')?.focus({ preventScroll: true, focusVisible: false }); } else { panel.scrollTop = top; if (had?.do) [...panel.querySelectorAll(`[data-do="${had.do}"]`)].find(b => b.dataset.arg === had.arg && b.dataset.id === had.id)?.focus({ preventScroll: true }); }
 }
@@ -162,8 +167,8 @@ function frame(now) {
       tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw;
       if (S.t - saved > 45) save();
     }
-    if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); refresh(true); save(); }
-    if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G)); play('click'); save(); }
+    if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); refresh(true); save(); }
+    if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G), true); play('click'); save(); }
     if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 - V.y) * k; V.clamp(); }
   }
   if (G.out.length) happened();
@@ -215,8 +220,9 @@ const DO = {
   share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; out.firstChild.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };
 function speak(id) { if (!canTalk(G, id)) return; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
-document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (b && !b.disabled) DO[b.dataset.do]?.(b, b.dataset.arg); });
-panel.addEventListener('pointerdown', () => { held = true; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = false; }, 60));
+document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (b && !b.disabled && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
+panel.addEventListener('pointerdown', () => { held = true; }); addEventListener('pointerdown', () => { if (performance.now() < quiet) early = true; });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = early = false; }, 60));
 
 // ---------- fingers on the ship ----------
 const fingers = new Map(); let pinch = 0, moved = 0, downAt = 0;
@@ -260,7 +266,7 @@ function hover(p) { const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r
 addEventListener('keydown', e => {
   if (view !== 'game' || sheet.open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase(), idle = e.target === document.body || e.target === canvas;
-  if (G.scene) { if (/^[1-9]$/.test(k) && G.scene.opts[k - 1]) DO.say(null, k - 1); return; }
+  if (G.scene) { if (/^[1-9]$/.test(k) && G.scene.opts[k - 1] && !hushed()) DO.say(null, k - 1); return; }
   const pan = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
   if (pan && idle) { follow = false; V.x += pan[0] * 90 / V.z; V.y += pan[1] * 72 / V.z; V.clamp(); e.preventDefault(); }
   else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; paused = false; refresh(); }

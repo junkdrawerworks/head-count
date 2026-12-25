@@ -9,6 +9,7 @@ await page.evaluate(() => document.fonts.ready);
 const fits = async where => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.panel, .body')].every(e => e.scrollWidth <= e.clientWidth + 1)), true, `${where} scrolls sideways on a phone`);
 const S = f => page.evaluate(`(S => ${f})(headcount.G.S)`), tap = q => page.click(q), wait = (f, what, ms = 15000) => until(() => S(f), ms, what);
 const press = async (room, dy = -26) => { const [x, y] = await page.evaluate(([room, dy]) => { const h = headcount, r = h.rooms[room], b = document.getElementById('ship').getBoundingClientRect(), [x, y] = h.V.toScreen(r.cx, 640 - r.d * 72 + dy); return [b.left + x, b.top + y]; }, [room, dy]); await page.touchscreen.tap(x, y); };
+const settle = () => page.waitForTimeout(500);                        // what comes up by itself takes no taps at first
 await fits('the front page');
 
 // Aboard: pick a face, a voyage and a reason.
@@ -50,8 +51,8 @@ await page.reload(); await tap('[data-do=continue]'); assert.ok(Math.abs(await S
 
 // The purser's page at eleven at night, and an ending: a postcard, and nothing left to carry on with.
 await page.evaluate(() => { const { G } = headcount; G.scene = null; Object.assign(G.S.me, { room: 'bag', d: 1, x: 1300, hidden: true, wp: [], asleep: null, busy: null }); for (const id in G.S.npc) Object.assign(G.S.npc[id], { mode: null, sus: 0 }); while (G.S.t % 1440 < 1378) { G.S.me.food = G.S.me.rest = 90; headcount.tick(G, 2); G.scene = null; } headcount.evidence(G, 9, 'Laundry: a jacket short.'); });
-await until(() => page.isVisible('.ledger'), 15000, 'the purser never wrote up his book'); await fits('the purser’s page'); assert.match(await page.textContent('.ledger'), /a jacket short/); await tap('.sheet .big');
-await tap('[data-do=menu]'); await tap('[data-do=giveup]'); await tap('[data-do=giveup]'); await until(() => page.isVisible('.post'), 5000, 'no ending'); await fits('the ending'); await tap('.sheet [data-do=home]');
+await until(() => page.isVisible('.ledger'), 15000, 'the purser never wrote up his book'); await fits('the purser’s page'); assert.match(await page.textContent('.ledger'), /a jacket short/); await tap('.sheet .big'); assert.ok(await page.isVisible('.ledger'), 'a tap as it opened shut the purser’s page'); await settle(); await tap('.sheet .big');
+await tap('[data-do=menu]'); await tap('[data-do=giveup]'); await tap('[data-do=giveup]'); await until(() => page.isVisible('.post'), 5000, 'no ending'); await fits('the ending'); await settle(); await tap('.sheet [data-do=home]');
 assert.equal(await page.isVisible('[data-do=continue]'), false, 'a finished voyage was still there'); await tap('.gates [data-do=album]'); assert.equal(await page.locator('.cards li:not(.un)').count(), 1); await fits('the postcards');
 
 // The yellow box: it takes you to the room it names, puts the button first and rings it, and leaves the pressing to you.
@@ -75,6 +76,20 @@ await scene({ t: 1440 + 660, me: { food: 20 } }); await until(async () => /^Pres
 // With nothing to do it's the Wait button, and waiting stops when there's something to do again.
 await scene({ t: 1440 + 690, me: { food: 59, hidden: true }, goal: 'passage', room: 'bag' }); await page.evaluate(() => { headcount.G.S.stats.met = 20; headcount.G.S.id = { n: headcount.G.S.noshow.n, cabin: headcount.G.S.noshow.cabin }; headcount.refresh(true); });
 assert.match(await page.textContent('.step'), /Press “Wait an hour”/); assert.ok(await page.isVisible('#wait.next')); await tap('#wait'); await until(async () => await page.textContent('#wait') === 'Wait an hour', 15000, 'never stopped waiting'); assert.ok(await S('S.t') < 1440 + 735, 'waited straight through the start of lunch');
+
+// A tap on its way to something else, as a question comes up, isn't your answer. Nor is a finger that was already down, or a number.
+const comes = () => page.evaluate(() => { const { G } = headcount, m = G.S.me; m.wp = []; Object.assign(G.S.npc.dragan, { room: m.room, d: m.d, x: m.x + 18, lane: m.lane, wp: [], mode: 'approach', since: G.S.t, follow: 0, hold: 0, sus: 90, cool: 0 }); return new Promise(ok => { const look = () => G.scene ? ok(G.scene.text) : requestAnimationFrame(look); look(); }); });
+const said = () => page.evaluate(() => headcount.G.scene?.text ?? null);
+for (const how of ['tap', 'key', 'finger down']) {
+  await scene({ goal: 'passage' }); const spot = await page.evaluate(() => { const b = document.querySelector('.act').getBoundingClientRect(); return [b.left + 30, b.top + 10]; });
+  if (how === 'finger down') await page.evaluate(() => document.querySelector('.act').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })));
+  const asks = await comes(); await page.waitForTimeout(100); if (how === 'key') await page.keyboard.press('1'); else if (how === 'tap') { await page.evaluate(() => document.querySelector('.opt').click()); await page.touchscreen.tap(...spot); } else { await page.waitForTimeout(500); await page.evaluate(() => { document.querySelector('.opt').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 })); document.querySelector('.opt').click(); }); }
+  assert.equal(await said(), asks, `${how}: answered for you`); await settle(); await tap('.opt'); assert.notEqual(await said(), asks, `${how}: then it took no answer at all`);
+}
+// Somebody you tapped yourself needs no such pause. And the people in the room stay where they are in the list.
+await scene({ room: 'lido', t: 1440 + 730, me: { food: 90 } }); const rows = () => page.evaluate(() => [...document.querySelectorAll('.person')].map(b => b.dataset.arg)); await page.waitForTimeout(300); let order = await rows(), moved = 0;
+for (let i = 0; i < 40; i++) { await page.evaluate(() => { const { G } = headcount; for (const id in G.S.npc) { G.S.npc[id].sus = Math.random() * 60; G.S.npc[id].mode = null; } G.S.me.food = 90; headcount.tick(G, 1); G.scene = null; headcount.refresh(true); }); const now = await rows(), both = order.filter(id => now.includes(id)); if (JSON.stringify(now.filter(id => both.includes(id))) !== JSON.stringify(both)) moved++; order = now; } assert.equal(moved, 0, 'rows changed places');
+const talked = await page.evaluate(() => { const b = document.querySelector('.person:not(:disabled)'); b.click(); const was = headcount.G.scene?.text; document.querySelector('.opt').click(); return [was, headcount.G.scene?.text]; }); assert.ok(talked[0] && talked[0] !== talked[1], 'you had to wait to say hello');
 
 assert.deepEqual(problems, [], 'problems while playing');
 await browser.close(); server.close();

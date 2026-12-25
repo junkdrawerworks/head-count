@@ -52,6 +52,10 @@ export const around = G => {
   return near.sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
 };
 
+// The same people in the order they were in, so that a row isn't somebody else's by the time your thumb gets to it.
+// Newcomers go at the end. Only somebody who starts coming over, or goes to report you, moves to the top.
+export const steady = (was, now, urgent) => { const ids = [...was.filter(id => now.includes(id)), ...now.filter(id => !was.includes(id))]; return [...ids.filter(urgent), ...ids.filter(id => !urgent(id))]; };
+
 function bagList(G, next) {
   const S = G.S, me = S.me, use = b => b.k === 'food' ? 'Eat' : b.k === 'outfit' ? 'Wear' : '';
   const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : `<span>${esc(b.n)}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind">×</button>`}</li>`).join('');
@@ -67,14 +71,15 @@ function stepBox(G, s) {
 }
 export function herePanel(G, ui) {
   const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), first = (a, is) => a.sort((x, y) => is(y) - is(x)), nextAct = a => a.id === s.act && a.arg === s.arg;
-  const folk = first(around(G), id => id === s.who), acts = first(actsHere(G), nextAct);
+  const folk = ui.folk || first(around(G), id => id === s.who), acts = first(actsHere(G), nextAct);
   let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><button type="button" class="act" data-do="getup">Get up</button></div>`;
   else h += stepBox(G, s);
   if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked. ${ROOMS[me.at].num ? 'You’d need a pass key, or their card.' : `An officer’s key ring opens it. ${S.tips.includes('sauna') ? 'Staff Captain Vane leaves his in the Spa from about 17:15 to 18:00.' : 'Officers carry them.'}`}</p>`;
   if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act${nextAct(a) ? ' next' : ''}" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;
-  if (folk.length && !me.asleep) { const max = ui.allFolk ? 99 : 6; h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${folk.slice(0, max).map(id => personRow(G, id, id === s.who)).join('')}${folk.length > max ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - max} more</button>` : ''}</div>`; }
+  // The first six, and whoever the yellow box means if they're further down than that.
+  if (folk.length && !me.asleep) { const some = folk.filter((id, i) => ui.allFolk || i < 6 || id === s.who); h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${some.map(id => personRow(G, id, id === s.who)).join('')}${folk.length > some.length ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - some.length} more</button>` : ''}</div>`; }
   return h + bagList(G, s.use ?? (s.act === 'eatitem' ? s.arg : undefined));
 }
 

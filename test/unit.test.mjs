@@ -8,7 +8,7 @@ import { challenge, gangwayScene, collapseScene, caughtScene } from '../js/talk.
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
 import { advice, guide, fits } from '../js/guide.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
-import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText } from '../js/ui.js';
+import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -85,6 +85,14 @@ test('she sails from one port and ends at another, and nothing calls the last po
     for (const kind of Object.keys(ENDINGS)) { S.over = { kind, t: S.t }; const who = Object.keys(S.npc).find(id => !G.P[id].crew); S.over.who = who; lines.push(ENDINGS[kind].n, ENDINGS[kind].d, endSheet(G, true)); }
     for (const l of lines) assert.ok(!/\bhome\b(?! town)|[Rr]ound again|Sail again/i.test(l.replace(/data-do="home"/g, '')), l.match(/.{0,60}(\bhome\b|[Rr]ound again|Sail again).{0,60}/i)?.[0]);
   }
+});
+
+test('the people in a room keep their places, and only somebody on their way over moves up', () => {
+  const none = () => false; assert.deepEqual(steady([], ['a', 'b', 'c'], none), ['a', 'b', 'c']); assert.deepEqual(steady(['a', 'b', 'c'], ['c', 'd', 'b', 'a'], none), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(steady(['a', 'b', 'c'], ['e', 'c', 'a'], none), ['a', 'c', 'e']); assert.deepEqual(steady(['a', 'b', 'c'], ['a', 'b', 'c'], id => id === 'c'), ['c', 'a', 'b']);
+  // Whoever the box means is there to be tapped, however far down the list, and nobody's counted twice.
+  const G = fresh(); skip(G, 1440 + 760); put(G, 'lido'); const s = guide(G), ids = inside(G, 'lido'); if (s.who) { const h = herePanel(G, { folk: [...ids.filter(id => id !== s.who), s.who] }); assert.match(h, /class="person[^"]* next"/); assert.equal(+h.match(/and (\d+) more/)[1], ids.length - 7); }
+  assert.ok(ids.length > 8 && s.who, 'nobody at lunch');
 });
 
 test('the day has one number everywhere, and the small hours belong to the night before', () => {
