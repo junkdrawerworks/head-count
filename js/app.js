@@ -24,7 +24,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let G = null, view = 'title', speed = 1, paused = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null;
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false;
 
 setSound(prefs.sound);
 
@@ -154,7 +154,7 @@ function refresh(force) {
   shown = sig; const had = panel.contains(document.activeElement) ? document.activeElement.dataset : null;
   panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
   const top = panel.scrollTop; panel.innerHTML = html;
-  if (G.scene !== wasScene) { panel.scrollTop = 0; wasScene = G.scene; if (had || G.scene) panel.querySelector('.opt, .act:not(:disabled)')?.focus({ preventScroll: true, focusVisible: false }); } else { panel.scrollTop = top; if (had?.do) [...panel.querySelectorAll(`[data-do="${had.do}"]`)].find(b => b.dataset.arg === had.arg && b.dataset.id === had.id)?.focus({ preventScroll: true }); }
+  if (G.scene !== wasScene) { panel.scrollTop = 0; wasScene = G.scene; if (had || G.scene) (keys && panel.querySelector('.opt:not(:disabled), .act:not(:disabled)') || panel).focus({ preventScroll: true }); } else { panel.scrollTop = top; if (had?.do) [...panel.querySelectorAll(`[data-do="${had.do}"]`)].find(b => b.dataset.arg === had.arg && b.dataset.id === had.id)?.focus({ preventScroll: true }); }
   more();
 }
 // The bottom edge fades while there's more to scroll to.
@@ -231,7 +231,10 @@ const DO = {
   share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; out.firstChild.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };
 function speak(id) { if (!canTalk(G, id)) return; paused = false; follow = true; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
-document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (b && !b.disabled && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
+// Whether you're getting about with Tab. If you are, the focus stays where you put it and Space presses what's there. If you
+// pressed something with a mouse or a finger, it lets go, so that Space goes on pausing the ship and not pressing it again.
+addEventListener('keydown', e => { if (e.key === 'Tab') keys = true; }, true); addEventListener('pointerdown', () => { keys = false; }, true);
+document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (e.detail) { if (b && !b.closest('.sheet')) b.blur(); } else keys = true; if (b && !b.disabled && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
 panel.addEventListener('pointerdown', () => { held = true; }); addEventListener('pointerdown', () => { if (performance.now() < quiet) early = true; });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = early = false; }, 60));
 
@@ -276,10 +279,10 @@ function hover(p) { const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r
 
 addEventListener('keydown', e => {
   if (view !== 'game' || sheet.open || e.metaKey || e.ctrlKey || e.altKey) return;
-  const k = e.key.toLowerCase(), idle = e.target === document.body || e.target === canvas;
+  const k = e.key.toLowerCase(), on = e.target.closest?.('button, a'), idle = !on || !keys;
   if (G.scene) { if (/^[1-9]$/.test(k) && G.scene.opts[k - 1] && !hushed()) DO.say(null, k - 1); return; }
   const pan = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
-  if (pan && idle) { follow = false; V.x += pan[0] * 90 / V.z; V.y += pan[1] * 72 / V.z; V.clamp(); e.preventDefault(); }
+  if (pan && (idle || !panel.contains(on))) { follow = false; V.x += pan[0] * 90 / V.z; V.y += pan[1] * 72 / V.z; V.clamp(); e.preventDefault(); }
   else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; paused = false; refresh(); }
   else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 't') DO.step(); else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
 });
