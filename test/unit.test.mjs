@@ -400,6 +400,12 @@ test('the box keeps to one thing while you walk to it, and looking at it changes
   while (G.S.me.wp.length) tick(G, .5); assert.match(guide(G).do, /^Press “Have lunch”/);
 });
 
+test('told to be up by a quarter to five, you aren’t still being told it at ten to', () => {
+  let kept = 0; for (const seed of [1, 2, 3, 4, 5, 6]) { const G = fresh({ seed, goal: 'log', voyage: 'cruise' }), S = G.S; skip(G, 2 * 1440 + 283); Object.assign(S.me, { rest: 40, food: 90, neat: 90 }); for (const k in S.goal.shots) if (k !== 'bridge') S.goal.shots[k] = 1; put(G, 'prom'); G.hint = null;
+    for (const m of [0, 1, 1, 1, 3, 4]) { S.t += m; const s = guide(G), says = /Be up by 4:45/.test(`${s.do} ${s.why}`); if (says) kept++; assert.ok(!says || S.t % 1440 < 285, `${s.do} ${s.why}, at ${S.t % 1440 - 240} past four`); if (!m && s.room) goTo(G, s.room); } }
+  assert.ok(kept, 'it never says it');
+});
+
 test('the box never knows more than you do', () => {
   for (const goal of ['letter', 'ring']) {
     const G = fresh({ goal, voyage: 'cruise' }), S = G.S, w = S.goal.who, says = () => { G.hint = null; return advice(G); }; skip(G, 1440 + 800); Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); S.flags.passkey = 1; give(G, { k: 'passkey', n: 'Pass key' });
