@@ -20,7 +20,8 @@ a { color: inherit; }
 
 #app { position: relative; display: grid; height: 100vh; height: 100dvh; grid-template: 'bar' auto 'needs' auto 'aim' auto 'stage' minmax(0, 1fr) 'panel' minmax(0, 45%) 'dock' auto / minmax(0, 1fr); padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 @media (min-width: 700px), (min-width: 560px) and (max-height: 500px) { #app { grid-template: 'stage bar' auto 'stage needs' auto 'stage aim' auto 'stage panel' minmax(0, 1fr) 'stage dock' auto / minmax(0, 1fr) clamp(310px, 30vw, 400px); } }
-@media (min-width: 560px) and (max-height: 500px) { #app { grid-template-columns: minmax(0, 1fr) clamp(340px, 43vw, 400px); } .state.what { display: none; } }      /* a phone on its side */
+/* A phone on its side: only the clock and its buttons are over the words. Everything else that isn't words goes with the picture. */
+@media (min-width: 560px) and (max-height: 500px) { #app { grid-template: 'needs bar' auto 'aim panel' auto 'stage panel' minmax(0, 1fr) 'dock panel' auto / minmax(0, 1fr) clamp(340px, 43vw, 400px); } .state.what { display: none; } }
 
 /* ---- the strip along the top ---- */
 .bar { grid-area: bar; display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--ink); color: #f7f0fa; }
@@ -48,6 +49,7 @@ a { color: inherit; }
 @media (max-width: 340px) { .bar { gap: 5px; padding: 8px 7px; } .key { width: 32px; } .bar .wheel { width: 14px; font-size: 17px; } .when span { font-size: 12px; } }      /* room for the line under the clock */
 
 .needs { grid-area: needs; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 12px 8px; background: var(--ink); color: #e6dbec; font-size: 13px; font-weight: 600; }
+@media (min-width: 560px) and (max-height: 500px) { .needs { align-content: center; padding: 0 12px; } .panel { margin-bottom: env(safe-area-inset-bottom); } }
 .need { display: flex; align-items: center; gap: 7px; }
 .need i { flex: 1; height: 7px; border-radius: 4px; background: #503b5c; overflow: hidden; }
 .need i::before { content: ''; display: block; height: 100%; width: calc(var(--v) * 1%); border-radius: 4px; background: #6cc4b8; transition: width .3s; }
@@ -158,7 +160,6 @@ canvas.drag { cursor: grabbing; }
 /* A question gets more of a phone's screen than a room does, and on a short one everything's a little closer together. */
 @media (max-width: 559px), (max-width: 699px) and (min-height: 501px) { #app.asking { grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 58%) auto; } }
 @media (max-height: 700px) { .panel.scene { padding-top: 9px; } .who { gap: 9px; } .who img { width: 44px; height: 44px; border-radius: 9px; } .who svg { left: 32px; width: 21px; } .who h2 { line-height: 1; } .who p { display: inline; font-size: 14px; line-height: 1.2; } .who p:not(:empty, :last-child)::after { content: '. '; } .says { margin: 7px 0 9px; font-size: 16px; line-height: 1.32; } .opts { gap: 6px; } .opt { min-height: 44px; padding: 5px 11px 6px; font-size: 15.5px; line-height: 1.18; } .opt small { font-size: 13px; line-height: 1.2; } }
-@media (min-width: 560px) and (max-height: 480px) { .asking :is(.needs, .aim) { display: none; } }
 
 /* Something that came up by itself: its buttons fade in while they aren't taking taps (see hush in app.js). */
 .panel.fresh .opts, .sheet.fresh > footer { animation: settle .45s ease-in; } @keyframes settle { from { opacity: .12; } 60% { opacity: .4; } }

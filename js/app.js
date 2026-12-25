@@ -92,7 +92,7 @@ const small = () => V.w < 700 && V.h < 700 || V.h < 500;
 const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9, log = true) => {
   if (view === 'game' && log) { const said = G.S.said ||= []; said.push({ t: G.S.t, n: Math.round(n), text }); if (said.length > 12) said.shift(); }
   const f = $('feed'), p = document.createElement('p'); p.className = tone; p.life = 3200 + text.length * 62; p.born = performance.now(); if (loud) p.dataset.loud = 1; p.innerHTML = (added(n) ? `<b>Purser ${added(n)}%</b>` : '') + esc(text); f.append(p);
-  while (f.children.length > (small() ? V.h < 260 ? 1 : 2 : 3)) ([...f.children].find(c => !c.dataset.loud) || f.firstChild).remove();
+  while (f.children.length > (small() ? V.h < 250 ? 1 : 2 : 3)) ([...f.children].find(c => !c.dataset.loud) || f.firstChild).remove();
 };
 const fade = dt => { for (const p of [...$('feed').children]) { p.life -= dt * 1000; if (p.life < 0) p.classList.add('out'); if (p.life < -500) p.remove(); } };
 const caption = e => [...$('feed').children].find(p => { const r = p.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
