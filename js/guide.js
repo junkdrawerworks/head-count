@@ -7,7 +7,7 @@
 import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
-import { goalDone, birdieGone, onReceipt } from './goals.js';
+import { goalDone, birdieGone, onReceipt, OFF, PORTER } from './goals.js';
 import { gangwayScene, canTalk } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
 import { reason } from './noticed.js';
@@ -149,18 +149,18 @@ function trunk(G) {
   const S = G.S, h = hour(S), p = trunkOdds(S);
   if (!(lastNight(S) && (h >= 18 || h < 4) || today(S).last && h < 6) || !goalDone(S) || p < .7 || bestGate(G) >= p - .1) return null;
   const why = 'The bags go ashore first in the morning, and nine times in ten nobody opens one.';
-  if (h >= 21 - walk(G, 'bag') / 60 || h < 6) return empty(G, 'bag') ? at(G, 'bag', 'intrunk', { then: 'It ends the voyage.', why }) : null;
+  if (h >= OFF.trunk[0] - walk(G, 'bag') / 60 || h < 6) return empty(G, 'bag') ? at(G, 'bag', 'intrunk', { then: 'It ends the voyage.', why }) : null;
   return { early: 1, ...wait('Nothing needs doing until 21:00.', `Then climb into a trunk in the Baggage Hold. ${why}`) };
 }
 function gangway(G) {
   const S = G.S, h = hour(S);
   const job = S.flags.job && S.npc.santos.room; if (job && ROOMS[job] && up(G, 'santos') && canEnter(G, job)) { const s = at(G, job, 'signon', { why: 'He’s a steward short, and he knows what you are. It’s a way to stay on without hiding.' }); if (s) return s; }
   const best = bestGate(G), port = porterOdds(S);
-  if (h < 8.9 && port > best && h >= 7.7 - walk(G, 'bag') / 60) {
-    const fits = o => ['steward', 'boiler'].includes(o), why = 'In that uniform you’re one of the porters.';
+  if (h < 8.9 && port > best && h >= OFF.porter[0] - walk(G, 'bag') / 60) {
+    const fits = o => PORTER.includes(o), why = 'In that uniform you’re one of the porters.';
     const s = fits(S.me.out) ? at(G, 'bag', 'porter', { then: 'Before 9:00.', why }) : wear(G, fits, 'Porters carry the bags ashore from the Baggage Hold until 9:00, and nobody looks at them.'); if (s) return s;
   }
-  if (h < 8.5 - walk(G, 'lobby') / 60) return null;
+  if (h < OFF.gangway[0] - walk(G, 'lobby') / 60) return null;
   const now = gate(G), open = now.open && !plannedAt(G, S.t + walk(G, 'lobby')), o = open ? now : gate(G, { manned: true }), lunch = h < 12.6;
   if (!open && !pax(S) && best > o.p + .05) return wear(G, k => OUTFITS[k].k === 'pax', 'You’ve something to show the bosun, but not in a uniform.');
   if (open || o.p >= .6 || !lunch) {
@@ -265,7 +265,7 @@ function next(G) {
   const S = G.S, h = hour(S), f = S.flags, m = nextMeal(S), out = [{ later: m[1], why: `Next: ${m[0]} in the Lido Buffet at ${clock(m[1])}.` }];
   if (S.goal.id === 'log' && !S.goal.done) out.push(...shots(G).filter(s => s.later).map(s => ({ ...s, first: 1 })));
   if (!S.id && f.nohome && f.wired && !f.wire && !f.joined && (f.burnt || 0) < 2 && !(S.used.desk > S.t) && h < 18.2 && !today(S).last) out.push({ later: Math.floor(S.t / DAY) * DAY + (h < 13 ? 785 : 1095), first: 1, why: `Bea has the front desk from about ${h < 13 ? '13:05' : '18:15'}. Tell her you’re ${S.noshow.n} and you’ve lost your card.` });
-  if (today(S).last && h < 8.5) return `The gangway opens at 8:30, in the Lobby.`;
+  if (today(S).last && h < OFF.gangway[0]) return `The gangway opens at 8:30, in the Lobby.`;
   return out.sort((a, b) => (b.first || 0) - (a.first || 0) || a.later - b.later)[0].why;
 }
 

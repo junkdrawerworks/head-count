@@ -3,7 +3,7 @@ import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship
 import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd } from './world.js';
-import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, whose, GROUPS, groupOf, tipText, endingText, won, gaveAway, lesson } from './goals.js';
+import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG, MEALS, wakeTime } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
@@ -161,7 +161,7 @@ const hm = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '
 function todayTab(G) {
   const S = G.S, D = Math.floor(S.t / 1440), day = S.days[Math.max(0, dayOf(S))], h = hour(S) + (D > dayOf(S) ? 24 : 0), L = [];
   if (dayOf(S) === 0) L.push([16.5, 'Sail from ' + START_PORT], [17, 'Lifeboat drill. Every passenger out on deck']);
-  if (day.port) L.push([7.75, `Arrive ${day.port}`], ...(day.last ? [[8.5, 'Passengers go ashore. Gangway in the Lobby', 16], [13, 'Crew go through every room'], [16, 'She sails. Be off her by then']] : [[17, `Sail from ${day.port}`]]));
+  if (day.port) L.push([7.75, `Arrive ${day.port}`], ...(day.last ? [[OFF.gangway[0], 'Passengers go ashore. Gangway in the Lobby', OFF.gangway[1]], [13, 'Crew go through every room'], [16, 'She sails. Be off her by then']] : [[17, `Sail from ${day.port}`]]));
   if (!day.last) { if (dayOf(S)) L.push([7, 'Breakfast, in the Lido until ten', 10]); if (dayOf(S)) L.push([12, 'Lunch, in the Lido until half past two', 14.5]); if (dayOf(S)) L.push([16, 'Tea, in the Lido', 17.2]); L.push([19, 'Dinner in the Dining Room, by table', 20.3], [21, `${day.show}, in the Theatre`], [22, 'Late supper, in the Lido', 23.6]); if (day.formal) L.push([18.25, 'Formal night. Captain’s cocktails in the Lobby']); }
   for (const e of day.events) L.push([e.h, `${e.n}, ${inThe(e.room)}`]);
   if (day.drill) L.push([10.5, 'Crew drill. Half the crew will be out on deck']);
@@ -171,7 +171,7 @@ function todayTab(G) {
 }
 function whyTab(G) {
   const S = G.S, g = GOALS[S.goal.id];
-  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues && S.goal.done ? `<p class="clue">${esc(S.goal.id === 'letter' ? `Birdie is ${whose(G)}` : `It was ${whose(G)}`)}.</p>` : S.goal.clues ? `<h3>${cluesHead(S)}</h3>${S.goal.clues.map((c, i) => `<p class="clue">${esc(c)}<small>${esc(clueHints(G)[i])}</small></p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : s.gone ? 'gone' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off the ship on the last day</h3><ul class="dots"><li>The gangway opens in the Lobby at half past eight. The bosun checks cards against faces.</li><li>A card of your own, a borrowed one, or a friend’s arm will get you past him.</li><li>So might leaving with the luggage, or as one of the crew.</li><li>Crew search every room from one o’clock, and she sails again at four.</li></ul>`;
+  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues && S.goal.done ? `<p class="clue">${esc(S.goal.id === 'letter' ? `Birdie is ${whose(G)}` : `It was ${whose(G)}`)}.</p>` : S.goal.clues ? `<h3>${cluesHead(S)}</h3>${S.goal.clues.map((c, i) => `<p class="clue">${esc(c)}<small>${esc(clueHints(G)[i])}</small></p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : s.gone ? 'gone' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off at ${esc(S.days.at(-1).port)}, day ${S.days.length}</h3><p class="quiet">Ticked when you have what it takes.</p><ul class="steps ways">${waysOff(G).map(w => `<li class="${w.gone ? 'gone' : w.have ? 'have' : ''}"><b>${esc(w.t)}</b><small>${esc(w.how)}</small><small>${esc(w.when)}</small></li>`).join('')}</ul><p class="quiet">Crew search every room from 13:00, and she sails at 16:00.${S.goal.id === 'passage' ? '' : S.goal.done ? ' You’ve done what you came for, so any port will do.' : ' Once you’ve done what you came for, any port will do.'}</p>`;
 }
 function countTab(G) {
   const S = G.S, lv = level(S), byDay = {};

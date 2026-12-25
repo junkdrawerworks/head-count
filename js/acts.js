@@ -4,7 +4,7 @@ import { ROOMS, CABINS, cabinId, zoneAt } from './ship.js';
 import { LOST } from './cast.js';
 import { OUTFITS, nailed, hour, dayOf, today, clock, level, docked, inside, watchers, evidence, say, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd } from './world.js';
 import { challenge, deskScene, gangwayScene, onGate, talk } from './talk.js';
-import { SHOTS, TIPS } from './goals.js';
+import { SHOTS, TIPS, OFF, PORTER } from './goals.js';
 
 const has = (S, k) => S.me.bag.some(b => b.k === k);
 export const BAG = 6;
@@ -139,10 +139,10 @@ export const ACTS = {
 
   // Getting off
   desk: { label: () => 'Tell the desk you’ve lost your key card', sub: G => `${G.P[deskAt(G)]?.n} is on`, mins: 1, when: (G, r) => r?.id === 'lobby' && deskAt(G) && !G.S.id && asPax(G.S) && !(G.S.used.desk > G.S.t - 40), done(G) { const id = deskAt(G); mark(G.S, 'desk'); if (id) G.scene = deskScene(G, id); } },
-  gangway: { label: G => 'Go down the gangway', sub: G => ({ gil: 'The bosun’s checking cards', dragan: 'Ms. Dragan’s checking cards' }[onGate(G)] || 'Nobody’s on it'), mins: 1, when: (G, r) => r?.id === 'lobby' && docked(G.S) && (!today(G.S).last || hour(G.S) >= 8.5), done(G) { G.scene = gangwayScene(G); } },
-  intrunk: { label: () => 'Empty a trunk and climb in', sub: () => 'Ends the voyage. You go ashore with the bags', p: G => trunkOdds(G.S), mins: 8, when: (G, r) => { const S = G.S, D = Math.floor(S.t / 1440); return r?.id === 'bag' && ((D === S.days.length - 2 && hour(S) >= 21) || (S.days[D]?.last && hour(S) < 8)); },
+  gangway: { label: G => 'Go down the gangway', sub: G => ({ gil: 'The bosun’s checking cards', dragan: 'Ms. Dragan’s checking cards' }[onGate(G)] || 'Nobody’s on it'), mins: 1, when: (G, r) => r?.id === 'lobby' && docked(G.S) && (!today(G.S).last || hour(G.S) >= OFF.gangway[0]), done(G) { G.scene = gangwayScene(G); } },
+  intrunk: { label: () => 'Empty a trunk and climb in', sub: () => 'Ends the voyage. You go ashore with the bags', p: G => trunkOdds(G.S), mins: 8, when: (G, r) => { const S = G.S, D = Math.floor(S.t / 1440); return r?.id === 'bag' && ((D === S.days.length - 2 && hour(S) >= OFF.trunk[0]) || (S.days[D]?.last && hour(S) < OFF.trunk[1])); },
     done(G) { const S = G.S; if (watchers(G).length) { say(G, 'Not while someone’s looking.', 'warn'); return; } S.t = (S.days.length - 1) * 1440 + 520; if (chance(S, trunkOdds(S))) end(G, 'trunk'); else end(G, 'caught', { trunk: 1 }); } },
-  porter: { label: () => 'Carry bags ashore with the porters', sub: () => 'Nobody looks at the person with the bags', p: G => porterOdds(G.S), mins: 10, when: (G, r) => r?.id === 'bag' && today(G.S).last && hour(G.S) >= 7.7 && hour(G.S) < 9 && ['steward', 'boiler'].includes(G.S.me.out), done(G) { const S = G.S; if (chance(S, porterOdds(S))) end(G, 'porter'); else G.scene = challenge(G, 'gil', 'porter'); } },
+  porter: { label: () => 'Carry bags ashore with the porters', sub: () => 'Nobody looks at the person with the bags', p: G => porterOdds(G.S), mins: 10, when: (G, r) => r?.id === 'bag' && today(G.S).last && hour(G.S) >= OFF.porter[0] && hour(G.S) < OFF.porter[1] && PORTER.includes(G.S.me.out), done(G) { const S = G.S; if (chance(S, porterOdds(S))) end(G, 'porter'); else G.scene = challenge(G, 'gil', 'porter'); } },
   signon: { label: () => 'Ask Mr. Santos about the job', sub: () => 'He needs a steward', mins: 2, when: (G, r) => G.S.flags.job && today(G.S).last && r && G.S.npc.santos.room === r.id, done(G) { end(G, 'job'); } },
   talked: { done() {} }, knockdown: { done() {} },
 };

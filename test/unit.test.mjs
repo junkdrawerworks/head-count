@@ -5,7 +5,7 @@ import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, 
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene } from '../js/talk.js';
-import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson } from '../js/goals.js';
+import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson, waysOff } from '../js/goals.js';
 import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
@@ -540,6 +540,37 @@ test('the photograph button says who’s in the room, and what they’ll do abou
   { const G = fresh({ goal: 'log', voyage: 'cruise', seed: 8 }); skip(G, 2 * 1440 + 90); put(G, 'capt'); Object.assign(G.S.me, { food: 90, rest: 90, neat: 90 }); const s = guide(G); assert.deepEqual([s.room, s.act], ['control', 'shoot']); const h = herePanel(G, {}); assert.match(h, /data-id="shoot"/); assert.doesNotMatch(h, /class="act next"/); put(G, 'control'); assert.match(herePanel(G, {}), /class="act next" data-do="act" data-id="shoot"/); }
   // Somebody who's on your side doesn't come over, and it doesn't say they will.
   const G = fresh({ goal: 'log', voyage: 'cruise' }), S = G.S; skip(G, 1440 + 570); put(G, 'bridge'); const up = inside(G, 'bridge'); for (const id of up) Object.assign(S.npc[id], { ally: 1, sus: 0 }); assert.equal(ACTS.shoot.sub(G), 'They like you. They won’t say anything'); ACTS.shoot.done(G); assert.ok(up.length && up.every(id => S.npc[id].sus === 0));
+});
+
+test('the ways off are open when the Notebook says, ticked when you have what they take, and crossed out when it’s too late', () => {
+  const way = (G, t) => waysOff(G).find(w => w.t === t), page = G => notebook(G, 'why').split('<h3>Ways off at ')[1], min = s => { const [h, m] = s.split(':'); return h * 60 + +m; };
+  for (const voyage of Object.keys(VOYAGES)) for (const out of ['steward', 'boiler', 'casual']) {
+    const G = fresh({ voyage, goal: 'letter' }), S = G.S, open = {}; S.flags.job = 1; skip(G, last(G) - 360); assert.match(page(G), new RegExp(`^${HOME_PORT}, day ${S.days.length}<`));
+    // Every five minutes from the evening before: which of the buttons are there.
+    const acts = { intrunk: 'bag', porter: 'bag', gangway: 'lobby', signon: S.npc.santos.room }, says = { intrunk: 'With the luggage', porter: 'Carrying the bags', gangway: 'A friend’s arm', signon: 'Signed on' };
+    for (; S.t < last(G) + 958; skip(G, S.t + 5)) for (const [id, room] of Object.entries(acts)) { const w = way(G, says[id]); const r = id === 'signon' ? S.npc.santos.room : room; if (!ROOMS[r]) continue; put(G, r); S.me.out = out; const on = ACTS[id].when(G, ROOMS[S.me.room]); if (on) (open[id] ||= []).push(S.t - last(G)); if (id !== 'gangway') assert.ok(!(on && w.gone), `${id} is crossed out at ${S.t % 1440 / 60}, and it’s there`); if (open[id] && !on && id !== 'signon') assert.ok(w.gone, `${id} is over, and isn’t crossed out`); }
+    const near = (t, m, what) => assert.ok(Math.abs(t - m) <= 5, `${what}: ${t} for ${m}`), hours = t => way(G, t).when.match(/\d+:\d\d/g).map(min);
+    { const [a, b] = hours('With the luggage'); near(open.intrunk[0], a - 1440, 'into the trunk'); near(open.intrunk.at(-1), b, 'out of trunks'); assert.match(way(G, 'With the luggage').when, /the night before, to/); }
+    { const [a, b] = hours('A card of your own'); near(open.gangway[0], a, 'the gangway'); near(open.gangway.at(-1), b, 'she sails'); assert.equal(b, 960); }
+    if (out === 'casual') assert.equal(open.porter, undefined); else { const [a, b] = hours('Carrying the bags'); near(open.porter[0], a, 'the bags'); near(open.porter.at(-1), b, 'the last bag'); }
+    assert.ok(open.signon[0] <= 250 && open.signon.at(-1) >= 900, `the job, from ${open.signon[0]} to ${open.signon.at(-1)}`); assert.match(way(G, 'Signed on').when, /until 16:00$/);
+    // By now they're all ashore, so there's nobody left to be a friend or lend you a card. The front desk's another matter.
+    assert.ok(way(G, 'A friend’s arm').gone && way(G, 'A borrowed card').gone); const single = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid && S.parties[G.P[id].party].ids.length === 1); S.npc[single].know = { name: 1, cabin: 1 }; assert.ok(!way(G, 'A borrowed card').gone && deskScene(G, 'bea').opts.some(o => o.t.includes(G.P[single].n)));
+  }
+  // What's ticked is what you'd be offered on the gangway, or could wear, and nothing's ticked that isn't.
+  const G = fresh({ goal: 'ring' }), S = G.S, has = () => waysOff(G).filter(w => w.have).map(w => w.t), offers = () => { const was = { ...S.npc.gil }; Object.assign(S.npc.gil, { room: 'lobby', what: 'gate' }); const o = gangwayScene(G).opts.map(o => o.t).join('|'); Object.assign(S.npc.gil, was); return [/key card/.test(o), /Walk down with/.test(o), /borrowed/.test(o)]; }; skip(G, last(G) + 520); put(G, 'lobby'); S.me.out = 'casual';
+  assert.deepEqual([has(), offers()], [['With the luggage'], [false, false, false]]); assert.ok(!way(G, 'Signed on')); const id = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid && S.npc[id].room !== 'ashore');
+  S.npc[id].warm = 62; assert.deepEqual([has(), offers()], [['A friend’s arm', 'With the luggage'], [false, true, false]]); assert.equal(way(G, 'A friend’s arm').how, `${G.P[id].n} would walk down with you`);
+  give(G, { k: 'card', n: 'Somebody’s key card', cabin: 301, who: id }); assert.deepEqual([has(), offers()], [['A friend’s arm', 'A borrowed card', 'With the luggage'], [false, true, true]]); S.id = { n: 'x', cabin: 301 }; assert.deepEqual([has()[0], offers()[0]], ['A card of your own', true]);
+  S.id = null; give(G, { k: 'outfit', o: 'steward', n: 'Steward’s jacket' }); assert.ok(has().includes('Carrying the bags')); for (const f of [{ joined: 1 }, { burnt: 2 }]) { S.flags = { noshow: 1, ...f }; assert.ok(way(G, 'A card of your own').gone); assert.ok(!deskScene(G, 'bea').opts.some(o => /booked, and never boarded/.test(o.s))); } S.flags = { noshow: 1 }; assert.ok(!way(G, 'A card of your own').gone);
+  // It doesn't mention the bosun's lunch. Any port will do once you've done what you came for, unless you came to get there.
+  for (const goal of Object.keys(GOALS)) { const G = fresh({ goal }), p = page(G); assert.doesNotMatch(p, /lunch|11:40|nobody covers/); assert.match(p, /Crew search every room from 13:00, and she sails at 16:00\./); assert.equal(/any port will do/.test(p), goal !== 'passage'); if (goal !== 'passage') { assert.match(p, /Once you’ve done what you came for, any port/); G.S.goal.done = true; assert.match(page(G), /You’ve done what you came for, so any port/); } }
+});
+
+test('Mr. Santos says when to come and ask him about the job', () => {
+  for (const [t, says] of [[1440 + 700, /“Find me on the last day and ask about the job\.”$/], [2 * 1440 + 420, /“Ask me about the job\.”$/]]) {
+    const G = fresh(), S = G.S; skip(G, t); put(G, 'library'); Object.assign(S.npc.santos, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 100, told: 'vague', what: 'sit', pose: 'sit' }); S.id = { n: 'x', cabin: 301 }; const c = talk(G, 'santos').opts.find(o => o.t === 'Tell them the truth').f(); assert.equal(S.flags.job, 1); assert.match(c.text, says);
+  }
 });
 
 test('chased, the box sends you somewhere to hide that isn’t past whoever’s after you, and the list of rooms says where you can', () => {
