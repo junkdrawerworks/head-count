@@ -232,7 +232,7 @@ const DO = {
   why: () => { tab = 'why'; show('notebook', notebook(G, tab)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
   talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o && !o.off || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
-  use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') start(G, 'eatitem', +i); else change(G, +i); happened(); refresh(true); },
+  use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') { paused = false; start(G, 'eatitem', +i); } else change(G, +i); happened(); refresh(true); },
   // The × is next to Eat or Wear, so it asks first, and a double tap isn't an answer.
   drop: (b, i) => {
     const it = G.S.me.bag[+i], now = performance.now(); if (!it) return;
