@@ -9,7 +9,7 @@ import { goalSteps, endingText, won, GOALS } from '../js/goals.js';
 import { guide, there } from '../js/guide.js';
 import { ROOMS } from '../js/ship.js';
 import { reason, KEYS } from '../js/noticed.js';
-import { restore, people, nameOf, canEnter, watchers, inside, awake, today, hour } from '../js/world.js';
+import { restore, people, nameOf, canEnter, watchers, oddness, inside, awake, today, hour } from '../js/world.js';
 import { herePanel, scenePanel, needsBar, placesSheet, notebook, auditSheet, endSheet, shareText, dayAndTime } from '../js/ui.js';
 
 const BAD = /undefined|NaN|\[object|null\b|Infinity/;
@@ -28,6 +28,7 @@ export function truth(G, s) {
   if (s.use !== undefined) is(me.bag[s.use]?.k === 'outfit' && s.do.includes(me.bag[s.use].n) && (s.room || !watchers(G).length), 'can’t change here');
   if (s.act === 'eatitem') is(me.bag[s.arg]?.k === 'food', 'nothing to eat');
   if (/^Stay hidden/.test(s.do)) is(me.hidden, 'you aren’t');
+  if (me.room && !me.wp.length && !['coming', 'report', 'chase', 'search'].includes(s.id) && watchers(G).some(id => oddness(G, id)[2] === 'zone')) is(!s.wait && !s.who && !['buffet', 'pocket', 'eatitem'].includes(s.act), 'the crew don’t let passengers in here');
   if (/Be up by 4:45/.test(said)) is(hour(S) > 12 || hour(S) < 4.76, 'it’s later than that');
   const desk = said.match(/front desk from about (\d+):(\d+)/), dawn = S.t - S.t % 1440; if (desk) is(!S.npc.bea.plan.some(p => p.what === 'desk' && p.t > S.t + 30 && p.t < dawn + desk[1] * 60 + +desk[2] - 40), 'she’s there sooner than that');
   if (s.wait && !s.hot) is(/“Wait an hour”/.test(s.do) && !S.chase, 'nothing to press');

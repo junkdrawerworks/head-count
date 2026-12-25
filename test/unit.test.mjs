@@ -725,6 +725,30 @@ test('on the last morning, with a card, it’s the gangway from seven until it o
   assert.ok(mins.off > 1000 && mins.friend > 100 && mins.meet > 0, JSON.stringify(mins));
 });
 
+test('when a room turns on you the box says so before anything else: where to leave, where to go, and why', () => {
+  const near = (G, ids, sus) => { for (const id in G.S.npc) Object.assign(G.S.npc[id], ids.includes(id) ? { room: G.S.me.room, d: G.S.me.d, x: G.S.me.x + 20, sus, cool: 0, mode: null, what: 'x', pose: 'stand', wp: [], saw: null } : { room: 'ashore', sus: 0 }); G.hint = null; };
+  const at = (t, room, ids, sus, o = {}) => { const G = fresh({ seed: 3, voyage: 'cruise', ...o }), S = G.S; skip(G, t); G.scene = null; delete S.muster; delete S.table; S.flags.nohome = 1; Object.assign(S.me, { food: 50, rest: 50, neat: 90, busy: null, asleep: null, hidden: false }); put(G, room); near(G, ids, sus); return G; };
+  // Crew, somewhere passengers aren't allowed, before they've begun to wonder.
+  let G = at(1006, 'bridge', ['captain'], 0), s = guide(G); assert.match(s.do, /^Leave the Bridge\. Go to .+ and press “Hide /); assert.equal(s.why, 'Passengers aren’t allowed on the Bridge.'); assert.ok(s.hot);
+  G.S.id = { n: 'x', cabin: 301 }; G.hint = null; s = guide(G); assert.match(s.do, /^Leave the Bridge\. Go to the [A-Z][^.]+\.$/); assert.equal(ROOMS[s.room].zone, 'pax');      // with a card there's nothing to hide from
+  goTo(G, 'gym'); G.hint = null; assert.notEqual(guide(G).id, 'stared', 'on your way out already');
+  G = at(1006, 'bridge', [Object.keys(G.P).find(id => !G.P[id].crew)], 0); assert.notEqual(guide(G).id, 'stared', 'another passenger doesn’t mind where you go');
+  G = at(1006, 'laundry', ['odette'], 0); G.S.me.hidden = true; assert.notEqual(guide(G).id, 'stared', 'she can’t see you');
+  // A trunk's no use with somebody from the crew standing by it.
+  G = at(980, 'library', [], 0); assert.equal(guide(G).act, 'trunk'); Object.assign(G.S.npc.gil, { room: 'bag', d: 1, what: 'x', wp: [] }); G.hint = null; assert.notEqual(guide(G).act, 'trunk');
+  // A roomful, all thinking the same.
+  const pax = Object.keys(G.P).filter(id => !G.P[id].crew && !G.P[id].kid); G = at(1200, 'dining', pax.slice(0, 9), 15); G.S.days[0].formal = 0; s = guide(G); assert.match(s.do, /^Leave the Dining Room\. Go to /); assert.equal(s.why, '9 people are wondering about you. Everyone else is in evening clothes.');
+  near(G, pax.slice(0, 2), 15); assert.notEqual(guide(G).id, 'stared', 'two isn’t a roomful'); near(G, pax.slice(0, 9), 13); assert.notEqual(guide(G).id, 'stared', 'nobody has a question mark up');
+  G = at(1200, 'casino', pax.slice(0, 9), 15); G.S.days[0].formal = 1; G.S.me.bag = [{ k: 'outfit', o: 'formal', n: OUTFITS.formal.n }]; s = guide(G); assert.match(s.do, /^Leave the Casino\. Go to .+, where nobody can see you, and press “Wear /); assert.match(s.why, /^9 people are wondering about you\. It’s formal night/);
+  const to = s.room; near(G, [], 0); put(G, to); G.hint = null; s = guide(G); assert.match(s.do, /^Press “Wear /); assert.equal(s.id, 'formal');
+  // One person who's made up their mind, though you've only just answered them.
+  G = at(1200, 'casino', [pax[0]], 80); G.S.npc[pax[0]].cool = G.S.t + 60; s = guide(G); assert.equal(s.id, 'stared'); assert.match(s.do, /is wondering about you\.$/); G.S.npc[pax[0]].sus = 60; G.hint = null; assert.notEqual(guide(G).id, 'stared');
+  // And it doesn't send you straight back to the room you've just been told to leave.
+  G = at(1440 + 780, 'lido', [pax[0]], 60); s = guide(G); assert.equal(s.id, 'stared'); near(G, [], 0); put(G, s.room); for (const [mins, there] of [[20, false], [55, false], [61, true]]) { const B = restore(JSON.parse(JSON.stringify(G.S))); B.left = G.left; B.S.t = G.left.t + mins; assert.equal(guide(B).act === 'buffet', there, `${mins} minutes on: ${guide(B).do}`); }
+  // About to collapse, with food in front of you: take some of it with you.
+  G = at(1440 + 780, 'lido', [pax[0]], 60); G.S.me.food = 20; G.S.me.bag = []; s = guide(G); assert.equal(s.act, 'pocket'); G.S.me.bag = [{ k: 'food', n: 'Two rolls', v: 20 }]; G.S.used = Object.fromEntries(['breakfast', 'lunch', 'tea', 'supper'].flatMap(m => [['pocket' + m, 1e9], ['buffet' + m, 1e9]])); G.hint = null; assert.equal(guide(G).act, 'eatitem');
+});
+
 test('what you’re told about the drill, the weather and a locked door is so', () => {
   const G = fresh({ seed: 9, voyage: 'long' }), S = G.S, said = []; while (S.t < 1030) { tick(G, 1); said.push(...G.out.splice(0).filter(e => e.type === 'say').map(e => e.text)); G.scene = null; }
   assert.ok(said.includes('Lifeboat drill. Every passenger is out on deck until 17:45. The crew are still about below.')); assert.ok(Object.keys(S.npc).some(id => G.P[id].crew && ROOMS[S.npc[id].room] && ROOMS[S.npc[id].room].d < 3), 'nobody below after all');
@@ -795,7 +819,7 @@ test('hearing about somebody isn’t meeting them: they still introduce themselv
   }
   assert.ok(told.size > 15, `${told.size}`);
   // The yellow box counts the people you haven't met, and not the ones you have.
-  const G = restore(JSON.parse(kept)), S = G.S; Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); S.flags.passkey = 1; S.id = { n: 'x', cabin: 301 }; put(G, 'laundry'); let s = guide(G); assert.equal(s.id, 'meet'); const k = +s.do.match(/There are (\d+) people there you haven’t met\.$/)[1], ids = inside(G, s.room);
+  const G = restore(JSON.parse(kept)), S = G.S; Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); S.flags.passkey = 1; S.id = { n: 'x', cabin: 301 }; put(G, 'bag'); let s = guide(G); assert.equal(s.id, 'meet'); const k = +s.do.match(/There are (\d+) people there you haven’t met\.$/)[1], ids = inside(G, s.room);
   for (const id of ids.slice(0, 3)) S.npc[id].met = 1; G.hint = null; assert.ok(guide(G).do.includes(`There are ${k - 3} people`), guide(G).do); for (const id in S.npc) S.npc[id].met = 1; G.hint = null; assert.match(guide(G).do, /There’s somebody there you don’t know much about\.$/);
 });
 

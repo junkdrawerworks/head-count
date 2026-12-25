@@ -5,7 +5,7 @@
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
 import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
-import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd } from './world.js';
+import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, pastBosun, OFF, PORTER } from './goals.js';
 import { gangwayScene, canTalk, met, OPENS } from './talk.js';
@@ -38,9 +38,12 @@ function past(G, id, who) {
 const near = (G, rooms) => rooms.slice().sort((a, b) => walk(G, a) - walk(G, b))[0];
 const up = (G, id) => { const n = G.S.npc[id]; return n.room !== 'ashore' && awake(G.S, n); };
 const upIn = (G, room) => inside(G, room).filter(id => up(G, id));
-// Somebody in there has been looking at you, so it's a poor place to walk back into.
-const wondering = (G, id) => { const n = G.S.npc[id]; return !n.ally && n.sus > 42 && G.S.t > n.cool; };
-const wary = (G, room) => upIn(G, room).some(id => wondering(G, id));
+// Somebody in there has been looking at you, or it's a room you've just been told to leave, so it's a poor place to walk back into.
+const wondering = (G, id) => { const n = G.S.npc[id]; return !n.ally && (n.sus > 42 && G.S.t > n.cool || n.sus >= 70); };
+const CROWD = 14, thronged = (G, ids) => ids.filter(id => !G.S.npc[id].ally && G.S.npc[id].sus > CROWD).length > 2;      // where the question marks come up, over three heads or more
+const wary = (G, room) => { const ids = upIn(G, room), { left, S } = G; if (left?.room === room && S.t >= left.t && S.t < left.t + 60) return true; return ids.some(id => wondering(G, id)) || !!misdressed(G) && thronged(G, ids); };
+// Crew in a room passengers aren't allowed in: they'd have a question for you as you came through the door.
+const barred = (G, room) => pax(G.S) && !!outOfPlace(G.S, room) && upIn(G, room).some(id => G.P[id].crew && !G.S.npc[id].ally);
 // Whose timetable has them awake in a room at some minute, and when the next of them is due there.
 const planned = (n, t) => { let s = n.plan[0]; for (const p of n.plan) if (p.t <= t) s = p; return s; };
 const isUp = s => s && s.what !== 'asleep' && s.what !== 'doze';
@@ -93,6 +96,31 @@ function wear(G, ok, why) {
   if (!seen) return { use: i, do: cap(press), why };
   const rooms = PRIVATE.filter(r => r !== S.me.room && empty(G, r)); if (!rooms.length) return null;
   const room = near(G, rooms); return { room, do: `Go to ${the(room)}, where nobody can see you, and ${press}`, why };
+}
+
+// What you've got on that's wrong wherever you go, and what to wear in its place: [what, why].
+function misdressed(G) {
+  const S = G.S, me = S.me, h = hour(S), wrong = me.out === 'formal' ? h > 6 && h < 16 && ['casual', 'You’re in evening clothes in the daytime.'] : pax(S) && h > 17.6 && (today(S).formal && h < 22.3 && ['formal', 'It’s formal night. In day clothes you stand out.'] || S.table === dayOf(S) && h < 20.2 && ['formal', 'You’re invited to dinner, and everyone else there will be in evening clothes.']);
+  return wrong && !(level(S) >= 2 && S.wanted?.out === wrong[0] && !me.hat) ? wrong : null;
+}
+const dress = G => { const w = misdressed(G); return w && wear(G, o => o === w[0], w[1]); };
+
+// ---------- the room turning on you ----------
+// When it's time to leave: crew who don't let passengers in where you are, a roomful wondering about the same thing, or
+// one person who's made up their mind to ask. It names the place, then where to go, then why. Out of sight is best if you've no card,
+// since anywhere else you'd only be looked at again. It doesn't fire while you're on your way through.
+function leave(G) {
+  const S = G.S, me = S.me; if (!me.room || me.wp.length || me.busy || me.asleep) return null;
+  const all = watchers(G), looks = Object.fromEntries(all.map(id => [id, oddness(G, id)])), go = o => !S.id && hideSpot(G, o) || at(G, quiet(G), null, o), from = `Leave ${the(me.room)}. `;
+  const shut = all.find(id => ['zone', 'theirs', 'cabin'].includes(looks[id][2]));
+  if (shut) { const s = go({ why: reason(odd(G, shut, looks[shut][2])) }); return s && { ...s, do: from + s.do, shut: 1 }; }
+  const crowd = all.filter(id => { const [r, cap, k] = looks[id], n = S.npc[id]; return r > 0 && k !== 'placed' && n.sus > CROWD && n.sus < cap && S.t > n.cool - 200; });
+  if (crowd.length > 2) {
+    const n = k => crowd.filter(id => looks[id][2] === k).length, k = [...new Set(crowd.map(id => looks[id][2]))].sort((a, b) => n(b) - n(a))[0], why = `${crowd.length} people are wondering about you. ${reason({ k, at: me.room, out: me.out })}`, s = ['formal', 'dress', 'early'].includes(k) && dress(G) || go({ why });
+    return s && { ...s, do: from + s.do, why };
+  }
+  const w = all.filter(id => wondering(G, id)).sort((a, b) => S.npc[b].sus - S.npc[a].sus)[0];
+  return w ? go({ then: `${cap(whom(G, w))} is wondering about you.`, why: `${reason(odd(G, w))} It fades once you’re out of sight.` }) : null;
 }
 
 // ---------- food, sleep and soap ----------
@@ -311,25 +339,27 @@ function plan(G) {
   // Getting off.
   const g = goal(G), t = trunk(G);
   if (t && !t.early) return step('trunk', t);
-  if (day.last && !(g && h < 11.4)) { s = gangway(G); if (s && !(s.slack && (me.food < 25 || me.neat < 40 || g))) return step('off', s); }
+  const away = leave(G);
+  if (day.last && !(g && h < 11.4)) { s = gangway(G); if (s && !(s.slack && (me.food < 25 || me.neat < 40 || g || away))) return step('off', s); }
   if (!day.last && docked(S) && goalDone(S) && S.goal.id !== 'passage') { const e = onArrival(G); s = e.p >= .7 && at(G, 'lobby', 'gangway', { then: `Then “${e.t.replace(/^“|\.?”$/g, '')}”.`, why: 'You have what you came for. You can get off here.' }); if (s) return step('early', { ...s, gate: e.p }); }
+  // The room turning on you. If you're about to collapse, and there's food in front of you, you take some with you.
+  if (away) { const eat = me.food < 25 && !away.shut && (roomy(S) && at(G, me.room, 'pocket', { why: 'Then eat it where nobody can see you.' }) || starving(G)); return eat && eat.act && (!eat.room || eat.room === me.room) ? step('food', eat, 1) : (G.left = { room: me.room, t: S.t }, step('stared', away, 1)); }
+  if (me.room && !watchers(G).length && (s = dress(G))) return step('formal', s);
   // Staying on your feet. On the last morning a long sleep would run past the gangway.
   const late = day.last || lastNight(S) && h > 21, oversleeps = () => late && wakesAt(G) > (S.days.length - 1) * DAY + 690;
   if (me.food < 25) return step('food', starving(G), 1);
   if (me.rest < 25 && !oversleeps() && (s = bed(G, falls(S, 'Sleep')))) return step('sleep', s, 1);
-  const w = me.room && !me.wp.length && watchers(G).filter(id => wondering(G, id)).sort((a, b) => S.npc[b].sus - S.npc[a].sus)[0];
-  if (w) return step('stared', at(G, quiet(G), null, { then: `${cap(whom(G, w))} is wondering about you.`, why: `${reason(odd(G, w))} It fades once you’re out of sight.` }), 1);
   // The first hour.
   if (S.t < 1020) {
-    const k = S.flags.trunk || 0; s = k < 4 && S.t < 1012 && at(G, 'bag', 'trunk', { why: k ? 'Some of these belong to people who’ll want their things back, and one was never collected.' : 'There’s a clean shirt in the first one. Look like someone with a ticket.' });
+    const k = S.flags.trunk || 0; s = k < 4 && S.t < 1012 && !barred(G, 'bag') && at(G, 'bag', 'trunk', { why: k ? 'Some of these belong to people who’ll want their things back, and one was never collected.' : 'There’s a clean shirt in the first one. Look like someone with a ticket.' });
     return step('first', s || { wait: 1, do: 'Press “Wait an hour”, and go at 17:00.', why: 'There’s a lifeboat drill. Every passenger will be out on deck until 17:45.' });
   }
-  if (S.t + walk(G, 'linen3') < 1064 && !S.flags.passkey && (s = at(G, 'linen3', 'passkey', { why: 'Every passenger is out on deck until 17:45, so hardly anybody’s about. It opens every cabin.' }))) return step('drill', s);
+  if (S.t + walk(G, 'linen3') < 1064 && !S.flags.passkey && empty(G, 'linen3') && (s = at(G, 'linen3', 'passkey', { why: 'Every passenger is out on deck until 17:45, so hardly anybody’s about. It opens every cabin.' }))) return step('drill', s);
   if (S.wanted?.out === me.out && lv >= 2 && !me.hat) {
     const why = `The crew are looking for someone in ${OUTFITS[me.out].a}.`, warm = h >= 17 || h < 6, passes = o => o !== me.out && (o === 'casual' || o === 'formal' && warm);
     s = wear(G, passes, why) || h > 8.2 && h < 23 && at(G, 'shop', 'hat', { why }) || wear(G, o => o !== me.out && OUTFITS[o].k === 'crew' && o !== 'officer', why); if (s) return step('wanted', s);
   }
-  if (S.table === dayOf(S) && (s = at(G, 'dining', 'dinner', { then: 'Before 20:15.', why: 'You’re invited, and it’s the best meal aboard.' }))) return step('dinner', s);
+  if (S.table === dayOf(S) && offer(G, 'dining', 'dinner') && (s = dress(G) || at(G, 'dining', 'dinner', { then: 'Before 20:15.', why: 'You’re invited, and it’s the best meal aboard.' }))) return step('dinner', s);
   // Night. Photographs are worth staying up for, and one of them is worth getting up for.
   const bridge = S.goal.id === 'log' && !S.goal.shots.bridge && !(day.last && h > 5.8), dark = h >= 22.5 || h < 6.5, soon = bridge && h >= 3.5 && h < 5.9;
   if (S.goal.id === 'log' && g && (dark || h >= 20) && me.rest >= 28) return step('goal', g);
@@ -342,7 +372,8 @@ function plan(G) {
   if (me.neat < 45 && (s = wash(G))) return step('neat', s);
   if (me.food < 60 && !wary(G, 'lido') && (s = table(G, 'One full meal lasts you most of a day.'))) return step('eat', s);
   if (me.food < 45 && (s = eatBag(G, meal(h) ? 'It’s quicker than going back to the Lido Buffet.' : 'There’s nothing on in the Lido Buffet at the moment.'))) return step('eat', s);
-  if (pax(S) && day.formal && h > 17.6 && h < 22.3 && me.out !== 'formal') { const why = 'It’s formal night. In day clothes you stand out.'; s = wear(G, o => o === 'formal', why) || roomy(S) && !me.bag.some(b => b.o === 'formal') && empty(G, 'wardrobe') && at(G, 'wardrobe', 'costume', { arg: 'formal', then: 'Then wear them.', why }); if (s) return step('formal', s); }
+  if (pax(S) && day.formal && h > 17.6 && h < 22.3 && me.out !== 'formal') { const why = 'It’s formal night. In day clothes you stand out.'; s = dress(G) || roomy(S) && !me.bag.some(b => b.o === 'formal') && empty(G, 'wardrobe') && at(G, 'wardrobe', 'costume', { arg: 'formal', then: 'Then wear them.', why }); if (s) return step('formal', s); }
+  if (me.out === 'formal' && (s = dress(G))) return step('formal', s);
   if (g) return step('goal', g);
   if (!day.last && (s = papers(G))) return step('papers', s);
   if (t) return step('trunk', t);
