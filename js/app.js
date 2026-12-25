@@ -85,14 +85,17 @@ function fresh(b) {
 
 // ---------- what just happened ----------
 // n is what it added to the purser's count. A small picture has room for two of these, or one, and what makes way first is
-// the oldest that isn't a warning. The last few are kept in the Notebook, under Today.
+// the oldest that isn't a warning. It's there for as long as it takes to read while
+// the ship's moving: paused, or with something open over it, it waits. The last dozen are in the Notebook, under Today, and
+// tapping one opens that.
 const small = () => V.w < 700 && V.h < 700 || V.h < 500;
 const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9, log = true) => {
-  if (view === 'game' && log) { const said = G.S.said ||= []; said.push({ t: G.S.t, n: Math.round(n), text }); if (said.length > 3) said.shift(); }
-  const f = $('feed'), p = document.createElement('p'); p.className = tone; if (loud) p.dataset.loud = 1; p.innerHTML = (n ? `<b>Purser ${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}%</b>` : '') + esc(text); f.append(p);
+  if (view === 'game' && log) { const said = G.S.said ||= []; said.push({ t: G.S.t, n: Math.round(n), text }); if (said.length > 12) said.shift(); }
+  const f = $('feed'), p = document.createElement('p'); p.className = tone; p.life = 3200 + text.length * 62; p.born = performance.now(); if (loud) p.dataset.loud = 1; p.innerHTML = (n ? `<b>Purser ${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}%</b>` : '') + esc(text); f.append(p);
   while (f.children.length > (small() ? V.h < 260 ? 1 : 2 : 3)) ([...f.children].find(c => !c.dataset.loud) || f.firstChild).remove();
-  const life = 3200 + text.length * 62; setTimeout(() => p.classList.add('out'), life); setTimeout(() => p.remove(), life + 500);
 };
+const fade = dt => { for (const p of [...$('feed').children]) { p.life -= dt * 1000; if (p.life < 0) p.classList.add('out'); if (p.life < -500) p.remove(); } };
+const caption = e => [...$('feed').children].find(p => { const r = p.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
 // Things that are only explained the first time they happen to you, ever. prefs.seen remembers which.
 const once = (k, text, tone) => { if (prefs.seen[k]) return; prefs.seen[k] = 1; keep(); feedLine(text, tone, 0, true); };
 function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
@@ -143,7 +146,7 @@ sheet.addEventListener('close', () => {
   const was = open; open = null; sheet.innerHTML = ''; if (was === 'notebook' && !news.tabs.includes('today')) news.tips = [];
   if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away' || was === 'end') home();      // there's no ship to go back to
 });
-sheet.addEventListener('toggle', e => { if (e.target.matches('.fold')) folded = !e.target.open; }, true);      // the clues stay folded once you've folded them
+sheet.addEventListener('toggle', e => { if (e.target.matches('.fold:not(.before)')) folded = !e.target.open; }, true);      // the clues stay folded once you've folded them
 sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end' && open !== 'away' && !hushed()) sheet.close(); });
 
 const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3.6v14H5zM11.4 3H15v14h-3.6z"/></svg>', play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.8 16.6 10 5 17.2z"/></svg>' };
@@ -206,7 +209,7 @@ function frame(now) {
   if (view === 'title') { if (S.t < DUSK) { const from = performance.now(); do { tick(G, 15); m.food = m.rest = 100; G.scene = null; } while (S.t < DUSK && performance.now() - from < 24); G.out.length = 0; return; } canvas.classList.remove('wait'); V.dtw = dt * 1.4; tick(G, V.dtw); m.food = m.rest = 100; m.hidden = true; G.scene = null; if (S.t > 1440 + 1330) S.t = 1440 + 1330; } else {
     if (!paused && !sheet.open && !G.scene && !S.over) {
       const rate = m.asleep ? 50 : waiting > 0 ? 40 : m.busy ? Math.max(9, SPEED[speed]) : S.chase ? 1.6 : SPEED[speed], was = S.t;
-      V.fast = rate > 8; tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw; danger(dt);
+      V.fast = rate > 8; tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw; danger(dt); fade(dt);
       if (S.t - saved > 45) save();
     }
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
@@ -297,7 +300,7 @@ canvas.addEventListener('contextmenu', e => { if (fingers.size) e.preventDefault
 canvas.addEventListener('pointermove', e => {
   if (view !== 'game') return;
   const p = spot(e), was = fingers.get(e.pointerId);
-  if (!was) { if (e.pointerType === 'mouse') hover(p); return; }
+  if (!was) { if (e.pointerType === 'mouse') { if (caption(e)) { V.hover = null; $('label').hidden = true; canvas.style.cursor = 'pointer'; } else hover(p); } return; }
   if (fingers.size === 1) {
     moved = Math.max(moved, Math.hypot(p[0] - from[0], p[1] - from[1]));      // how far from where it came down, not how much it shook on the way
     if (moved > 10) { holding = false; V.drag = true; follow = false; canvas.classList.add('drag'); $('label').hidden = true; V.x -= (p[0] - was[0]) / V.z; V.y -= (p[1] - was[1]) / V.z; V.clamp(); }
@@ -309,7 +312,8 @@ const up = e => {
   const tap = fingers.delete(e.pointerId) && !fingers.size && moved <= 10 && !holding && e.type === 'pointerup' && performance.now() - downAt < 700; clearTimeout(hold.t);
   if (holding && !fingers.size) { holding = false; tag.t = setTimeout(() => { $('label').hidden = true; }, 1500); }
   if (!fingers.size) { V.drag = false; canvas.classList.remove('drag'); } pinch = 0;
-  if (tap) pressed(spot(e), e.pointerType === 'mouse');
+  // A line that's only just come up under your finger isn't what you were pressing.
+  const line = tap && !G.S.over && caption(e); if (line && downAt - line.born > 300) { book('today'); sheet.querySelector('#said')?.scrollIntoView({ block: 'nearest' }); } else if (tap) pressed(spot(e), e.pointerType === 'mouse');
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { if (view !== 'game') return; e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), ...spot(e)); else { V.x += e.deltaX / V.z; V.clamp(); } if (V.z > V.fit() * 1.02) follow = false; }, { passive: false });
