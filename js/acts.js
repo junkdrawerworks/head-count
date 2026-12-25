@@ -19,6 +19,14 @@ export const meal = h => MEALS.find(([, a, b]) => h >= a && h < b)?.[0] ?? null;
 const once = (S, k) => S.used[k] === undefined;
 const mark = (S, k) => { S.used[k] = S.t; };
 const asPax = S => OUTFITS[S.me.out].k === 'pax';
+// What the photograph button says about whoever's in the room with you. It has to agree with what pressing it does, in ACTS.shoot.
+const whoHears = G => {
+  const S = G.S, here = inside(G, S.me.room), up = here.filter(id => awake(S, S.npc[id]));
+  if (!here.length) return 'Nobody’s in here';
+  if (!up.length) return here.length > 1 ? 'They’re all asleep' : `${nameOf(G, here[0])}’s asleep`;
+  if (S.dark > S.t) return 'It’s dark. They won’t see you';
+  return up.every(id => S.npc[id].ally || S.npc[id].warm >= 60) ? 'They like you. They won’t say anything' : 'They’ll hear it and come over. The photograph still counts';
+};
 // You've done what you came for. The good news goes first, before anything it adds to the ledger, and there's a banner.
 const got = (G, text) => { G.S.goal.done = true; emit(G, 'goal', {}); emit(G, 'say', { text, tone: 'good', loud: 1 }); };
 // Everybody watching sees you do it. k is what it was, for when they come and ask.
@@ -126,7 +134,7 @@ export const ACTS = {
   cat: { label: () => 'Stroke the cat', sub: () => 'He’s called Ballast', mins: 2, when: G => { const S = G.S, c = S.cat, me = S.me; return !me.hidden && Math.abs(c.d - me.d) < .1 && Math.abs(c.x - me.x) < 70 && (c.room || null) === (me.room || null) && !(S.used.cat > S.t - 60); }, done(G) { const S = G.S; mark(S, 'cat'); S.stats.cat++; emit(G, 'purr', {}); say(G, pick(S, ['He leans his whole weight on you.', 'He isn’t on the manifest either.', 'He has had, by your count, nine breakfasts.', 'He looks at you as if you’re the one who’ll have to explain.'])); if (S.stats.cat === 3) { S.me.rest = Math.min(100, S.me.rest + 6); } } },
 
   // Why you're here
-  shoot: { label: G => `Photograph ${SHOTS[G.S.me.room].n}`, sub: G => crewIn(G, G.S.me.room).length ? 'With someone in the room' : 'Nobody’s in here', mins: 4, when: (G, r) => G.S.goal.id === 'log' && r && SHOTS[r.id] && !G.S.goal.shots[r.id],
+  shoot: { label: G => `Photograph ${SHOTS[G.S.me.room].n}`, sub: G => whoHears(G), mins: 4, when: (G, r) => G.S.goal.id === 'log' && r && SHOTS[r.id] && !G.S.goal.shots[r.id],
     done(G) { const S = G.S, g = S.goal; g.shots[S.me.room] = 1; const left = Object.values(g.shots).filter(x => !x).length; if (left) say(G, `Got it. ${left === 2 ? 'Two' : 'One'} to go.`, 'good'); else got(G, 'Got it. That’s all three.'); if (crewIn(G, S.me.room).length && !(S.dark > S.t)) nosy(G, 80, 'The shutter sounds like a door slamming.', 'camera'); } },
 
   // Getting off

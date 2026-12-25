@@ -525,6 +525,23 @@ test('each clue says how to check it, and the letter and the receipt open the pa
   assert.doesNotMatch(placesSheet(G), /<i>/); n.know = { name: 1 }; assert.doesNotMatch(tile(), /<i>/); n.know = { cabin: 1 }; assert.doesNotMatch(tile(), /<i>/); n.know = { name: 1, cabin: 1 }; assert.ok(tile().includes(`${w.cabin}<i>${w.n.split(' ').pop()}</i>`));
 });
 
+test('the photograph button says who’s in the room, and what they’ll do about it, and it’s right', () => {
+  const seen = {};
+  for (let seed = 1; seed <= 6; seed++) { const G = fresh({ seed, voyage: 'cruise', goal: 'log' }), S = G.S; for (const [h, dark] of [[9.2, 0], [12, 1], [13.5, 0], [16, 0], [19.5, 0], [22.4, 0], [25.5, 0], [29.2, 0], [30, 1]]) for (const room of ['control', 'bridge', 'capt']) {
+    for (const id in S.npc) Object.assign(S.npc[id], { mode: null, sus: 0, cool: 0 }); Object.assign(S.goal, { shots: { control: 0, bridge: 0, capt: 0 }, done: false }); Object.assign(S, { dark: 0, chase: null, hot: {}, count: 0, wanted: null }); G.scene = null; skip(G, 1440 + h * 60); put(G, room); Object.assign(S.me, { out: 'casual', food: 90, rest: 90, neat: 90 }); S.dark = dark ? S.t + 40 : 0;
+    const here = inside(G, room), up = here.filter(id => S.npc[id].what !== 'doze' && S.npc[id].what !== 'asleep'), says = actsHere(G).find(a => a.id === 'shoot').sub, page = herePanel(G, {});
+    const kind = !here.length ? 'Nobody’s in here' : !up.length ? `${nameOf(G, here[0])}’s asleep` : dark ? 'It’s dark. They won’t see you' : 'They’ll hear it and come over. The photograph still counts'; assert.equal(says, kind, `${seed}, ${room} at ${h}`); assert.equal(says === 'Nobody’s in here', !/<h3>In here<\/h3>/.test(page), 'the button and the list don’t agree');
+    seen[!here.length ? 'nobody' : !up.length ? 'asleep' : dark ? 'dark' : 'up'] = 1;
+    // Then press it. It always counts, and they come over when it said they would, and not when it didn't.
+    ACTS.shoot.done(G); assert.equal(S.goal.shots[room], 1); assert.equal(up.some(id => S.npc[id].sus > 30), up.length > 0 && !dark); let came = false; if (up.length && !dark) { for (let i = 0; i < 40 && !came; i++) { Object.assign(S.me, { food: 90, rest: 90 }); tick(G, 1); came = !!G.scene || up.some(id => S.npc[id].mode); } assert.ok(came, `${seed}, ${room} at ${h}: nobody came`); }
+  } }
+  assert.deepEqual(Object.keys(seen).sort(), ['asleep', 'dark', 'nobody', 'up']);
+  // When the box means the page in another room, the button for the one in here isn't ringed.
+  { const G = fresh({ goal: 'log', voyage: 'cruise', seed: 8 }); skip(G, 2 * 1440 + 90); put(G, 'capt'); Object.assign(G.S.me, { food: 90, rest: 90, neat: 90 }); const s = guide(G); assert.deepEqual([s.room, s.act], ['control', 'shoot']); const h = herePanel(G, {}); assert.match(h, /data-id="shoot"/); assert.doesNotMatch(h, /class="act next"/); put(G, 'control'); assert.match(herePanel(G, {}), /class="act next" data-do="act" data-id="shoot"/); }
+  // Somebody who's on your side doesn't come over, and it doesn't say they will.
+  const G = fresh({ goal: 'log', voyage: 'cruise' }), S = G.S; skip(G, 1440 + 570); put(G, 'bridge'); const up = inside(G, 'bridge'); for (const id of up) Object.assign(S.npc[id], { ally: 1, sus: 0 }); assert.equal(ACTS.shoot.sub(G), 'They like you. They won’t say anything'); ACTS.shoot.done(G); assert.ok(up.length && up.every(id => S.npc[id].sus === 0));
+});
+
 test('chased, the box sends you somewhere to hide that isn’t past whoever’s after you, and the list of rooms says where you can', () => {
   for (const side of [-120, 120]) {
     const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 768); put(G, 'prom'); for (const id in S.npc) if (S.npc[id].room === 'boat') S.npc[id].room = null;

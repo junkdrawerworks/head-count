@@ -95,7 +95,7 @@ export function backPanel(G) {
   return `<h2>${esc(dayAndTime(S))}</h2>${S.chase ? '<p class="state seen">Security is after you.</p>' : ''}<p class="state">${esc(now.filter(Boolean).join(' '))}</p><p class="state what">${esc(goalLine(G))}.</p>${next ? `<p class="lesson${s.hot ? ' hot' : ''}">${esc(next)}</p>` : ''}<button type="button" class="big" data-do="resume">Carry on</button>`;
 }
 export function herePanel(G, ui) {
-  const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), first = (a, is) => a.sort((x, y) => is(y) - is(x)), nextAct = a => a.id === s.act && a.arg === s.arg;
+  const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), first = (a, is) => a.sort((x, y) => is(y) - is(x)), nextAct = a => a.id === s.act && a.arg === s.arg && there(G, s);
   const folk = ui.folk || first(around(G), id => id === s.who), acts = first(actsHere(G), nextAct);
   let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
