@@ -34,6 +34,8 @@ export const dayName = S => `${hour(S) < 4 ? 'Night' : 'Day'} ${dayNo(S)}`;
 export const hour = S => (S.t / 60) % 24;
 export const today = S => S.days[Math.max(0, dayOf(S))];
 export const clock = t => { const m = Math.floor(t % DAY); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+// The stewards' pass key is on its nail while they're off: the afternoon, and the night.
+export const nailed = S => { const h = hour(S); return !S.flags.passkey && ((h > 13.2 && h < 18.4) || h > 21 || h < 7.2); };
 export const docked = S => { const d = S.days[Math.floor(S.t / DAY)], h = hour(S); return d?.port && h >= 7.75 && (d.last || h < 17) ? d.port : null; };
 export const emit = (G, type, data) => G.out.push({ type, ...data });
 export const say = (G, text, tone) => emit(G, 'say', { text, tone });
@@ -518,9 +520,9 @@ const DUE = {
   joins: G => {
     const S = G.S; S.flags.joined = 1;
     if (S.id) {
-      S.id = null; S.me.bag = S.me.bag.filter(b => b.k !== 'idcard');
+      const since = S.id.since; S.id = null; S.me.bag = S.me.bag.filter(b => b.k !== 'idcard');
       evidence(G, 24, `${S.noshow.n} came aboard at ${today(S).port}. ${S.noshow.n} was already aboard.`);
-      G.scene = telegramScene(G);
+      G.scene = telegramScene(G, since);
     } else say(G, `${S.noshow.n} has come aboard. Cabin ${S.noshow.cabin} is taken now.`);
     S.vacant = S.vacant.filter(n => n !== S.noshow.cabin); S.cabins[S.noshow.cabin].party = [];
   },

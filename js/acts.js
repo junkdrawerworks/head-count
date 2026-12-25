@@ -2,8 +2,8 @@
 import { chance, pick, between } from './rng.js';
 import { ROOMS, CABINS, cabinId, zoneAt } from './ship.js';
 import { LOST } from './cast.js';
-import { OUTFITS, hour, dayOf, today, clock, level, docked, inside, watchers, evidence, say, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd } from './world.js';
-import { challenge, deskScene, gangwayScene, talk } from './talk.js';
+import { OUTFITS, nailed, hour, dayOf, today, clock, level, docked, inside, watchers, evidence, say, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd } from './world.js';
+import { challenge, deskScene, gangwayScene, onGate, talk } from './talk.js';
 import { SHOTS, TIPS } from './goals.js';
 
 const has = (S, k) => S.me.bag.some(b => b.k === k);
@@ -95,7 +95,7 @@ export const ACTS = {
       const l = S.lost.find(l => l.room === 'bag' && !l.got);
       if (k === 1) { S.me.neat = Math.max(S.me.neat, 84); say(G, 'A clean shirt, more or less your size. You look like someone with a ticket.', 'good'); emit(G, 'changed', {}); return; }
       if (l && k === 2) { if (!found(G, l)) S.flags.trunk = k - 1; return; }
-      if (k === 4 && !S.flags.noshow) { learn(G, 'noshow'); say(G, `A suitcase that nobody’s collected. The tag says ${S.noshow.n}, cabin ${S.noshow.cabin}, and the rest has got wet.`, 'good'); return; }
+      if (k === 4 && !S.flags.noshow && !S.flags.joined) { learn(G, 'noshow'); say(G, `A suitcase that nobody’s collected. The tag says ${S.noshow.n}, cabin ${S.noshow.cabin}, and the rest has got wet.`, 'good'); return; }
       const c = S.flags.packed || pick(S, ['formal', 'food', 'hat', 'nothing']); delete S.flags.packed;
       if (full(S) && (c === 'formal' || c === 'food')) { S.flags.packed = c; S.flags.trunk = k - 1; say(G, c === 'formal' ? 'Evening clothes, folded round a bottle of something. Your bag’s full. They’re still there.' : 'A fruitcake, gift-wrapped. Your bag’s full. It’s still there.', 'warn'); return; }
       if (c === 'formal' && put(G, { k: 'outfit', o: 'formal', n: OUTFITS.formal.n })) say(G, 'Evening clothes, folded round a bottle of something.', 'good');
@@ -103,7 +103,7 @@ export const ACTS = {
       else if (c === 'hat' && !S.me.hat) { S.me.hat = true; say(G, 'A sunhat and dark glasses. You try them on.', 'good'); emit(G, 'changed', {}); } else say(G, 'Eleven pairs of the same beige trousers.');
       evidence(G, 1, 'Baggage Hold: a trunk with its strap undone.');
     } },
-  passkey: { label: () => 'Take the pass key off its nail', sub: () => 'Opens every cabin', mins: 2, adds: 1, cost: () => 4, when: (G, r) => r?.id === 'linen3' && !has(G.S, 'passkey') && once(G.S, 'passkey') && !G.S.flags.passkey && offShift(G.S),
+  passkey: { label: () => 'Take the pass key off its nail', sub: G => nailed(G.S) ? 'Opens every cabin' : 'The stewards are on. They’d miss it', off: G => !nailed(G.S), mins: 2, adds: 1, cost: () => 4, when: (G, r) => r?.id === 'linen3' && !has(G.S, 'passkey') && once(G.S, 'passkey') && !G.S.flags.passkey,
     done(G) { if (put(G, { k: 'passkey', n: 'Pass key' })) { G.S.flags.passkey = 1; mark(G.S, 'passkey'); evidence(G, 4, 'A Deck: the stewards’ pass key isn’t on its nail. Joon says Keith had it. Keith says “no”.'); } } },
   cart: { label: () => 'Lift the pass key off the cart', sub: G => 'While their back’s turned', mins: 1, adds: 1, door: 1, when: (G, r, n) => n && !has(G.S, 'passkey') && inside(G, cabinId(n)).some(id => ['clean', 'turn'].includes(G.S.npc[id].what)),
     done(G, n) { const S = G.S, id = inside(G, cabinId(n)).find(id => ['clean', 'turn'].includes(S.npc[id].what)); if (!id) return; if (chance(S, .68 - level(S) * .08)) { if (put(G, { k: 'passkey', n: 'Pass key' })) { S.flags.passkey = 1; evidence(G, 3, `${G.P[id].n.split(' ')[0]}’s pass key is missing from the cart.`); say(G, 'It’s in your pocket, and the vacuum’s still going.', 'good'); } } else { S.npc[id].sus = 88; S.npc[id].cool = 0; S.npc[id].mode = 'approach'; S.npc[id].since = S.t; S.npc[id].follow = 0; S.npc[id].odd = odd(G, id, 'cart'); say(G, 'The vacuum stops. They’ve seen you at the cart.', 'warn'); } } },
@@ -115,7 +115,7 @@ export const ACTS = {
   // Finding things out
   look: { label: () => 'Look around', sub: () => 'Lost things, and things people say', mins: 7, when: (G, r) => r && !r.num && once(G.S, 'look' + r.id) && !G.S.me.hidden, done(G) { const S = G.S, r = ROOMS[S.me.room]; if (lookIn(G, r) !== false) mark(S, 'look' + r.id); } },
   ransack: { label: () => 'Search the cabin', sub: () => 'Who lives here, and what they’ve got', mins: 15, cost: G => G.S.cabins[ROOMS[G.S.me.room].num].party?.length ? 2 : 0, when: (G, r) => r?.num && !G.S.cabins[r.num].leak && G.S.id?.cabin !== r.num && once(G.S, 'ransack' + r.num), done(G) { const S = G.S, r = ROOMS[S.me.room]; mark(S, 'ransack' + r.num); searchCabin(G, r); } },
-  manifest: { label: () => 'Read the manifest', sub: () => 'Every name, cabin and home town', mins: 9, when: (G, r) => r?.id === 'office' && !G.S.flags.manifest, done(G) { const S = G.S; S.flags.manifest = 1; for (const id in S.npc) if (!G.P[id].crew) { S.npc[id].know.cabin = 1; S.npc[id].know.home = 1; S.npc[id].know.listed = 1; } learn(G, 'nohome'); learn(G, 'noshow'); learn(G, 'leak'); nosy(G, 40, '', 'papers'); say(G, `Thirty passengers, and where they sleep. And one line crossed out: ${S.noshow.n}, ${S.noshow.home}, ${S.noshow.cabin}. Did not board.`, 'good'); } },
+  manifest: { label: () => 'Read the manifest', sub: () => 'Every name, cabin and home town', mins: 9, when: (G, r) => r?.id === 'office' && !G.S.flags.manifest, done(G) { const S = G.S; S.flags.manifest = 1; for (const id in S.npc) if (!G.P[id].crew) { S.npc[id].know.cabin = 1; S.npc[id].know.home = 1; S.npc[id].know.listed = 1; } learn(G, 'nohome'); learn(G, 'noshow'); learn(G, 'leak'); nosy(G, 40, '', 'papers'); say(G, `Thirty passengers, and where they sleep. And one line ${S.flags.joined ? 'crossed out, and written in again' : 'crossed out'}: ${S.noshow.n}, ${S.noshow.home}, ${S.noshow.cabin}. ${S.flags.joined ? 'Came aboard late' : 'Did not board'}.`, 'good'); } },
   ledger: { label: () => 'Correct the count', sub: () => 'He does it in ink. So can you', mins: 14, when: (G, r) => r?.id === 'office' && once(G.S, 'ledger') && G.S.count > 0, done(G) { const S = G.S; if (crewIn(G, 'office').length) { nosy(G, 80, 'Not while he’s sitting there.', 'papers'); return; } mark(S, 'ledger'); const n = Math.min(S.count, 30); S.count -= n; S.ledger.push({ t: S.t, n: -Math.round(n), text: 'Several entries struck out, initialled O.F. Mr. Finch doesn’t remember doing it.' }); emit(G, 'count', { n: -n }); say(G, 'You initial it “O.F.” It’s quite a good O.F.', 'good'); } },
   wire: { label: () => 'Read the telegrams', sub: () => 'Who’s been writing to the ship', mins: 5, when: (G, r) => r?.id === 'radio' && once(G.S, 'wire'), done(G) { const S = G.S; mark(S, 'wire'); S.flags.wired = 1; learn(G, 'noshow'); if (S.noshow.joins && !S.flags.joined) { S.flags.wire = 1; say(G, `“MISSED BOAT STOP WILL JOIN AT ${S.days[S.noshow.joins].port.toUpperCase()} STOP HOLD CABIN STOP ${S.noshow.n.toUpperCase()}”`, 'warn'); } else say(G, S.flags.joined ? 'Mostly weather, and one about a piano.' : `“NOT COMING STOP KEEP DEPOSIT STOP ${S.noshow.n.toUpperCase()}”`, 'good'); } },
   work: { label: G => ({ laundry: 'Fold sheets for a while', galley: 'Peel potatoes', lido: 'Carry plates', engine: 'Hold the lamp', control: 'Read out the gauges', mess: 'Do the washing-up' }[G.S.me.room]), sub: () => 'People stop wondering about someone useful', mins: 35,
@@ -129,7 +129,7 @@ export const ACTS = {
 
   // Getting off
   desk: { label: () => 'Tell the desk you’ve lost your key card', sub: G => `${G.P[deskAt(G)]?.n} is on`, mins: 1, when: (G, r) => r?.id === 'lobby' && deskAt(G) && !G.S.id && asPax(G.S) && !(G.S.used.desk > G.S.t - 40), done(G) { const id = deskAt(G); mark(G.S, 'desk'); if (id) G.scene = deskScene(G, id); } },
-  gangway: { label: G => 'Go down the gangway', sub: G => G.S.npc.gil.room === 'lobby' && G.S.npc.gil.what === 'gate' ? 'The bosun’s checking cards' : 'Nobody’s on it', mins: 1, when: (G, r) => r?.id === 'lobby' && docked(G.S) && (!today(G.S).last || hour(G.S) >= 8.5), done(G) { G.scene = gangwayScene(G); } },
+  gangway: { label: G => 'Go down the gangway', sub: G => ({ gil: 'The bosun’s checking cards', dragan: 'Ms. Dragan’s checking cards' }[onGate(G)] || 'Nobody’s on it'), mins: 1, when: (G, r) => r?.id === 'lobby' && docked(G.S) && (!today(G.S).last || hour(G.S) >= 8.5), done(G) { G.scene = gangwayScene(G); } },
   intrunk: { label: () => 'Empty a trunk and climb in', sub: () => 'Ends the voyage. You go ashore with the bags', p: G => trunkOdds(G.S), mins: 8, when: (G, r) => { const S = G.S, D = Math.floor(S.t / 1440); return r?.id === 'bag' && ((D === S.days.length - 2 && hour(S) >= 21) || (S.days[D]?.last && hour(S) < 8)); },
     done(G) { const S = G.S; if (watchers(G).length) { say(G, 'Not while someone’s looking.', 'warn'); return; } S.t = (S.days.length - 1) * 1440 + 520; if (chance(S, trunkOdds(S))) end(G, 'trunk'); else end(G, 'caught', { trunk: 1 }); } },
   porter: { label: () => 'Carry bags ashore with the porters', sub: () => 'Nobody looks at the person with the bags', p: G => porterOdds(G.S), mins: 10, when: (G, r) => r?.id === 'bag' && today(G.S).last && hour(G.S) >= 7.7 && hour(G.S) < 9 && ['steward', 'boiler'].includes(G.S.me.out), done(G) { const S = G.S; if (chance(S, porterOdds(S))) end(G, 'porter'); else G.scene = challenge(G, 'gil', 'porter'); } },
@@ -139,7 +139,6 @@ export const ACTS = {
 // How likely the two ways out through the hold are to come off. The buttons say so in a word, like anything you'd say.
 export const trunkOdds = S => level(S) >= 2 ? .5 : .9;
 export const porterOdds = S => .9 - level(S) * .14 - (S.npc.gil.sus > 40 ? .3 : 0);
-const offShift = S => { const h = hour(S); return (h > 13.2 && h < 18.4) || h > 21 || h < 7.2; };
 const deskAt = G => ['bea', 'finch'].find(id => G.S.npc[id].room === 'lobby' && G.S.npc[id].what === 'desk');
 function bed(G) {
   const S = G.S, r = ROOMS[S.me.room]; if (!r) return null;
@@ -169,8 +168,10 @@ function found(G, l) {
   if (full(G.S)) { say(G, `${d.n}. Your bag’s full. ${many ? 'They’re' : 'It’s'} still there.`, 'warn'); return false; }
   put(G, { k: 'lost', id: l.id, n: d.n }); l.got = 1; say(G, `${d.n}. Somebody will be missing ${many ? 'those' : 'that'}.`, 'good'); return true;
 }
-export function gossipTip(G) {
-  const S = G.S, order = ['trays', 'passkey', 'noshow', 'sauna', 'wardrobe', 'mess', 'bea', 'empty', 'boat', 'leak', 'nohome', 'mint', 'finch', ...(S.goal.id === 'log' ? ['pell'] : []), 'dolphins', ...(dayOf(S) >= S.days.length - 2 ? ['gil', 'trunk'] : [])].filter(t => !S.tips.includes(t));
+// Nobody tells you what they do themselves as if it were somebody else, and once the missing passenger's aboard, nobody says they aren't.
+const OWN = { vane: ['sauna'], bea: ['bea'], finch: ['finch'], pell: ['pell'], odette: ['mint'], gil: ['boat', 'gil', 'trunk'] };
+export function gossipTip(G, by) {
+  const S = G.S, order = ['trays', 'passkey', 'noshow', 'sauna', 'wardrobe', 'mess', 'bea', 'empty', 'boat', 'leak', 'nohome', 'mint', 'finch', ...(S.goal.id === 'log' ? ['pell'] : []), 'dolphins', ...(dayOf(S) >= S.days.length - 2 ? ['gil', 'trunk'] : [])].filter(t => !S.tips.includes(t) && !OWN[by]?.includes(t) && !(S.flags.joined && /^no(show|home)$/.test(t)));
   if (!order.length) return null;
   const id = order[Math.floor(between(S, 0, Math.min(5, order.length)))];
   learn(G, id); return TIPS[id](S);
@@ -180,7 +181,7 @@ function lookIn(G, r) {
   if (l) return found(G, l);
   const fixed = { linen3: 'passkey', linen2: 'passkey', spa: 'sauna', wardrobe: 'wardrobe', mess: 'mess', medical: 'nohome', boat: 'boat', laundry: 'mint', security: 'boat', bag: 'trunk', lobby: 'bea', galley: 'trays' }[r.id];
   if (fixed && learn(G, fixed)) { say(G, TIPS[fixed](S), 'good'); return; }
-  if (chance(S, .4)) { const t = gossipTip(G); if (t) { say(G, `Two people talking, just out of sight. ${t}`, 'good'); return; } }
+  if (chance(S, .4)) { const t = gossipTip(G); if (t) { const near = Object.keys(S.npc).filter(id => { const n = S.npc[id]; return n.room !== 'ashore' && awake(S, n) && Math.abs(n.d - S.me.d) < .3 && Math.abs(n.x - S.me.x) < 260; }).length; say(G, `${near > 1 ? 'Two people talking, just out of sight.' : 'A note on the back of a menu, in somebody’s handwriting.'} ${t}`, 'good'); return; } }
   say(G, pick(S, { library: ['Four hundred books and somebody’s boarding pass from 1988.', 'The jigsaw’s two-thirds sky.'], casino: ['One chip, under the table. It’s been there long enough to have a ring.'], engine: ['Behind the boiler there are eleven tomato plants under a lamp.'], bridge: ['A great many dials, and a mug that says WORLD’S OKAYEST SAILOR.'], prom: ['Water, all the way to the edge.'], theatre: ['A single tap shoe.'], brig: ['Somebody’s scratched five lines on the wall and then, very neatly, crossed them out.'] }[r.id] || ['Nothing you can use.', 'A pen that works. You leave it.', 'A list of names. It’s for the raffle.']));
 }
 function searchCabin(G, r) {
@@ -203,7 +204,7 @@ export function actsHere(G) {
   const S = G.S, me = S.me, out = [];
   if (me.busy || me.asleep || G.scene || S.over) return out;
   const r = !me.wp.length && me.room ? ROOMS[me.room] : null, num = me.wp.length ? null : ROOMS[me.at || me.room]?.num;      // the cabin you're outside, or just inside the door of
-  const push = (id, arg) => { const a = ACTS[id], no = a.adds && full(S); out.push({ id, arg, label: a.label(G, arg), sub: no ? 'Your bag’s full' : a.sub(G, arg), p: a.p?.(G), cost: no ? 0 : a.cost?.(G, arg) || 0, mins: no ? 0 : a.mins, off: no || a.off?.(G) }); };
+  const push = (id, arg) => { const a = ACTS[id], off = a.off?.(G), no = !off && a.adds && full(S); out.push({ id, arg, label: a.label(G, arg), sub: no ? 'Your bag’s full' : a.sub(G, arg), p: a.p?.(G), cost: no || off ? 0 : a.cost?.(G, arg) || 0, mins: no ? 0 : a.mins, off: no || off }); };
   if (me.hidden) { if (r) { for (const id of ['sleep', 'intrunk', 'unhide', 'eatitem']) { if (id === 'eatitem') { const i = me.bag.findIndex(b => b.k === 'food'); if (i >= 0) push(id, i); } else if (ACTS[id].when(G, r)) push(id); } } return out; }
   for (const id in ACTS) {
     const a = ACTS[id];

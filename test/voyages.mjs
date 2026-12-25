@@ -4,13 +4,13 @@ import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play } from './bots.mjs';
-import { actsHere } from '../js/acts.js';
+import { actsHere, meal } from '../js/acts.js';
 import { goalSteps, endingText, won, GOALS } from '../js/goals.js';
 import { guide } from '../js/guide.js';
 import { ROOMS } from '../js/ship.js';
 import { reason, KEYS } from '../js/noticed.js';
 import { restore, people, nameOf, canEnter, watchers, inside, awake, today, hour } from '../js/world.js';
-import { herePanel, scenePanel, needsBar, placesSheet, notebook, auditSheet, endSheet, shareText } from '../js/ui.js';
+import { herePanel, scenePanel, needsBar, placesSheet, notebook, auditSheet, endSheet, shareText, dayAndTime } from '../js/ui.js';
 
 const BAD = /undefined|NaN|\[object|null\b|Infinity/;
 
@@ -44,25 +44,41 @@ export function clean(G) {
   for (const id in S.npc) { const n = S.npc[id]; is(n.wp.length || !(n.d % 1) || n.mode, `${id} is standing between decks`); is(n.plan.length, `${id} has nothing to do`); is(!(n.hold > S.t + (n.mode === 'report' ? 5 : 15)) || me.busy?.arg === id, `${id} is standing still for ${Math.round(n.hold - S.t)} minutes`); is(!n.mode || S.t - n.since < 90, `${id} has been on the way to ${n.mode} for an hour and a half`); }
 }
 
+// Do the words agree with the ship? s is everything on show: a line that's just come up, a scene, or a page of the Notebook.
+const SELF = { vane: /Captain Vane takes/, bea: /Bea has the front desk/, finch: /Mr\. Finch does the count/, pell: /Old Pell has the bridge/, odette: /Odette in the laundry/, gil: /[Tt]he bosun (has the gangway|looks in|won’t look)/ };
+export function agrees(G, what, s) {
+  const S = G.S, h = hour(S), is = (ok, why) => assert.ok(ok, `${why}: “${s.slice(0, 300)}” (${what}, minute ${Math.round(S.t)}, in ${S.me.room || S.me.at || 'the passage'})`);
+  is(!/(Enjoy your|Good) evening/.test(s) || h >= 16 || h < 4, 'it isn’t evening'); is(!/(Enjoy your|Good) morning/.test(s) || h >= 4 && h < 12, 'it isn’t morning'); is(!/Enjoy your afternoon/.test(s) || h >= 12 && h < 17, 'it isn’t afternoon');
+  is(!/yesterday/.test(s) || S.t > 1440 + 240 || /tale/.test(what), 'there wasn’t a yesterday'); is(!/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/.test(s) || what !== 'said', 'nobody knows what day of the week it is');
+  is(!S.flags.joined || !/never boarded|never came|Did not board/.test(s), 'they’re aboard'); is(!/\b[Ii]n the (Promenade|Sun Deck|Pool|Bridge|Lifeboat)\b/.test(s), 'you’d say “on” or “at”');
+  is(!/^(Bosun|Purser|Captain|Security|Man|Woman|Girl|Boy|Twin|Teenager) [a-z]/.test(s), 'who? The, or a');
+}
+function agreesScene(G) {
+  const S = G.S, s = G.scene, id = s.who, p = id && G.P[id], is = (ok, why) => assert.ok(ok, `${why}: “${s.text}” (${id}, minute ${Math.round(S.t)}, in ${S.me.room || S.me.at || 'the passage'})`); agrees(G, 'scene', s.text); for (const o of s.opts) agrees(G, 'answer', `${o.t} ${o.s || ''}`);
+  if (SELF[id]) is(!SELF[id].test(s.text), 'talking about themselves as somebody else'); if (p && s.tense) { const says = s.text.match(/”? (he|she) says\b/); is(!says || says[1] === p.p, 'the wrong pronoun'); }
+  if (id === 'weiss') is(S.npc.weiss.room !== 'ashore', 'she’s ashore'); if (s.ask === 1 && S.npc[id].spoke) is(!/can’t place you|think we’ve met|who are you with/i.test(s.text), 'you’ve talked');
+  for (const o of s.opts) { const t = `${o.t} ${o.s || ''}`; if (/from the buffet/.test(t)) is(meal(hour(S)), 'there’s no buffet on'); if (/your table tonight/.test(t)) is(!today(S).last && hour(S) < 19, 'there’s no dinner to come'); if (/never boarded/.test(t)) is(!S.flags.joined, 'they’re aboard'); if (/right there/.test(t) && s.ask === 1) is(Object.keys(G.P).some(f => o.t.includes(G.P[f].n) && awake(S, S.npc[f]) && S.npc[f].room === S.me.room), 'they aren’t'); }
+}
+
 export function voyages(voyage, seeds) {
   for (const goal of Object.keys(GOALS)) for (const style of ['random', 'shy', 'social', 'box']) test(`${voyage}, ${goal}, ${style}`, () => {
     let wins = 0;
     for (const seed of seeds) {
-      let n = 0; const seen = new Set();
+      let n = 0, was0 = null; const seen = new Set();
       const read = (what, s) => { if (seen.has(s)) return; seen.add(s); assert.ok(!BAD.test(s), `${what} (seed ${seed}): ${s.match(new RegExp('.{0,80}(' + BAD.source + ').{0,80}'))?.[0]}`); };
       const { G, log } = play({ seed, voyage, goal, style, check(G) {
         const S = G.S, m = S.me; n++; clean(G);
         for (const k of ['food', 'rest', 'neat']) assert.ok(m[k] >= 0 && m[k] <= 100, `${k} is ${m[k]}`);
         assert.ok(S.count >= 0 && S.count <= 100 && Number.isFinite(S.t) && Number.isFinite(m.x) && Number.isFinite(m.d), 'the numbers are off');
         for (const id in S.npc) assert.ok(Number.isFinite(S.npc[id].x) && Number.isFinite(S.npc[id].d) && Number.isFinite(S.npc[id].sus), `${id} is nowhere`);
-        for (const e of G.out) if (e.text) read('said', e.text);
+        for (const e of G.out) if (e.text) { read('said', e.text); agrees(G, 'said', e.text); }
         // Nobody comes over, or goes to report you, without something to say about you.
         for (const id in S.npc) if (['approach', 'report'].includes(S.npc[id].mode)) assert.ok(KEYS.includes(S.npc[id].odd?.k) && reason(S.npc[id].odd).length > 9, `${id} is on the way to ${S.npc[id].mode} for no reason`);
         if (G.scene?.ask === 1) assert.ok(G.scene.saw, `no reason for: ${G.scene.text}`);
-        if (G.scene) read('scene', scenePanel(G));
+        if (G.scene) { read('scene', scenePanel(G)); if (G.scene !== was0) { was0 = G.scene; agreesScene(G); } }
         else if (n % 5 === 0) read('panel', herePanel(G, { allFolk: true }));
-        if (n % 40 === 0) { read('needs', needsBar(G)); read('places', placesSheet(G)); for (const t of ['people', 'today', 'why', 'count']) read(t, notebook(G, t)); read('audit', auditSheet(G)); }
-        const was = n % 25 ? '' : JSON.stringify(S), s = guide(G); read('advice', `${s.do} ${s.why}`); if (was) assert.equal(JSON.stringify(S), was, 'looking at the box changed the voyage');
+        if (n % 40 === 0) { read('needs', needsBar(G)); read('places', placesSheet(G)); for (const t of ['people', 'today', 'why', 'count']) { const page = notebook(G, t); read(t, page); if (t !== 'people') agrees(G, t, page); if (t === 'today') assert.equal(page.match(/<h3>((Day|Night) \d+) of/)[1], dayAndTime(S).split(',')[0], 'two different days'); } read('audit', auditSheet(G)); }
+        const was = n % 25 ? '' : JSON.stringify(S), s = guide(G); read('advice', `${s.do} ${s.why}`); agrees(G, 'advice', `${s.do} ${s.why}`); if (was) assert.equal(JSON.stringify(S), was, 'looking at the box changed the voyage');
         if (!G.scene && !m.busy && !m.asleep && !S.over) truth(G, s);
       } });
       if (style === 'box') assert.deepEqual(log.misses, [], `buttons that weren’t there on arrival (seed ${seed})`); wins += won(G.S);

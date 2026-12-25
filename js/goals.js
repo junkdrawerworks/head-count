@@ -55,9 +55,9 @@ export function goalLine(G) {
 export const TIPS = {
   trays: () => 'People leave breakfast trays outside their doors by eight, and the stewards clear them at nine. The same again from ten at night.',
   sauna: () => 'Staff Captain Vane takes a sauna at about quarter past five every day, and leaves his key ring in a locker in the Spa until six.',
-  passkey: () => 'When the stewards are off, their pass key hangs on a nail in the A Deck linen locker.',
-  noshow: S => `${S.noshow.n} booked cabin ${S.noshow.cabin} and never boarded.`,
-  nohome: S => `${S.noshow.n}, who never boarded, is from ${S.noshow.home} and ${S.noshow.job}.`,
+  passkey: () => 'The stewards’ pass key hangs on a nail in the A Deck Linen Locker from about one until six, and after nine at night.',
+  noshow: S => S.flags.joined ? `${S.noshow.n} missed the boat, and came aboard at ${S.days[S.noshow.joins].port}. Cabin ${S.noshow.cabin} is taken now.` : `${S.noshow.n} booked cabin ${S.noshow.cabin} and never boarded.`,
+  nohome: S => `${S.noshow.n}, who ${S.flags.joined ? 'came aboard late' : 'never boarded'}, is from ${S.noshow.home} and ${S.noshow.job}.`,
   leak: S => `Cabin ${S.leak} is shut up with a leaking pipe. Nobody goes in, not even the stewards.`,
   empty: () => 'Nobody’s booked in 306. The stewards don’t like it. They look in every other morning.',
   wardrobe: () => 'There’s a rail of evening clothes backstage, and nobody counts them.',
@@ -123,21 +123,23 @@ export function endingText(G) {
   const S = G.S, o = S.over, last = S.days[S.days.length - 1].port, who = o.who && G.P[o.who], first = who?.n.split(' ')[0] === 'Sister' || who?.n.split(' ')[0] === 'Colonel' ? who.n : who?.n.split(' ')[0];
   const where = o.port || last, out = [], by = o.kind === 'caught' && caughtBy(G); if (by) out.push(by);
   out.push({
-    card: () => `The bosun reads your card, reads your face, and says “Thank you, ${S.noshow.n.split(' ')[0]}, mind the step.” You mind it. It’s ${where}, and it’s solid.`,
+    card: () => `${o.gate === 'dragan' ? 'Ms. Dragan' : 'The bosun'} reads your card, reads your face, and says “Thank you, ${S.noshow.n.split(' ')[0]}, mind the step.” You mind it. It’s ${where}, and it’s solid.`,
     family: () => `${first} takes your arm and talks about nothing in particular the whole way down, a little too loudly. At the bottom ${who?.p === 'she' ? 'she' : 'he'} lets go and says, “Well. I never saw you.”`,
     borrowed: () => `The card says ${who?.n}. You are not. But the machine beeps the right beep, and that’s all anyone was listening for.`,
     porter: () => `You carry somebody’s suitcase down the ramp, set it with the others, straighten up, and keep on going. Nobody looks at the person carrying the bags.`,
     trunk: () => `It’s dark and it smells of cedar. You’re lifted, tilted, dropped, wheeled and dropped again. When it’s been quiet for a long time you push up the lid. ${where}.`,
     lunch: () => `There’s a gangway, a clipboard, and an empty stool with half a sandwich on it. You leave the sandwich. You’re not an animal.`,
-    bluff: () => 'You say you’ll only be a minute. It’s a terrible thing to say. It works, because he’s tired, and because you’re already past him.',
+    bluff: () => 'You say you’ll only be a minute. It’s a terrible thing to say. It works, because there’s a queue behind you, and because you’re already past ' + (o.gate === 'dragan' ? 'her.' : 'him.'),
     job: () => `Mr. Santos needs a steward. He doesn’t ask where you’ve been working, because he’s seen you do it. There’s a form. Under “date of joining” you write today’s, and he looks at it a while, and stamps it.`,
     paid: () => `${who?.n} puts a chequebook on Mr. Finch’s desk and asks what a week costs. “They’re with me,” ${who?.p === 'she' ? 'she' : 'he'} says. “I should have said.” Mr. Finch writes 55, in ink. You’ve never seen a man so happy.`,
     again: () => `You meant to get off at ${last}. But you fell asleep, or you lost track, or you liked it. At four o’clock the engines start, and there are fifty new people aboard with their hats on, all going somewhere else. The manifest says 54.`,
     caught: () => today(S).last ? 'They’re polite about it. You sit in the Purser’s Office with a blanket and a plate of something hot, until two policemen come up the gangway, trying to look as if they do this all the time.' : `They’re polite about it. You sit in the Brig with a blanket and a plate of something hot until ${last}, where two policemen are waiting on the quay, trying to look as if they do this all the time.`,
   }[o.kind]?.() ?? `You walk off at ${where} with everyone else who’s walking off, and at five o’clock you watch her go without you.`);
+  // What became of what you came for. Still aboard, or off early, it isn't over in the same way.
+  const early = o.kind === 'early', still = o.kind === 'again', paid = o.kind === 'paid' && !today(S).last;
   if (S.goal.id !== 'passage' && o.kind !== 'caught') out.push({
-    letter: [`Birdie read it twice, standing up. Then ${G.P[S.goal.who]?.p === 'she' ? 'she' : 'he'} asked you to read it aloud.`, 'The letter’s still in your pocket. Whoever Birdie was, they’re walking down that gangway too, and they don’t know.'],
-    ring: ['Your grandmother’s ring is on your thumb. It’s the only finger it fits.', 'You didn’t get the ring. You know what they look like now, though.'],
+    letter: [`Birdie read it twice, standing up. Then ${G.P[S.goal.who]?.p === 'she' ? 'she' : 'he'} asked you to read it aloud.`, `The letter’s still in your pocket. ${early ? 'Birdie’s still aboard, whoever Birdie is, and doesn’t know.' : still ? 'Whoever Birdie was, they went ashore today, and they don’t know.' : paid ? 'But you’ve a ticket now, and Birdie’s still aboard somewhere.' : 'Whoever Birdie was, they’re walking down that gangway too, and they don’t know.'}`],
+    ring: ['Your grandmother’s ring is on your thumb. It’s the only finger it fits.', `You didn’t get the ring. ${S.goal.found ? 'You know who has it now, though.' : 'You never found out who has it.'}`],
     log: ['Three photographs, slightly blurred. By the end of the month the Second Wind is in dry dock, and there’s a man with a clipboard who isn’t Mr. Finch.', 'You haven’t got all three pages. Without them it’s only a story you tell.'],
   }[S.goal.id][S.goal.done ? 0 : 1]);
   return out;

@@ -235,7 +235,7 @@ const DO = {
     if (now - leaving.t < 350) return; leaving = null; drop(G, +i); happened(); refresh(true);
   },
   stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
-  share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; out.firstChild.select(); } out.scrollIntoView({ block: 'nearest' }); },
+  share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; const box = out.firstChild; box.style.height = `${box.scrollHeight + 4}px`; box.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };
 function speak(id) { if (!canTalk(G, id)) return; paused = false; follow = true; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
 // Whether you're getting about with Tab. If you are, the focus stays where you put it and Space presses what's there. If you

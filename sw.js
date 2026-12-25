@@ -5,10 +5,10 @@
 
 // An installed copy downloads the whole list again only when this file changes by a byte. Otherwise each file in it is
 // refreshed only when a page that loads it is visited online, and the copy could mix two releases. So FILES is a
-// fingerprint of every file in SHELL: change any of them and test/e2e.mjs fails until FILES is changed to match (it
+// fingerprint of every file in SHELL: change any of them and test/offline.mjs fails until FILES is changed to match (it
 // says what to), which changes this file, so every copy is made whole again at once.
 const CACHE = 'head-count-v2'; // bump the number when the file list changes
-const FILES = '04f8d994'; // test/e2e.mjs checks this
+const FILES = 'dd05b6bb'; // test/offline.mjs checks this
 const SHELL = [
   './', 'index.html', 'icon.svg', 'manifest.webmanifest', 'css/app.css', 'fonts/corben.woff2', 'fonts/jost.woff2',
   'js/acts.js', 'js/app.js', 'js/cast.js', 'js/draw.js', 'js/edge-guard.js', 'js/figure.js', 'js/goals.js', 'js/guide.js', 'js/noticed.js', 'js/plan.js',

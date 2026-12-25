@@ -2,7 +2,7 @@
 import { ROOMS, ROOM_LIST, CABINS, DECKS, STAIRS, H, floorY, WATER, zoneAt } from './ship.js';
 import { rooms, bones } from './rooms.js';
 import { figure, myLook, INK, shade } from './figure.js';
-import { hour, today, docked, darkRoom, awake, sees } from './world.js';
+import { hour, today, docked, nailed, darkRoom, awake, sees } from './world.js';
 import { START_PORT } from './cast.js';
 
 const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
@@ -82,7 +82,7 @@ export function makeView(canvas) {
     g.restore();
   }
   function layer(G) {
-    const S = G.S, lh = Math.floor(S.t / 24) * 24 / 60 % 24, [a, b] = skyAt(lh, today(S).rough), sky = mix(a, b, .5), night = 1 - daylight(lh), q = Math.min(V.z * V.dpr, 2.4, 8000 / LW), key = [q.toFixed(2), sky, night.toFixed(2), S.flags.passkey ? 1 : 0, S.vacant.length].join();
+    const S = G.S, lh = Math.floor(S.t / 24) * 24 / 60 % 24, [a, b] = skyAt(lh, today(S).rough), sky = mix(a, b, .5), night = 1 - daylight(lh), q = Math.min(V.z * V.dpr, 2.4, 8000 / LW), key = [q.toFixed(2), sky, night.toFixed(2), nailed(S) ? 1 : 0, S.vacant.length].join();
     if (V.key === key || (V.key && V.busy && layerQ)) return;
     V.key = key; layerQ = q;
     const L = V.layer; L.width = Math.round(LW * q); L.height = Math.round(LH * q);

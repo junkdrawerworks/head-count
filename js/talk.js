@@ -4,10 +4,10 @@
 // leaving the game doesn't get you out of it: 1 for a question, or why you're caught.
 import { chance, pick, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, START_PORT } from './cast.js';
-import { ROOMS, CABINS, cabinId } from './ship.js';
+import { ROOMS, CABINS, cabinId, inThe } from './ship.js';
 import { stewardOf } from './plan.js';
 import { OUTFITS, hour, dayOf, today, level, docked, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark } from './world.js';
-import { gossipTip, give, full, learn } from './acts.js';
+import { gossipTip, give, full, learn, meal } from './acts.js';
 import { goalDone } from './goals.js';
 import { reason, KEYS } from './noticed.js';
 
@@ -34,14 +34,20 @@ const ASK = {
   cook: ['Who are you, and why are you in my whites?'],
   boiler: ['You’re not on my watch. You’re not on anybody’s watch.'],
   officer: ['That isn’t your uniform.', 'I know every officer on this ship. There are six.'],
-  zone: ['You can’t be down here. It’s crew only.', 'Are you lost? You look lost. You’d better be lost.'],
+  zone: ['You can’t be in here. It’s crew only.', 'Are you lost? You look lost. You’d better be lost.'],
   pax: ['Forgive me, but I can’t place you. Which cabin are you in?', 'I’ve been watching you, and I’ve decided to just ask. Who are you with?'],
+  // The same question, from somebody you've already talked to.
+  met: ['You never did say which cabin you’re in.', 'We’ve talked, and I still couldn’t tell you which cabin you’re in.'], told: ['Which cabin did you say it was?', 'Remind me. Which cabin is it?'], again: ['You again. Could I see that key card?', 'We’ve met. I haven’t seen your key card yet, though.'],
   buffet: ['Sorry, we’re checking cards at the buffet today. Yours?'],
   dinner: ['Good evening. And which table are you? I don’t seem to have you.'],
   muster: ['Fifty-two, fifty-three, fifty-four. And you are?'],
   gate: ['One moment. I haven’t got anyone down as still to go.'],
   cabin: ['What are you doing in my cabin?', 'Excuse me. This is our cabin.'],
 };
+// What anybody says as you go.
+const bye = S => { const h = hour(S); return h < 4 ? 'Get some sleep' : `Enjoy your ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}`; };
+// Whose cabin that is, when you'd know: the missing passenger's, once they've turned up.
+const theirsNow = (S, num) => S.flags.joined && num === S.noshow.cabin && `${S.noshow.n}’s in there now`;
 export function challenge(G, id, why) {
   const S = G.S, n = S.npc[id], p = G.P[id], me = S.me, lv = level(S), room = me.room && ROOMS[me.room];
   // Why they've come: what they noticed when they set off, if they came over specially, or how you look now.
@@ -51,6 +57,7 @@ export function challenge(G, id, why) {
   const crewMe = isCrewNow(S), dept = OUTFITS[me.out].dept, own = p.dept === dept;
   const theirs = room && (p.cabin && p.cabin === room.num || p.bed === room.id);
   const kind = ASK[why] ? why : (theirs ? 'cabin' : !p.crew ? 'pax' : p.sec ? 'security' : crewMe && own ? dept : crewMe && p.dept === 'officer' ? 'zone' : room && ['crew', 'galley', 'engine', 'office', 'bridge'].includes(room.zone) ? 'zone' : crewMe ? (ASK[dept] ? dept : 'zone') : 'security');
+  const asks = !n.spoke && n.challenged < 2 ? kind : kind === 'security' ? 'again' : kind === 'pax' ? typeof n.told === 'number' ? 'told' : 'met' : kind;
   const drag = p.strict * .12 + lv * .07 + (me.neat < 40 ? .14 : 0) + (n.challenged - 1) * .13 + (why === 'muster' ? .22 : 0) + (theirs ? .12 : 0) - n.warm * .003;
   const opts = [], used = n.usedLine = n.usedLine || {};
   const win = (text, after) => { calm(n, 18); n.saw = null; n.cool = S.t + 280; n.seen[0] *= .15;  n.hold = S.t + 1; S.stats.stories++; after?.(); return { who: id, text, opts: [{ t: 'Go' , f() {} }] }; };
@@ -68,26 +75,26 @@ export function challenge(G, id, why) {
     // A cabin number. Whether it holds depends on who's asking and who's really in there.
     const nums = [...new Set([typeof n.told === 'number' ? n.told : null, S.told, ...shuffle(S, CABINS.map(c => c.num)).slice(0, 3)].filter(Boolean))].slice(0, why === 'muster' ? 1 : 3);
     if (!theirs) for (const c of nums.slice(0, 2)) {
-      const party = S.cabins[c].party, vacant = !party?.length, theirsToo = p.cabin === c;
+      const party = S.cabins[c].party, vacant = !party?.length && !theirsNow(S, c), theirsToo = p.cabin === c;
       let b = .84 - p.strict * .12;
       if (theirsToo) b = 0; else if (stewardOf(c) === id) b = .06; else if (['finch', 'bea', 'santos'].includes(id)) b = vacant ? .2 : .14;
       else if (p.cabin && Math.abs(p.cabin - c) === 1) b -= .3;
       if (typeof n.told === 'number' && n.told !== c) b -= .45; else if (n.told === c) b += .06;
-      const s = n.told === c ? 'What you told them before' : S.told === c ? 'What you’ve been telling people' : S.flags.manifest ? (vacant ? 'Nobody’s booked in there' : 'There’s someone in there already') : typeof n.told === 'number' ? `You told them ${n.told} last time` : 'A number off the top of your head';
+      const s = theirsNow(S, c) || (n.told === c ? 'What you told them before' : S.told === c ? 'What you’ve been telling people' : S.flags.manifest ? (vacant ? 'Nobody’s booked in there' : 'There’s someone in there already') : typeof n.told === 'number' ? `You told them ${n.told} last time` : 'A number off the top of your head');
       const shown = S.flags.manifest || theirsToo ? b : typeof n.told === 'number' ? b : Math.max(.35, Math.min(.66, b));   // you can't tell which numbers are bad ones
       const p2 = clamp(b - drag);
-      opts.push({ t: `“I’m in ${c}.”`, s, p: clamp(shown - drag), f: () => chance(S, p2) ? win(pick(S, [`“${c}. Right you are. Enjoy your evening.”`, `“Ah, ${c}. Sorry. There’s a lot of you to remember.”`]), () => { n.told = c; S.told = c; }) : lose(theirsToo ? '“No, you aren’t. I am.”' : pick(S, [`“${c}? I don’t think so.”`, `“I’ve just come from ${c}.”`])) });
+      opts.push({ t: `“I’m in ${c}.”`, s, p: clamp(shown - drag), f: () => chance(S, p2) ? win(pick(S, [`“${c}. Right you are. ${bye(S)}.”`, `“Ah, ${c}. Sorry. There’s a lot of you to remember.”`]), () => { n.told = c; S.told = c; }) : lose(theirsToo ? '“No, you aren’t. I am.”' : pick(S, [`“${c}? I don’t think so.”`, `“I’ve just come from ${c}.”`])) });
     }
     if (theirs && !used.wrong) roll({ t: '“Oh! Is this not 214? I’m so sorry.”', key: 'wrong' }, .92, ['“There isn’t a 214. It’s all right. Everyone does it once.”'], ['They look at the drawer. The drawer’s open.']);
-    else if (!used.lost) roll({ t: '“I’m so sorry, I’m completely lost.”', s: room && room.zone !== 'pax' ? '' : 'You’re standing in the ' + (room?.name || 'corridor'), key: 'lost' }, room && room.zone === 'pax' || theirs ? .5 : .84, ['“Up the stairs, past the crew door, follow the carpet. Off you go.”', '“It happens. Whoever numbered this ship was drunk.”'], ['“You were lost yesterday, too.”', '“Lost on the way to where?”']);
+    else if (!used.lost) roll({ t: '“I’m so sorry, I’m completely lost.”', s: room && room.zone !== 'pax' ? '' : `You’re standing ${room ? inThe(room.id) : 'in a passage'}`, key: 'lost' }, room && room.zone === 'pax' || theirs ? .5 : .84, ['“Up the stairs, past the crew door, follow the carpet. Off you go.”', '“It happens. Whoever numbered this ship was drunk.”'], ['“You didn’t look lost. You looked as if you knew just where you were going.”', '“Lost on the way to where?”']);
   }
   const friend = Object.keys(S.npc).filter(f => f !== id && (S.npc[f].warm >= 45 || S.npc[f].ally) && !G.P[f].kid && !(crewMe && !G.P[f].crew)).sort((a, b) => (S.npc[b].ally ? 100 : 0) + S.npc[b].warm - (S.npc[a].ally ? 100 : 0) - S.npc[a].warm)[0];
-  if (friend && !used['f' + friend]) { const q = S.npc[friend], here = q.room && q.room === me.room; roll({ t: `“I’m with ${G.P[friend].n}. Ask them.”`, s: here ? 'They’re right there' : q.ally ? 'They’ll back you up' : 'If they’re asked, they might', key: 'f' + friend }, .6 + q.warm / 300 + (q.ally ? .2 : 0) + (here ? .15 : 0), [`“Oh, you’re with ${first(G.P[friend])}! Why didn’t you say?”`], [`“${first(G.P[friend])} says they’ve no idea who you are.” It isn’t true. Or they were flustered. Either way.`], () => { q.warm = Math.max(0, q.warm - 4); }); }
+  if (friend && !used['f' + friend]) { const q = S.npc[friend], here = q.room && q.room === me.room; roll({ t: `“I’m with ${G.P[friend].n}. Ask them.”`, s: here && awake(S, q) ? 'They’re right there' : q.ally ? 'They’ll back you up' : 'If they’re asked, they might', key: 'f' + friend }, .6 + q.warm / 300 + (q.ally ? .2 : 0) + (here ? .15 : 0), [`“Oh, you’re with ${first(G.P[friend])}! Why didn’t you say?”`], [`“${first(G.P[friend])} says they’ve no idea who you are.” It isn’t true. Or they were flustered. Either way.`], () => { q.warm = Math.max(0, q.warm - 4); }); }
   if (!S.muster && !S.flags.noRun) opts.push({ t: 'Run', s: p.sec ? 'They’ll come after you' : 'They’ll go straight to the purser', f: () => run(G, id) });
   // At a muster, in somebody's cabin, with every line used, there'd be one answer or none. You can always say sorry, and you can always say nothing.
   if (!opts.length) roll({ t: 'Say sorry, and keep on saying it', s: 'You’ve run out of anything better' }, .5, ['“All right. All right. Off you go.”'], ['“Sorry for what, exactly?”']);
   if (opts.length < 2) opts.push({ t: 'Say nothing', s: p.sec ? 'They’ll draw their own conclusions' : 'They’ll take it to the purser', f: () => lose('They wait. You wait. It isn’t an answer, and they notice that.') });
-  return { who: id, text: '“' + pick(S, ASK[kind] || ASK.security) + '”', opts, tense: 1, ask: 1, saw: reason(n.odd) };
+  return { who: id, text: '“' + pick(S, ASK[asks] || ASK.security) + '”', opts, tense: 1, ask: 1, saw: reason(n.odd) };
 }
 function run(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
@@ -97,7 +104,7 @@ function run(G, id) {
 export function foundScene(G, id) {
   const S = G.S, p = G.P[id], n = S.npc[id], r = ROOMS[S.me.room];
   S.me.hidden = false; S.me.pose = 'stand';
-  const text = { boat: 'The canvas goes back, and there’s a lot of sky, and a face in the middle of it.', bag: 'A flashlight comes round the edge of the trunk and stops on your shoe.' }[r.id] || (r.num ? 'The wardrobe opens. You’re standing in it.' : 'The towels move, and there’s someone on the other side of them.');
+  const text = { engine: 'A lamp comes round the end of the boiler, and there you are with the tomatoes.', stores: 'A crate slides out, and there’s a face where it was.', laundry: 'Somebody lifts the top sheet off the cart, and then the next one, and then you.', boat: 'The canvas goes back, and there’s a lot of sky, and a face in the middle of it.', bag: 'A flashlight comes round the edge of the trunk and stops on your shoe.' }[r.id] || (r.num ? 'The wardrobe opens. You’re standing in it.' : 'The towels move, and there’s someone on the other side of them.');
   const sc = challenge(G, id, r.num && p.cabin === r.num ? 'cabin' : undefined);
   for (const o of sc.opts) if (o.p) { const was = o.p, f = o.f; o.p = clamp(o.p * .62); o.f = () => chance(S, o.p / was) ? f() : (n.sus = 100, p.sec ? caughtScene(G, id, 'found') : (startReport(G, id), { who: id, text: '“No. No, I don’t think so. Stay there.” They don’t wait to see whether you do.', opts: [{ t: 'Go, now', f() {} }] })); }
   n.odd = odd(G, id, 'found');
@@ -116,13 +123,15 @@ export function caughtScene(G, id, why, line) {
 }
 export function collapseScene(G, why) {
   const S = G.S, me = S.me;
-  if (S.flags.collapsed) return { who: 'weiss', text: 'You wake up in the Sick Bay again. Dr. Weiss is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says the doctor. “You’re not anybody.”', opts: [{ t: 'Go quietly', f: () => caught(G, 'dragan', 'collapse', { why }) }] };
-  return { who: 'weiss', text: `${why === 'food' ? 'The floor comes up.' : 'You shut your eyes for a second, standing up.'} When you open them you’re in the Sick Bay with a drip in your arm and a doctor looking at an empty folder.\n“${why === 'food' ? 'When did you last eat' : 'When did you last sleep'}?” she says. “And who are you?”`, opts: [{ t: '“I’m fine. I should get back to my cabin.”', s: 'She writes something down', f: () => {
+  // The doctor goes ashore in port like anybody else. Then it's whoever's about.
+  const doc = S.npc.weiss.room !== 'ashore', who = doc ? 'weiss' : ['marisol', 'odette', 'joon', 'bea'].find(id => S.npc[id].room !== 'ashore') || 'weiss', she = G.P[who].p;
+  if (S.flags.collapsed) return { who, text: doc ? 'You wake up in the Sick Bay again. Dr. Weiss is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says the doctor. “You’re not anybody.”' : `You wake up in the Sick Bay again. The doctor’s ashore. ${first(G.P[who])} is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says Ms. Dragan. “You’re not anybody.”`, opts: [{ t: 'Go quietly', f: () => caught(G, 'dragan', 'collapse', { why }) }] };
+  return { who, text: `${why === 'food' ? 'The floor comes up.' : 'You shut your eyes for a second, standing up.'} When you open them you’re in the Sick Bay ${doc ? 'with a drip in your arm and a doctor looking at an empty folder' : `with a glass of water in your hand. The doctor’s ashore, so it’s ${first(G.P[who])}, looking at an empty folder`}.\n“${why === 'food' ? 'When did you last eat' : 'When did you last sleep'}?” ${she} says. “And who are you?”`, opts: [{ t: '“I’m fine. I should get back to my cabin.”', s: `${she === 'he' ? 'He' : 'She'} writes something down`, f: () => {
     S.flags.collapsed = 1; Object.assign(me, { food: 46, rest: 58, room: 'medical', d: 4, x: 716, lane: .7, pose: 'stand', wp: [], hidden: false, at: null }); S.t += 0; S.chase = null; for (const k in S.npc) if (S.npc[k].mode === 'chase' || S.npc[k].mode === 'approach') { S.npc[k].mode = null; S.npc[k].go = true; }
     evidence(G, 12, 'Sick Bay: a person collapsed. No name, no cabin, no file.');
   } }] };
 }
-export const telegramScene = G => { const N = G.S.noshow; return { who: 'finch', text: `“Well, this is a puzzle,” says Mr. Finch, to nobody. “I have ${N.n} here at the desk, with a suitcase, wanting the key to ${N.cabin}. And I have ${N.n} in ${N.cabin} since Tuesday.”\nHe reaches for his pen.`, opts: [{ t: 'Be somewhere else', s: 'The card’s no good now', f() {} }] }; };
+export const telegramScene = (G, t) => { const S = G.S, N = S.noshow, d = t === undefined ? -1 : dayOf(S) - dayOf({ t }), since = d === 0 && hour({ t }) < 12 ? 'since this morning' : d === 1 ? 'since yesterday' : d > 1 ? 'since the day before yesterday'.slice(0, d > 2 ? 0 : 99) || 'for days' : 'already'; return { who: 'finch', text: `“Well, this is a puzzle,” says Mr. Finch, to nobody. “I have ${N.n} here at the desk, with a suitcase, wanting the key to ${N.cabin}. And I have ${N.n} in ${N.cabin} ${since}.”\nHe reaches for his pen.`, opts: [{ t: 'Be somewhere else', s: 'The card’s no good now', f() {} }] }; };
 
 // ---------- conversation ----------
 const DULL = ['“Mm,” they say, in a way that closes the subject.', '“I couldn’t tell you the first thing about it.”', '“Oh, that’s more my sister’s line.”', 'They nod for slightly too long.', '“Is it? Well. There you are.”', '“I had a boss who talked about that.” There isn’t any more to the story.', 'They look at the sea until you’ve finished.', '“You’d get on with my dentist.”'];
@@ -143,7 +152,7 @@ const TRUE = {
   'Winston Clarke': 'He polishes one glass all the way round. “What you’re having is a ginger ale,” he says, “and what I heard was the cricket.”',
   'Odette Baptiste': '“The sock,” she says. “Every voyage, one sock over. I knew it was somebody.”',
   'Big Anders': 'He goes behind the boiler and comes back with a tomato. That seems to be the answer.',
-  'Aurelio Santos': 'He straightens your collar. “I am two stewards short,” he says. “I’ve been writing that you’re one of them since Wednesday.”',
+  'Aurelio Santos': 'He straightens your collar. “I am two stewards short,” he says. “I’ve been writing that you’re one of them ever since we sailed.”',
 };
 const YES = ['They don’t say anything for a while. Then: “Have you eaten?”', '“Right,” they say. “Right. Well, I’m no good at secrets, so don’t tell me any more than that.” And then they ask for the whole story.', '“I wondered. You never complain about the food.”', '“Good for you,” they say, quite fiercely.'];
 const NO = ['Their face goes polite. “I wish you hadn’t told me that.” They’re already looking for someone in a uniform.', '“I paid four thousand dollars for this cruise,” they say, and stand up.'];
@@ -196,14 +205,14 @@ function menu(G, id, c, text) {
       if (!p.crew && !n.know.home) opts.push({ t: '“Where’s home?”', f: () => { n.know.home = 1; warm(n, 4); return again(`“${p.home}. ${pick(S, ['Have you been? No. Nobody has.', 'You’d know it if you’d been through it.', 'It’s all right. It’s home.', 'Born and stayed.'])}”`); } });
       else if (!p.crew && !n.know.job) opts.push({ t: '“What do you do?”', f: () => { n.know.job = 1; warm(n, 4); return again(p.kid ? '“I’m a kid,” they say, kindly.' : `It turns out ${first(p)} ${p.job}.`); } });
     }
-    if (!n.used.includes('tip')) opts.push({ t: '“Heard anything?”', s: 'Gossip about rooms, keys and people', f: () => { n.used.push('tip'); const t = chance(S, .5) ? null : gossipTip(G); const f = t || learnOther(G, id); return again(f ? `“${f}”` : '“Nothing I’d repeat.” They wait to be asked again, and then the moment’s gone.'); } });
+    if (!n.used.includes('tip')) opts.push({ t: '“Heard anything?”', s: 'Gossip about rooms, keys and people', f: () => { n.used.push('tip'); const t = chance(S, .5) ? null : gossipTip(G, id); const f = t || learnOther(G, id); return again(f ? `“${f}”` : '“Nothing I’d repeat.” They wait to be asked again, and then the moment’s gone.'); } });
   }
   // Favours
   const fav = [], gift = o => fav.push(full(S) ? { ...o, s: 'Your bag’s full', off: 1 } : o);
   if (!crewMe || p.crew) {
     if (!p.crew && !p.kid) {
-      if (n.warm >= 34 && n.plate !== dayOf(S)) gift({ t: '“Could you bring me something from the buffet?”', s: 'A plate, and no questions', f: () => { give(G, { k: 'food', n: 'A plate under a napkin', v: 48 }); n.plate = dayOf(S); warm(n, -3); return again('They come back with far too much, and watch until you start.', 1); } });
-      if (n.warm >= 40 && hour(S) > 9 && hour(S) < 20 && S.table !== dayOf(S)) fav.push({ t: '“Is there room at your table tonight?”', s: 'Dinner at seven, as their guest', f: () => { S.table = dayOf(S); S.tableWith = S.parties[p.party].ids.slice(); return again('“There’s always a chair. Seven o’clock. Wear something nice.”', 1); } });
+      if (n.warm >= 34 && n.plate !== dayOf(S) && meal(hour(S))) gift({ t: '“Could you bring me something from the buffet?”', s: 'A plate, and no questions', f: () => { give(G, { k: 'food', n: 'A plate under a napkin', v: 48 }); n.plate = dayOf(S); warm(n, -3); return again('They come back with far too much, and watch until you start.', 1); } });
+      if (n.warm >= 40 && hour(S) > 9 && hour(S) < 19 && !today(S).last && S.table !== dayOf(S)) fav.push({ t: '“Is there room at your table tonight?”', s: 'Dinner at seven, as their guest', f: () => { S.table = dayOf(S); S.tableWith = S.parties[p.party].ids.slice(); return again('“There’s always a chair. Seven o’clock. Wear something nice.”', 1); } });
       if (n.warm >= 46 && me.neat < 72) fav.push({ t: '“Could I possibly use your shower?”', s: `Cabin ${p.cabin}`, f: () => { me.neat = 100; n.know.cabin = 1; warm(n, -4); emit(G, 'washed', {}); c.n += 3; return again('“Is yours broken too?” Everyone’s is, apparently. There are little soaps.', 1); } });
       if (n.warm >= 58 && !S.sofa && !today(S).last && (hour(S) > 15 || hour(S) < 3)) fav.push({ t: '“Would you mind if I slept on your sofa?”', s: `Cabin ${p.cabin}, until nine`, f: () => { const D = Math.floor((S.t + 540) / 1440); S.sofa = { cabin: p.cabin, until: D * 1440 + 540 }; n.know.cabin = 1; warm(n, -4); return again(pick(S, ['“Is it the neighbours? It’s always the neighbours. Come whenever. I’ll leave it on the latch.”', '“Snoring?” they say, with deep sympathy.'])); } });
     }
@@ -223,7 +232,7 @@ function menu(G, id, c, text) {
 function askCabin(G, id, c, text) {
   const S = G.S, n = S.npc[id], p = G.P[id], opts = [];
   const nums = [...new Set([S.told, 306, ...shuffle(S, CABINS.map(k => k.num)).slice(0, 4)].filter(Boolean))].slice(0, 3);
-  for (const num of S.told ? nums.slice(0, 2) : nums.slice(1, 4).concat(nums[0]).slice(0, 3)) opts.push({ t: `“${num}.”`, s: S.told === num ? 'What you’ve been telling people' : S.flags.manifest ? (S.cabins[num].party?.length ? 'Somebody’s in there' : 'Nobody’s booked in there') : S.told ? 'A different story' : 'Pick one and stick to it. They compare notes', f: () => {
+  for (const num of S.told ? nums.slice(0, 2) : nums.slice(1, 4).concat(nums[0]).slice(0, 3)) opts.push({ t: `“${num}.”`, s: theirsNow(S, num) || (S.told === num ? 'What you’ve been telling people' : S.flags.manifest ? (S.cabins[num].party?.length ? 'Somebody’s in there' : 'Nobody’s booked in there') : S.told ? 'A different story' : 'Pick one and stick to it. They compare notes'), f: () => {
     n.told = num; if (!S.told) S.told = num; S.stats.stories++; c.n++;
     if (num === p.cabin) { n.sus = 92; n.cool = 0; mark(G, id, 'own', 92); return { who: id, text: '“No,” they say slowly. “We’re in ' + num + '.”', opts: [{ t: 'Laugh as if it’s a joke', p: .35, f: () => { if (chance(S, .35)) { n.sus = 45; n.told = 'vague'; return menu(G, id, c, 'They laugh too, a bit late.'); } startReport(G, id, 'own'); return { who: id, text: 'They don’t laugh.', opts: [{ t: 'Oh no', f() {} }] }; } }] }; }
     if (Math.abs(num - p.cabin) === 1) { const empty = !S.cabins[num].party?.length; n.sus = Math.min(100, n.sus + (empty ? 24 : 38)); mark(G, id, 'next', 24); return menu(G, id, c, empty ? `“Next to us? We thought that was empty.” They think about it. “You’re very quiet.”` : `“But that’s next door to us,” they say. “I thought that was ${G.P[S.cabins[num].party[0]].n.split(' ').pop()}.”`); }
@@ -272,8 +281,8 @@ export function deskScene(G, id) {
       const ok = t === N.home && chance(S, kind ? .96 : .7);
       n.hold = S.t + 1;
       if (!ok) { S.used.desk = S.t + 1440; S.flags.burnt = (S.flags.burnt || 0) + 1; }
-      if (!ok) return bad(t === N.home ? '“That’s right,” he says. “And you’ve been aboard since when, exactly? Only you haven’t eaten.” He knows. He counted.' : kind ? '“Hm. That’s not what I’ve got.” She’s stopped smiling. “I’ll just get Mr. Finch.”' : '“No,” says Mr. Finch, very quietly.');
-      S.id = { n: N.n, cabin: N.cabin }; S.told = N.cabin; give(G, { k: 'idcard', n: `Key card, ${N.n}` });
+      if (!ok) return bad(t === N.home && kind ? '“That’s right,” she says. “And you’ve been aboard since when, exactly? Only it’s very quiet up there.” She’s looking past you, for Mr. Finch.' : t === N.home ? '“That’s right,” he says. “And you’ve been aboard since when, exactly? Only you haven’t eaten.” He knows. He counted.' : kind ? '“Hm. That’s not what I’ve got.” She’s stopped smiling. “I’ll just get Mr. Finch.”' : '“No,” says Mr. Finch, very quietly.');
+      S.id = { n: N.n, cabin: N.cabin, since: S.t }; S.told = N.cabin; give(G, { k: 'idcard', n: `Key card, ${N.n}` });
       S.cabins[N.cabin].slept = 0; const was = Math.min(S.count, 16); S.count -= was; S.ledger.push({ t: S.t, n: -Math.round(was), text: `${N.n}, ${N.cabin}: aboard after all. That accounts for a good deal.` });
       emit(G, 'count', { n: -was }); emit(G, 'id', {}); calm(n);
       return { who: id, text: kind ? `“There you go. Sorry about the photo, it just does that.” It’s a picture of a thumb. The card says ${N.n}, ${N.cabin}.` : `He turns the ledger round and writes it in. “Fifty-five,” says Mr. Finch, and shuts his eyes for a moment, like a man putting down a suitcase.`, opts: [{ t: `Be ${N.n}`, s: 'You have a cabin, a bed and a name', f() {} }] };
@@ -284,25 +293,27 @@ export function deskScene(G, id) {
   opts.push({ t: S.flags.noshow || alone.length ? '“Never mind. Found it.”' : '“Oh. Never mind. It’s in my other jacket.”', s: S.flags.noshow || alone.length ? '' : 'You need a name first: someone who’s on the list and isn’t here', bye: 1, f: () => { n.hold = S.t + 1; n.sus = Math.min(60, n.sus + 5); } });
   return { who: id, text: kind ? '“Lost your card? No problem. What’s the name?”' : '“Your key card,” says Mr. Finch. “Lost. I see. Name?”', opts };
 }
+// Who has the gangway: the bosun, or Ms. Dragan when she's in the Lobby at a port of call, or nobody.
+export function onGate(G) { const S = G.S, gil = S.npc.gil, on = gil.room === 'lobby' && gil.what === 'gate', dragan = S.npc.dragan.room === 'lobby'; return dragan && !today(S).last ? 'dragan' : on || dragan ? 'gil' : null; }
 export function gangwayScene(G) {
-  const S = G.S, me = S.me, day = today(S), lv = level(S), gil = S.npc.gil, on = gil.room === 'lobby' && gil.what === 'gate', dragan = S.npc.dragan.room === 'lobby', opts = [], last = day.last;
-  const fin = (kind, extra = {}) => end(G, last || goalDone(S) && S.goal.id !== 'passage' ? kind : 'early', { port: day.port, was: kind, ...extra });
-  const who = dragan && !last ? 'dragan' : 'gil';
+  const S = G.S, me = S.me, day = today(S), lv = level(S), who = onGate(G), opts = [], last = day.last;
+  const fin = (kind, extra = {}) => end(G, last || goalDone(S) && S.goal.id !== 'passage' ? kind : 'early', { port: day.port, was: kind, gate: who, ...extra });
   const note = last ? '' : goalDone(S) && S.goal.id !== 'passage' ? '' : 'This isn’t where you were going';
-  if (!on && !dragan) {
+  if (!who) {
     const desk = ['finch', 'bea'].find(o => S.npc[o].room === 'lobby' && awake(S, S.npc[o])), pp = desk ? clamp(.86 - lv * .13 - (me.neat < 40 ? .12 : 0) + (me.hat ? .05 : 0)) : 0;
     return { who: null, text: `There’s a gangway, a clipboard and an empty stool. Nobody’s on it.${desk ? ` ${desk === 'finch' ? 'Mr. Finch' : 'Bea'} is at the desk behind you, writing something down.` : ''}`, tense: desk ? 1 : 0, opts: [{ t: 'Walk off', s: [desk ? 'Don’t hurry' : '', note].filter(Boolean).join('. '), ...(desk ? { p: pp } : {}), f: () => { if (!desk || chance(S, pp)) return fin('lunch'); S.npc[desk].sus = 80; return challenge(G, desk, 'gate'); } }, { t: 'Not yet', bye: 1, f() {} }] };
   }
+  const he = G.P[who].p, He = he === 'she' ? 'She' : 'He', him = he === 'she' ? 'her' : 'him';
   const fail = text => { S.npc[who].sus = 100; S.npc[who].odd = odd(G, who, 'gate'); if (who === 'dragan') return caughtScene(G, who, 'gate', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
   const add = (t, s, pp, kind, extra, no) => { pp = clamp(pp - (me.neat < 40 ? .12 : 0)); opts.push({ t, s: [s, note].filter(Boolean).join('. '), p: pp, f: () => chance(S, pp) ? fin(kind, extra) : fail(no) }); };
   if (OUTFITS[me.out].k === 'pax') {
     if (S.id) add('Hand over your key card', `${S.id.n}, ${S.id.cabin}`, .98, 'card', {}, '');
     const card = me.bag.find(b => b.k === 'card');
-    if (card) add('Hand over the card you borrowed', card.n, .8 - lv * .07, 'borrowed', { who: card.who }, '“You’ve gone ashore already,” he says. “Ten minutes ago. Taller.”');
+    if (card) add('Hand over the card you borrowed', card.n, .8 - lv * .07, 'borrowed', { who: card.who }, `“You’ve gone ashore already,” ${he} says. “Ten minutes ago. Taller.”`);
     const f = Object.keys(S.npc).filter(o => !G.P[o].crew && !G.P[o].kid && (S.npc[o].ally || S.npc[o].warm >= 60)).sort((a, b) => (S.npc[b].ally ? 100 : 0) + S.npc[b].warm - (S.npc[a].ally ? 100 : 0) - S.npc[a].warm)[0];
-    if (f) add(`Walk down with ${G.P[f].n}`, S.npc[f].ally ? 'They’ve been waiting for you' : 'They think you’ve got a ticket', S.npc[f].ally ? .93 - lv * .04 : .66 - lv * .08, 'family', { who: f }, '“One card, two people,” he says. “I can count to two.”');
-    add('“I’ll only be a minute.”', 'It’s all you’ve got', .16 - lv * .04 + (S.npc.gil.warm > 40 ? .4 : 0), 'bluff', {}, '“Card,” he says. You haven’t got one. He can see you haven’t got one.');
-  } else add('Pick up a case and carry it down', 'As if it’s your job', .6 - lv * .1, 'porter', {}, '“Bags go off from the hold,” he says. “Everyone knows that. Who are you?”');
+    if (f) add(`Walk down with ${G.P[f].n}`, S.npc[f].ally ? 'They’ve been waiting for you' : 'They think you’ve got a ticket', S.npc[f].ally ? .93 - lv * .04 : .66 - lv * .08, 'family', { who: f }, `“One card, two people,” ${he} says. “I can count to two.”`);
+    add('“I’ll only be a minute.”', 'It’s all you’ve got', .16 - lv * .04 + (S.npc.gil.warm > 40 ? .4 : 0), 'bluff', {}, `“Card,” ${he} says. You haven’t got one. ${He} can see you haven’t got one.`);
+  } else add('Pick up a case and carry it down', 'As if it’s your job', .6 - lv * .1, 'porter', {}, `“Bags go off from the hold,” ${he} says. “Everyone knows that. Who are you?”`);
   opts.push({ t: 'Not yet', bye: 1, f() {} });
   return { who, text: who === 'dragan' ? 'Ms. Dragan has the gangway. She looks at every face, and then at every card, and then at the face again.' : 'The bosun has a stool, a clipboard and a machine that beeps. “Card, please. Mind the step.”', opts, tense: 1 };
 }

@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, end as end_, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
-import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
-import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene } from '../js/talk.js';
+import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
+import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson } from '../js/goals.js';
 import { advice, guide, fits, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
@@ -158,7 +158,7 @@ test('a full bag costs you nothing: no chance used up, nothing promised you don�
   const noon = fresh(); skip(noon, 1440 + 1050); const then = JSON.stringify(noon.S), seen = new Set();
   for (const r of ROOM_LIST) for (const t of [0, 1]) {
     const G = restore(JSON.parse(then)), S = G.S; if (t) S.t = 1440 + 780; if (r.id === 'bag') S.flags.trunk = 1; if (r.id === 'spa') Object.assign(S.npc.vane, { room: 'spa' }); if (r.num) S.trays[r.num] = 'Toast, with one bite gone'; put(G, r.id); S.me.bag = []; const free = actsHere(G).map(a => a.id + a.arg);
-    S.me.bag = six(); for (const a of actsHere(G)) { if (a.sub === 'Your bag’s full') { seen.add(a.id); assert.ok(a.off, a.id); } else if (ACTS[a.id].adds) assert.fail(`${a.id} in ${r.name} isn’t stopped`); assert.ok(free.includes(a.id + a.arg)); }
+    S.me.bag = six(); for (const a of actsHere(G)) { if (a.sub === 'Your bag’s full') { seen.add(a.id); assert.ok(a.off, a.id); } else if (ACTS[a.id].adds && !a.off) assert.fail(`${a.id} in ${r.name} isn’t stopped`); assert.ok(free.includes(a.id + a.arg)); }
     // Whatever you can still press either does something, or leaves everything as it was.
     for (const a of actsHere(G).filter(a => ['look', 'trunk'].includes(a.id))) for (let seed = 1; seed < 9; seed++) {
       const B = restore(JSON.parse(JSON.stringify(S))), s = B.S; s.r = seed * 991; s.lost.forEach((l, i) => { if (!i) l.room = r.id; }); if (seed > 4 && a.id === 'trunk') { s.flags.trunk = 2; s.flags.noshow = 1; } const was = s.flags.trunk; ACTS[a.id].done(B, a.arg, s.t); assert.equal(s.me.bag.length, 6);
@@ -169,7 +169,7 @@ test('a full bag costs you nothing: no chance used up, nothing promised you don�
   for (const id of ['pocket', 'galley', 'tin', 'rack', 'costume', 'robe', 'passkey', 'sauna', 'borrow', 'tray', 'look left', 'trunk left']) assert.ok(seen.has(id), `never tried ${id}`);
   // The desk's cards go in whatever you're carrying. A friend's plate waits till you've room, and says so.
   let G = restore(JSON.parse(then)), S = G.S; put(G, 'lobby'); S.me.bag = six(); S.flags.noshow = S.flags.nohome = 1; for (let i = 1; i < 60 && !S.id; i++) { S.flags.burnt = 0; delete S.used.desk; S.r = i; const o = deskScene(G, 'bea').opts[0].f().opts.find(o => o.s === 'You know this one'); o.f(); } assert.ok(S.id && S.me.bag.some(b => b.k === 'idcard')); assert.match(herePanel(G, {}), /Your bag’s full/);
-  const id = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid); S.id = null; Object.assign(S.npc[id], { warm: 50, told: 'vague', sus: 0 }); S.npc[id].know.name = 1; const plate = o => /something from the buffet/.test(o.t); let q = talk(G, id).opts.find(plate); assert.ok(q.off && q.s === 'Your bag’s full'); S.me.bag = []; q = talk(G, id).opts.find(plate); assert.ok(!q.off); q.f(); assert.equal(S.me.bag.length, 1);
+  const id = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid); S.id = null; S.t = 1440 + 780; Object.assign(S.npc[id], { warm: 50, told: 'vague', sus: 0 }); S.npc[id].know.name = 1; const plate = o => /something from the buffet/.test(o.t); let q = talk(G, id).opts.find(plate); assert.ok(q.off && q.s === 'Your bag’s full'); S.me.bag = []; q = talk(G, id).opts.find(plate); assert.ok(!q.off); q.f(); assert.equal(S.me.bag.length, 1);
 });
 
 test('what you leave behind can be got back', () => {
@@ -300,6 +300,40 @@ test('a button that always adds to the count says how much, and that’s what it
     }
   } }
   for (const id of ['buffet', 'galley', 'messmeal', 'tin', 'dinner', 'sick', 'rack', 'costume', 'hat', 'passkey', 'borrow', 'ransack']) assert.ok(tried.has(id), `never tried ${id}`);
+});
+
+test('what people say fits the time, the place and who they are', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S, says = (id, f) => { S.r += 1; return f(); }, id = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid && G.P[id].nosy > .4), sub = (room, act) => { put(G, room); return actsHere(G).find(a => a.id === act); };
+  // Somebody you've talked to knows you, and asks accordingly.
+  skip(G, 1440 + 560); put(G, 'library'); assert.match(challenge(G, id).text, /place you|who are you with/i); talk(G, id).opts.at(-1).f(); S.me.busy = null; for (let i = 0; i < 9; i++) { S.r += 77; S.npc[id].sus = 80; const s = challenge(G, id); assert.match(s.text, /never did say|We’ve talked/); assert.doesNotMatch(s.text, /place you/); }
+  S.npc[id].told = 312; assert.match(challenge(G, id).text, /did you say|Remind me/); S.npc.dragan.spoke = 1; assert.match(challenge(G, 'dragan').text, /You again|We’ve met/);
+  for (const [t, re] of [[560, /Enjoy your morning/], [800, /Enjoy your afternoon/], [1150, /Enjoy your evening/], [1500, /Get some sleep/]]) { S.t = 1440 + t; const seen = []; for (let i = 0; i < 60; i++) { S.r += 31; S.npc[id].challenged = 0; S.npc[id].usedLine = {}; const s = challenge(G, id).opts.find(o => /I’m in/.test(o.t)).f(); if (/Right you are/.test(s.text)) seen.push(s.text); S.npc[id].mode = null; } assert.ok(seen.length && seen.every(x => re.test(x)), seen[0]); }
+  // The pass key's button says when, and so does the tip. The key's only drawn while it's there to take.
+  S.t = 1440 + 660; let a = sub('linen3', 'passkey'); assert.ok(a.off); assert.equal(a.sub, 'The stewards are on. They’d miss it'); assert.equal(a.cost, 0); S.t = 1440 + 840; a = sub('linen3', 'passkey'); assert.ok(!a.off); assert.equal(a.sub, 'Opens every cabin'); assert.match(tipText(S, 'passkey'), /about one until six, and after nine at night/); S.me.bag = Array.from({ length: 6 }, () => ({ k: 'food', n: 'Roll', v: 1 })); assert.equal(sub('linen3', 'passkey').sub, 'Your bag’s full'); S.me.bag = [];
+  // Food from the buffet while there's a buffet, and a chair at dinner while there's a dinner to come.
+  Object.assign(S.npc[id], { warm: 50, told: 'vague', sus: 0, mode: null }); const can = re => talk(G, id).opts.some(o => re.test(o.t)); for (const [t, plate, chair] of [[1440 + 780, true, true], [1440 + 1010, true, true], [1440 + 1090, false, true], [1440 + 1160, false, false], [last(G) + 580, true, false]]) { S.t = t; S.table = null; assert.equal(can(/from the buffet/), plate, `plate at ${t}`); assert.equal(can(/your table tonight/), chair, `dinner at ${t}`); }
+  // Nobody tells you their own business as if it were somebody else's.
+  for (const [who, tip] of [['vane', 'sauna'], ['bea', 'bea'], ['finch', 'finch'], ['pell', 'pell'], ['odette', 'mint'], ['gil', 'trunk']]) { const B = fresh({ voyage: 'cruise', goal: 'log' }); skip(B, last(B) + 1); for (let i = 0; i < 400; i++) { B.S.tips = []; B.S.r = i * 97; gossipTip(B, who); assert.ok(!B.S.tips.includes(tip), `${who} told you about ${tip}`); } }
+  // Nobody's overheard where there's nobody.
+  for (const n of [0, 1, 3]) { const seen = new Set(); for (let i = 0; i < 60; i++) { const B = fresh({ voyage: 'cruise' }); B.S.t = 1440 + 700; put(B, 'casino'); B.S.tips = []; B.S.lost = []; B.S.r = i * 97; Object.keys(B.S.npc).forEach((id, j) => Object.assign(B.S.npc[id], j < n ? { room: 'casino', d: B.S.me.d, x: B.S.me.x + 20 } : { room: 'ashore' })); ACTS.look.done(B); for (const e of B.out) if (e.type === 'say') seen.add(/^Two people talking/.test(e.text) ? 'talk' : /^A note on the back/.test(e.text) ? 'note' : ''); } assert.equal(seen.has('talk'), n > 1, `${n} there`); assert.equal(seen.has('note'), n < 2, `${n} there`); }
+  // Once the missing passenger's aboard, nothing says they aren't, and their cabin's theirs.
+  S.noshow.joins = 2; S.flags.joined = 1; for (const t of ['noshow', 'nohome']) assert.doesNotMatch(tipText(S, t), /never boarded/); S.told = S.noshow.cabin; S.npc[id].told = null; assert.equal(challenge(G, id).opts.find(o => o.t.includes(S.noshow.cabin)).s, `${S.noshow.n}’s in there now`);
+  // Wherever you're found, that's where you are. The doctor isn't in when she's ashore. And Ms. Dragan's a woman.
+  S.t = 1440 + 600; for (const r of ['stores', 'engine', 'laundry', 'linen3', 'bag', 'boat']) { put(G, r); assert.equal(/towels/.test(foundScene(G, 'sal').text), r === 'linen3', r); } put(G, 'prom'); const lost = challenge(G, 'keith').opts.find(o => /completely lost/.test(o.t)); assert.equal(lost.s, 'You’re standing on the Promenade');
+  S.npc.weiss.room = 'ashore'; for (const c of [0, 1]) { S.flags.collapsed = c; const s = collapseScene(G, 'food'); assert.notEqual(s.who, 'weiss'); assert.match(s.text, /The doctor’s ashore/); }
+  const D = fresh({ voyage: 'cruise' }), port = D.S.days.findIndex(d => d.port && !d.last); skip(D, port * 1440 + 700); put(D, 'lobby'); D.S.npc.dragan.room = 'lobby'; assert.equal(actsHere(D).find(a => a.id === 'gangway').sub, 'Ms. Dragan’s checking cards'); for (let i = 0; i < 40; i++) { D.S.r = i * 101; D.scene = null; D.S.over = null; const s = gangwayScene(D).opts.find(o => /only be a minute/.test(o.t)).f(); if (s?.text) assert.doesNotMatch(s.text, /\bhe\b/i); }
+  D.S.over = null; D.S.goal = { id: 'letter', done: true, who: id }; end(D, 'bluff', { port: 'x', gate: 'dragan' }); assert.match(endingText(D)[0], /already past her/); D.S.over = null; end(D, 'bluff', { port: 'x' }); assert.match(endingText(D)[0], /already past him/);
+  // The puzzle at the desk says how long you've had the card, and a voyage from before that was kept still opens.
+  S.t = 2 * 1440 + 900; for (const [t, says] of [[2 * 1440 + 600, 'since this morning'], [2 * 1440 + 800, 'already'], [1440 + 600, 'since yesterday'], [400, 'since the day before yesterday'], [undefined, 'already']]) assert.ok(telegramScene(G, t).text.includes(`in ${S.noshow.cabin} ${says}.”`), telegramScene(G, t).text);
+});
+
+test('the page at the end fits how it ended, and one of anything is one', () => {
+  const at = (goal, kind, t, o = {}) => { const G = fresh({ voyage: 'cruise', goal }); skip(G, t); G.S.stats = { met: 1, stories: 1, meals: 1, close: 1, naps: 0, outfits: 0, cat: 0 }; const pal = Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid); G.S.npc[pal].warm = 80; end(G, kind, { who: pal, ...o }); return G; };
+  const G0 = fresh({ voyage: 'cruise' }), end4 = last(G0) + 700, port = G0.S.days.findIndex(d => d.port && !d.last), call = port * 1440 + 700, sea = 1000 + 1440 * (port === 1 ? 2 : 1), P = G0.S.days[port].port, line = G => endingText(G).at(-1);
+  assert.match(line(at('letter', 'card', end4, { port: HOME_PORT })), /walking down that gangway too/); assert.match(line(at('letter', 'early', call, { port: P })), /still aboard/); assert.match(line(at('letter', 'again', end4)), /went ashore today/); assert.match(line(at('letter', 'paid', sea)), /You’ve a ticket now|you’ve a ticket now/);
+  let G = at('ring', 'card', end4, { port: HOME_PORT }); assert.match(line(G), /never found out/); G.S.goal.found = 1; assert.match(line(G), /know who has it/);
+  G = at('passage', 'paid', sea); let h = endSheet(G); assert.match(h, /AT SEA<br>DAY/); assert.match(h, /Paid for, and staying aboard</); assert.match(shareText(G), /paid my fare on day \d/); G = at('passage', 'paid', call); assert.ok(endSheet(G).includes(P.toUpperCase())); assert.ok(shareText(G).includes(`at ${P}.`)); assert.match(endSheet(at('passage', 'paid', end4)), /free to go/);
+  assert.match(endSheet(at('passage', 'caught', sea)), /AT SEA<br>/); for (const s of ['1</b>person met', '1</b>friend made', '1</b>story told', '1</b>meal you', '1</b>close call<']) assert.ok(h.includes(s), s); assert.match(shareText(G), /1 person met, 1 story told/);
 });
 
 test('the day has one number everywhere, and the small hours belong to the night before', () => {

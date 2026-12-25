@@ -1,6 +1,7 @@
 // The inside of every room, drawn once and kept (draw.js). x0..x1 is the room, f its floor; the ceiling is f - 67.
 import { ROOMS, ROOM_LIST, STAIRS, DECKS, H, floorY } from './ship.js';
 import { INK, shade } from './figure.js';
+import { nailed } from './world.js';
 
 const W = '#fbf9fd', WOOD = '#a9683f', DARKWOOD = '#7a4632', BRASS = '#dba93a', RED = '#d8432b', TEAL = '#1f7f84';
 export function rooms(c, sky, S, night) {
@@ -40,7 +41,7 @@ export function rooms(c, sky, S, night) {
       if (r.num === 306) { R(cx + 14, f - 30, .8, 2, INK); }
     } else if (r.linen) {
       wall('#d9d0e4', '#8d7ba6'); for (let i = 0; i < 4; i++) { R(x0 + 2, f - 18 - i * 12, w - 4, 1.5, DARKWOOD); for (let k = 0; k < 4; k++) RR(x0 + 4 + k * 9.6, f - 26 - i * 12, 8.4, 7.4, 2, ['#fff', '#f3d6cf', '#fff', '#d3e6e4'][(i + k) % 4]); }
-      if (id === 'linen3') { R(x1 - 6, f - 40, 1, 3, INK); if (!S.flags.passkey) { C(x1 - 5.5, f - 35, 1.8, BRASS); R(x1 - 6, f - 34, 1.2, 6, BRASS); } }
+      if (id === 'linen3') { R(x1 - 6, f - 40, 1, 3, INK); if (nailed(S)) { C(x1 - 5.5, f - 35, 1.8, BRASS); R(x1 - 6, f - 34, 1.2, 6, BRASS); } }
     } else if (r.bunk) {
       wall(r.d === 2 ? '#a8bdc9' : '#b3bfae', '#5a5f70'); if (r.d === 2) port(cx + 6, f - 46, 5.4); else Ln('#8d9a8c', 3, [x0, top + 7], [x1, top + 7]);
       for (const y of [f - 9, f - 33]) { RR(x0 + 6, y - 7, 42, 5, 2, W); RR(x0 + 18, y - 8, 30, 5, 2, r.d === 2 ? '#2f3a56' : '#8a5a3a'); } R(x0 + 5, f - 48, 2, 40, INK); R(x0 + 48, f - 48, 2, 40, INK); Ln(INK, 1, [x0 + 52, f - 9], [x0 + 52, f - 36]); 
