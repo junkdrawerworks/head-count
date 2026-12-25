@@ -374,13 +374,11 @@ function next(G) {
   return { by: own?.later, till: first ? `about ${at5(own.later)}` : meals, why: own?.why || standing(G) };
 }
 // Waiting, somewhere it does you no harm: not where only the crew go, and with no card, not where there's anybody to see you.
-// Once you've done what you came for and she's in port, near the Lobby, so that you can still walk off.
 function idle(G, till, why, by = Infinity) {
-  const S = G.S, me = S.me, set = `You’re set until ${till}.`, home = !!S.sofa && ROOMS[me.room]?.num === S.sofa.cabin, hides = !S.id && pax(S), off = !today(S).last && docked(S) && goalDone(S) && S.goal.id !== 'passage', find = finding(S), mid = find ? 'casino' : ''; let s;
+  const S = G.S, me = S.me, set = `You’re set until ${till}.`, home = !!S.sofa && ROOMS[me.room]?.num === S.sofa.cabin, hides = !S.id && pax(S), find = finding(S), mid = find ? 'casino' : ''; let s;
   // An early night, but not while there's somebody still to find: they'll be up and about, and you'd miss them. For the same
   // reason you wait near the Casino, in the middle of everything.
   if (!find && me.rest < 45 && me.food >= 45 && !(by < wakesAt(G)) && !(S.table === dayOf(S) && hour(S) < 20.2) && (s = bed(G, `Sleep is getting low, and there’s nothing else you need to do${S.goal.id === 'log' && !goalDone(S) ? ' just now' : ''}.`, 1))) return s;
-  if (hides && off && (!me.room || (me.hidden ? apart(me.room, 'lobby') > NEAR : watchers(G).length || ROOMS[me.room].hide)) && (s = hideSpot(G, { by: 'lobby', why: 'You have what you came for. Stay near the Lobby: if they leave the gangway with nobody on it, you can walk off.' })) && apart(s.room, 'lobby') <= NEAR) return { ...s, stop: me.hidden ? 'you can wait nearer the Lobby' : 'somebody can see you' };
   if (me.hidden) return wait('Stay hidden.', `${set} ${why}`);
   if (me.room && outOfPlace(S)) {
     const o = { by: mid, why: reason({ k: pax(S) ? 'zone' : 'misfit', at: me.room, out: me.out }) }; s = hides && hideSpot(G, o) || at(G, quiet(G), null, o); if (s) return s.room === me.room ? s : { ...s, do: `Leave ${the(me.room)}. ${s.do}` };

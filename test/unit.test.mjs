@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, end as end_, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route, the } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
-import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
+import { challenge, gangwayScene, onGate, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
 import { advice, guide, gate, fits, cabins, tour, onTour, stopped, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
@@ -12,7 +12,7 @@ import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
 import { deal } from '../js/rng.js';
-import { nameOf, tag, stopBusy, keepsake, nailed, awake, clock, LEVELS } from '../js/world.js';
+import { nameOf, tag, stopBusy, keepsake, nailed, awake, clock, docked, LEVELS } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
@@ -796,13 +796,23 @@ test('on the last day the box waits for a way off that works', () => {
   assert.match(now(), /Baggage Hold and press “Empty a trunk and climb in”\. It ends the voyage/); Q.count = 60; assert.doesNotMatch(now(), /trunk/);
 });
 
-test('sent down an empty gangway in the middle of a voyage, you’re there before the bosun is', () => {
+test('in port there’s somebody on the gangway from the moment she ties up until she sails, and the bosun still looks in the lifeboat', () => {
+  let looked = 0; for (const voyage of Object.keys(VOYAGES)) for (let seed = 1; seed <= (voyage === 'long' ? 3 : 5); seed++) {
+    const G = fresh({ seed, voyage }), S = G.S;
+    for (const [D, day] of S.days.entries()) if (day.port && !day.last) { skip(G, D * 1440 + 464); let boat = 0; for (; S.t < D * 1440 + 1019; skip(G, S.t + 1)) { assert.ok(!docked(S) || onGate(G), `${voyage}, seed ${seed}, day ${D + 1}: nobody on it at ${clock(S.t)}`); boat ||= S.npc.gil.room === 'boat'; } assert.equal(!!boat, !!day.boats); looked += boat; }
+    // On the last day his lunch is the one time there's nobody there.
+    skip(G, last(G) + 510); const open = []; for (; S.t < last(G) + 955; skip(G, S.t + 5)) if (!onGate(G)) open.push(S.t - last(G)); assert.ok(open[0] >= 690 && open.at(-1) <= 790 && open.length > 10, `${voyage}, seed ${seed}: ${open.map(clock)}`);
+  }
+  assert.ok(looked > 10);
+});
+
+test('sent down an empty gangway on the last day, you’re there before the bosun is', () => {
   let sent = 0, held = 0; for (let seed = 1; seed <= 14; seed++) {
-    const G = fresh({ seed, goal: 'ring' }); G.S.goal.done = true; skip(G, 1440 + 466); const then = JSON.stringify(G.S);
-    for (const later of [0, 4, 8]) for (const room of ['casino', 'library', 'lido', 'sun', 'bag']) {
-      const B = restore(JSON.parse(then)), S = B.S, run = ok => { while (ok()) { for (const id in S.npc) S.npc[id].sus = 0; tick(B, .5); B.scene = null; } }; const at = S.t + later; put(B, room); run(() => S.t < at); if (!gate(B).open) continue;
-      const s = guide(B); if (s.id === 'early') { sent++; assert.match(s.do, /“Go down the gangway”\. Then “Walk off”/); } else held++;
-      goTo(B, 'lobby'); run(() => S.me.room !== 'lobby' || S.me.wp.length); if (s.id === 'early') { run(() => S.t < at + 1); assert.ok(gate(B).open, `seed ${seed}, from the ${room} at ${at % 1440}: he was there first`); } else { const by = S.t + 4; run(() => S.t < by); assert.ok(!gate(B).open, `seed ${seed}, from the ${room} at ${at % 1440}: there was time`); }
+    const G = fresh({ seed }); skip(G, last(G) + 740); const then = JSON.stringify(G.S);
+    for (const later of [0, 10, 20, 30]) for (const room of ['casino', 'library', 'lido', 'sun', 'bag']) {
+      const B = restore(JSON.parse(then)), S = B.S, run = ok => { while (ok()) { for (const id in S.npc) S.npc[id].sus = 0; tick(B, .5); B.scene = null; } }; const at = S.t + later; put(B, room); run(() => S.t < at); if (!gate(B).open) continue; Object.assign(S.me, { food: 90, rest: 90, neat: 90 });
+      const s = guide(B); if (s.open) { sent++; assert.match(s.do, /“Go down the gangway”\. Then “Walk off”/); } else held++;
+      goTo(B, 'lobby'); run(() => S.me.room !== 'lobby' || S.me.wp.length); if (s.open) { run(() => S.t < at + 1); assert.ok(gate(B).open, `seed ${seed}, from the ${room} at ${at % 1440}: he was there first`); } else { const by = S.t + 4; run(() => S.t < by); assert.ok(!gate(B).open, `seed ${seed}, from the ${room} at ${at % 1440}: there was time`); }
     }
   }
   assert.ok(sent > 20 && held > 20, `${sent} sent, ${held} not`);
@@ -873,8 +883,8 @@ test('with nothing to do, the box says what you’re waiting for and where you s
   for (const id of [null, card]) { G = at('wardrobe'); G.S.id = id; s = says(G, /^Leave Backstage\. Go to .+ Passengers aren’t allowed backstage\.$/); assert.equal(!!id, ROOMS[s.room].zone === 'pax' && !s.act); }
   // Sleep getting low, with a bed of your own: that comes before standing about.
   G = at('library', { rest: 40 }); G.S.id = card; says(G, /^Go to cabin 301 and press “Sleep”\. Sleep is getting low/); G = at('library', { rest: 40 }); says(G, new RegExp(`^${set}`), 'no bed of your own'); G = at('library', { rest: 40 }, undefined, { goal: 'letter' }); G.S.id = card; s = guide(G); assert.deepEqual([s.id, s.act], ['idle', undefined], 'Birdie’s still about somewhere, and you’d sleep through it'); G.S.goal.done = true; assert.equal(guide(G).act, 'sleep'); assert.equal(guide(sees(at('obs'))).room, 'bag'); assert.notEqual(guide(sees(at('obs', {}, undefined, { goal: 'letter' }))).room, 'bag', 'the bottom of the ship’s no place to wait for people to turn up'); G = at('library', { rest: 40 }, 1440 + 960, { goal: 'log' }); G.S.id = card; G.S.goal.shots.control = 1; for (const id in G.S.npc) G.S.npc[id].plan = G.S.npc[id].plan.filter(p => p.room !== 'control'); s = guide(G); assert.notEqual(s.act, 'sleep', 'the Staff Captain’s in the sauna at a quarter past five');
-  // In port with what you came for, you wait where you can get to the gangway.
-  G = at('laundry', { hidden: true }, 2 * 1440 + 600, { goal: 'ring' }); G.S.goal.done = 1; G.S.npc.gil.room = 'lobby'; G.S.npc.gil.what = 'gate'; G.S.npc.gil.d = 4; s = says(G, /^Go to (Lifeboat 4|the Baggage Hold|the Linen Locker on . Deck) and press “Hide .+ You have what you came for\. Stay near the Lobby/); put(G, s.room); G.S.me.hidden = false; says(G, /^Press “Hide /); G.S.me.hidden = true; says(G, /^Stay hidden\./);
+  // In port with what you came for there's always somebody checking cards, so you wait wherever's nearest.
+  G = at('laundry', { hidden: true }, 2 * 1440 + 600, { goal: 'ring' }); G.S.goal.done = 1; Object.assign(G.S.npc.gil, { room: 'lobby', what: 'gate', d: 4 }); s = says(G, /^Stay hidden\. Press “Wait an hour”\. You’re set until /); assert.doesNotMatch(s.why, /Lobby|gangway/);
   // Why it's stopped you waiting. Whatever's been announced already isn't said twice.
   for (const [s, re] of [[{ id: 'stared', stop: 'the man with a cane is wondering about you' }, /the man with a cane is wondering about you/], [{ id: 'stared', stop: 'Passengers aren’t allowed on the Bridge.' }, /passengers aren’t allowed on the Bridge/], [{ id: 'eat', act: 'eatitem' }, /you’re getting hungry/], [{ id: 'goal' }, /there’s something for you to do/]]) assert.match(stopped(G, s), new RegExp(`^You stop waiting: ${re.source}\\.$`)); assert.equal(stopped(G, { id: 'coming' }), '');
 });

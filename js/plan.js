@@ -46,8 +46,8 @@ export function crewPlan(G, id, D) {
   const S = G.S, day = S.days[D], base = D * DAY, bed = G.P[id].bed, out = [];
   let src = CREW_DAY[id];
   const docked = day.port && !day.last;
-  if (day.port && id === 'gil') src = '4 bed;6.5 mess;7.6 lobby!gate;17.6 mess;19 obs;21 bed';
-  if (day.port && id === 'dragan') src = '4 bed;6.5 mess;7.2 security;7.9 lobby!gate2;10.6 security;12.5 mess;13.3 PATROL;15.6 lobby!gate2;17.6 mess;19.6 PATROL;22 security;23 bed';
+  if (day.port && id === 'gil') src = '4 bed;6.5 mess;7.2 lobby!gate;17.6 mess;19 obs;21 bed';      // it's twenty minutes' walk, and she ties up at quarter to eight
+  if (day.port && id === 'dragan') src = '4 bed;6.5 mess;7.2 security;7.7 lobby!gate2;10.6 security;12.5 mess;13.3 PATROL;15.6 lobby!gate2;17.6 mess;19.6 PATROL;22 security;23 bed';
   if (day.last && id === 'gil') src = '4 bed;5.5 mess;6 bag;8.2 lobby!gate;11.6 mess;12.6 lobby!gate;16 mess';
   const add = (h, room, what) => out.push({ t: base + h * 60, room, what });
   const items = src.split(';').map(s => { const [h, r] = s.split(' '); return [+h, ...r.split('!')]; });
@@ -79,8 +79,9 @@ export function crewPlan(G, id, D) {
       rooms.forEach((n, k) => add(h + .15 + k * each, cabinId(n), r === 'CLEAN' ? 'clean' : 'turn'));
     } else add(h, r, w || 'work');
   });
-  // Every other morning the bosun looks in the lifeboat, at half past eight. He's coming from the gangway, so he sets out at ten past.
-  if (id === 'gil' && day.boats) { add(8.2, 'boat', 'search'); add(8.75, 'prom', 'work'); }
+  // Every other morning the bosun looks in the lifeboat, at half past eight. He's coming from the gangway, so he sets out at ten
+  // past. In port Ms. Dragan's on it by then, and he goes back when he's done, so there's somebody checking cards until she sails.
+  if (id === 'gil' && day.boats) { add(8.2, 'boat', 'search'); add(8.75, ...(docked ? ['lobby', 'gate'] : ['prom', 'work'])); }
   if (day.drill && ['santos', 'joon', 'marisol', 'keith', 'dee', 'magnus', 'sal', 'odette', 'gil', 'vane'].includes(id)) { cut(out, base + 630, base + 665); add(10.5, chance(S, .5) ? 'prom' : 'sun', 'drill'); add(11.05, afterDrill(id, bed), 'work'); }
   if (day.last) {
     // Turnaround: from one o'clock they go through the whole ship.
