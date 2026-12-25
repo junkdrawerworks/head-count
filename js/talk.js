@@ -80,6 +80,9 @@ export function challenge(G, id, why) {
   const friend = Object.keys(S.npc).filter(f => f !== id && (S.npc[f].warm >= 45 || S.npc[f].ally) && !G.P[f].kid && !(crewMe && !G.P[f].crew)).sort((a, b) => (S.npc[b].ally ? 100 : 0) + S.npc[b].warm - (S.npc[a].ally ? 100 : 0) - S.npc[a].warm)[0];
   if (friend && !used['f' + friend]) { const q = S.npc[friend], here = q.room && q.room === me.room; roll({ t: `“I’m with ${G.P[friend].n}. Ask them.”`, s: here ? 'They’re right there' : q.ally ? 'They’ll back you up' : 'If they’re asked, they might', key: 'f' + friend }, .6 + q.warm / 300 + (q.ally ? .2 : 0) + (here ? .15 : 0), [`“Oh, you’re with ${first(G.P[friend])}! Why didn’t you say?”`], [`“${first(G.P[friend])} says they’ve no idea who you are.” It isn’t true. Or they were flustered. Either way.`], () => { q.warm = Math.max(0, q.warm - 4); }); }
   if (!S.muster && !S.flags.noRun) opts.push({ t: 'Run', s: p.sec ? 'They’ll come after you' : 'They’ll go straight to the purser', f: () => run(G, id) });
+  // At a muster, in somebody's cabin, with every line used, there'd be one answer or none. You can always say sorry, and you can always say nothing.
+  if (!opts.length) roll({ t: 'Say sorry, and keep on saying it', s: 'You’ve run out of anything better' }, .5, ['“All right. All right. Off you go.”'], ['“Sorry for what, exactly?”']);
+  if (opts.length < 2) opts.push({ t: 'Say nothing', s: p.sec ? 'They’ll draw their own conclusions' : 'They’ll take it to the purser', f: () => lose('They wait. You wait. It isn’t an answer, and they notice that.') });
   return { who: id, text: '“' + pick(S, ASK[kind] || ASK.security) + '”', opts, tense: 1, ask: 1 };
 }
 function run(G, id) {

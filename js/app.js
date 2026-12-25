@@ -119,11 +119,11 @@ const hush = () => { quiet = performance.now() + 450; early = held; }, hushed = 
 function show(name, html, itself) { if (itself) hush(); else quiet = early = 0; open = name; sheet.className = 'sheet' + (itself ? ' fresh' : ''); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
 // Closes it because something else is happening, so nothing follows from its being closed.
 function shut() { open = null; if (sheet.open) sheet.close(); }
-sheet.addEventListener('cancel', e => { if (open === 'end') e.preventDefault(); });
+sheet.addEventListener('cancel', e => { if (hushed()) e.preventDefault(); });
 sheet.addEventListener('close', () => {
   if (sheet.open) return;                                        // another one is up already
   const was = open; open = null; sheet.innerHTML = '';
-  if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away') home();
+  if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away' || was === 'end') home();      // there's no ship to go back to
 });
 sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end' && open !== 'away' && !hushed()) sheet.close(); });
 
@@ -213,7 +213,7 @@ const DO = {
     const b = s.wait ? $('wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
   },
   why: () => { tab = 'why'; show('notebook', notebook(G, tab)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
-  talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o) { play('tap'); step(o.f()); } },
+  talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
   use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') start(G, 'eatitem', +i); else change(G, +i); happened(); refresh(true); }, drop: (b, i) => { drop(G, +i); happened(); refresh(true); },
   stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },

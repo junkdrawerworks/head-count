@@ -48,6 +48,17 @@ test('changing your mind on the stairs still gets you there, on a deck, whicheve
   const G = fresh(), S = G.S; skip(G, 1440 + 700); Object.assign(S.me, { x: 820, d: 4.6, lane: 0, room: null, wp: [['d', 6]] }); Object.assign(S.npc.dragan, { x: 822, d: 4.6, lane: 0, room: null, wp: [], mode: 'approach', since: S.t, follow: 0, hold: 0, sus: 90 }); tick(G, 1); assert.equal(G.scene?.who, 'dragan'); G.scene = null; S.npc.dragan.mode = null; S.npc.dragan.hold = S.t + 30; tick(G, 2); assert.equal(S.me.d, 5);
 });
 
+test('a question always has two answers or more, whatever you’ve used up and wherever you are', () => {
+  let some = 0;
+  for (const muster of [0, 1]) for (const out of ['casual', 'steward']) for (const r of ROOM_LIST) for (const id of ['dragan', 'p4a', 'finch', 'keith']) {
+    const G = fresh(), S = G.S; Object.assign(S.me, { room: r.id, d: r.d, x: r.cx, out, wp: [], bag: [] }); if (muster) S.muster = { until: S.t + 40 };
+    const n = S.npc[id]; n.usedLine = { fresh: 1, cover: 1, lost: 1, wrong: 1 }; if (r.num) G.P[id].cabin = r.num;
+    const q = challenge(G, id, muster ? 'muster' : undefined); assert.ok(q.opts.length > 1, `${q.opts.length} at ${r.name}, ${out}, asked by ${id}${muster ? ', at a muster' : ''}`);
+    const quiet = q.opts.find(o => o.t === 'Say nothing'); if (quiet) { some++; const next = quiet.f(); assert.ok(next.opts.length); assert.ok(id === 'dragan' ? next.opts.some(o => o.t === 'Go quietly') : id === 'finch' ? S.count > 0 : n.mode === 'report', 'saying nothing got you off'); }
+  }
+  assert.ok(some > 20);
+});
+
 test('the same start and the same moves give the same voyage, and a save carries on where it left off', () => {
   const run = save => {
     let G = fresh({ goal: 'letter' });

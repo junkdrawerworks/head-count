@@ -84,9 +84,9 @@ export function herePanel(G, ui) {
 }
 
 export function scenePanel(G) {
-  const s = G.scene, p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
+  const s = G.scene, opts = s.opts.length ? s.opts : [{ t: 'Go' }], p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
   const who = p ? `<div class="who"><img alt="" src="${face(G, s.who, 186)}"><div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p></div></div>` : `<h2>The gangway</h2>`;
-  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${s.opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}"><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
+  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}"><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
 export const aimLine = G => esc(goalLine(G));

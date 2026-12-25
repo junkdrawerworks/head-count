@@ -52,7 +52,15 @@ await page.reload(); await tap('[data-do=continue]'); assert.ok(Math.abs(await S
 // The purser's page at eleven at night, and an ending: a postcard, and nothing left to carry on with.
 await page.evaluate(() => { const { G } = headcount; G.scene = null; Object.assign(G.S.me, { room: 'bag', d: 1, x: 1300, hidden: true, wp: [], asleep: null, busy: null }); for (const id in G.S.npc) Object.assign(G.S.npc[id], { mode: null, sus: 0 }); while (G.S.t % 1440 < 1378) { G.S.me.food = G.S.me.rest = 90; headcount.tick(G, 2); G.scene = null; } headcount.evidence(G, 9, 'Laundry: a jacket short.'); });
 await until(() => page.isVisible('.ledger'), 15000, 'the purser never wrote up his book'); await fits('the purser’s page'); assert.match(await page.textContent('.ledger'), /a jacket short/); await tap('.sheet .big'); assert.ok(await page.isVisible('.ledger'), 'a tap as it opened shut the purser’s page'); await settle(); await tap('.sheet .big');
-await tap('[data-do=menu]'); await tap('[data-do=giveup]'); await tap('[data-do=giveup]'); await until(() => page.isVisible('.post'), 5000, 'no ending'); await fits('the ending'); await settle(); await tap('.sheet [data-do=home]');
+await tap('[data-do=menu]'); await tap('[data-do=giveup]'); await tap('[data-do=giveup]'); await until(() => page.isVisible('.post'), 5000, 'no ending'); await fits('the ending'); await settle();
+// The postmark is part of the postcard: it's clear of the words, and goes up with them.
+for (const [width, height] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
+  await page.setViewportSize({ width, height }); const m = await page.evaluate(() => { const at = q => document.querySelector(q).getBoundingClientRect(), body = document.querySelector('.sheet .body'), s = at('.stamp'), a = s.top - at('.post h2').top, r = document.createRange(); let over = 0; for (const q of ['.post h2', '.post .got']) { r.selectNodeContents(document.querySelector(q)); for (const l of r.getClientRects()) if (l.right > s.left + 4 && l.bottom > s.top + 4 && l.top < s.bottom - 4) over++; } body.scrollTop = 60; const moved = body.scrollTop; const b = at('.stamp').top - at('.post h2').top; body.scrollTop = 0; return { over, stays: Math.abs(a - b) < 1, moved }; });
+  assert.deepEqual([m.over, m.stays], [0, true], `the postmark at ${width} by ${height}`); if (height < 400) assert.ok(m.moved > 0, 'nothing to scroll');
+}
+await page.setViewportSize({ width: 390, height: 844 });
+// Escape puts the postcard away, and there's no ship behind it: it's the front page, whichever way you leave.
+await page.keyboard.press('Escape'); await until(() => page.isVisible('#title [data-do=new]'), 1000, 'Escape on the ending didn’t reach the front page'); assert.equal(await page.isVisible('[data-do=continue]'), false); await sail(page, { goal: 'passage' }); await page.evaluate(() => headcount.end(headcount.G, 'caught')); await until(() => page.isVisible('.post'), 5000, 'no second ending'); await settle(); await tap('.sheet [data-do=home]');
 assert.equal(await page.isVisible('[data-do=continue]'), false, 'a finished voyage was still there'); await tap('.gates [data-do=album]'); assert.equal(await page.locator('.cards li:not(.un)').count(), 1); await fits('the postcards');
 
 // The yellow box: it takes you to the room it names, puts the button first and rings it, and leaves the pressing to you.
