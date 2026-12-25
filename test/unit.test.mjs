@@ -715,7 +715,8 @@ test('what a friend will do for you is in the Notebook, you’re told as they ge
     assert.doesNotMatch(says.replace(/<img[^>]*>/, ''), /\d+%|\d+ (of|out of)/);
   }
   // Somebody on your side covers for you, and only a passenger can walk you off.
-  for (const id of ids) { const G = restore(JSON.parse(kept)), S = G.S; skip(G, last(G) + 520); Object.assign(S.npc[id], { ally: 1, warm: 100, met: 1 }); S.npc[id].know.name = 1; put(G, 'lobby'); assert.match(line(G, id), /Will cover for you/); assert.equal(/walk you off/.test(line(G, id)), pax(id)); assert.equal(gangwayScene(G).opts.some(o => o.t === `Walk down with ${G.P[id].n}`), pax(id), G.P[id].n); }
+  const G1 = restore(JSON.parse(kept)); skip(G1, last(G1) + 520); const end = JSON.stringify(G1.S);
+  for (const id of ids) { const G = restore(JSON.parse(end)), S = G.S; Object.assign(S.npc[id], { ally: 1, warm: 100, met: 1 }); S.npc[id].know.name = 1; put(G, 'lobby'); assert.match(line(G, id), /Will cover for you/); assert.equal(/walk you off/.test(line(G, id)), pax(id)); assert.equal(gangwayScene(G).opts.some(o => o.t === `Walk down with ${G.P[id].n}`), pax(id), G.P[id].n); }
   // Getting there a step at a time, and back, and there again: one line for each, the first time.
   for (const id of ids) {
     const G = restore(JSON.parse(kept)), S = G.S, n = S.npc[id], p = G.P[id], got = []; S.t = 1440 + 990; S.me.neat = 40; beside(G, id);
@@ -730,4 +731,25 @@ test('what a friend will do for you is in the Notebook, you’re told as they ge
   assert.deepEqual([...seen].sort(), ['plate', 'shower', 'sofa', 'spare', 'table', 'truth']);
   // All of it at once, when you give somebody back what they'd lost: the best of it, and nothing twice.
   { const G = restore(JSON.parse(kept)), S = G.S, l = S.lost.find(l => pax(l.who)), n = beside(G, l.who, { warm: 21 }); S.t = 1440 + 990; S.me.bag = [{ k: 'lost', id: l.id, n: 'It' }]; l.got = 1; const c = talk(G, l.who).opts[0].f(); assert.match(c.good, /is a friend now\. You could tell (him|her) the truth\. (He|She) might cover for you\.$/); assert.equal(n.warm, 67); }
+});
+
+test('a conversation says what you’re after, how long they’ll stay, and whether you got it right', () => {
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S), left = c => +(c.hint.match(/They’ve time for (\d) more\./)?.[1] ?? 0), topics = c => c.opts.filter(o => o.topic), page = (G, c) => scenePanel({ ...G, scene: c });
+  let right = 0, wrong = 0; for (const id of Object.keys(G0.P)) for (const warm of [0, 45]) for (let seed = 1; seed < 9; seed++) {
+    const G = restore(JSON.parse(kept)), S = G.S, p = G.P[id], n = beside(G, id, { warm }); S.r = seed * 7919; let c = talk(G, id); assert.match(c.hint, /^Find something they like to talk about\. They’ve time for [34] more\.$/, p.n); assert.equal(left(c), warm ? 4 : 3);
+    // Any question takes one of them, and there are exactly as many as it says.
+    for (let i = left(c); i > 0; i--) {
+      assert.equal(left(c), i, c.hint); const o = i % 2 && c.opts.find(o => /Where’s home|What do you do|Heard anything/.test(o.t)) || topics(c)[seed % 3], likes = o.topic && p.t.findIndex(t => o.t === `Talk about ${TOPICS[t].toLowerCase()}`), knew = likes >= 0 && n.know['t' + likes]; G.out.length = 0; c = o.f(); const html = page(G, c), heard = G.out.some(e => e.type === 'liked');
+      if (!o.topic) { assert.ok(!c.heart && !heard && !/subject|likes/.test(c.hint)); }
+      else if (likes >= 0) { right++; assert.ok(c.heart && heard && /<svg/.test(html), 'no heart'); if (!knew) { assert.ok(c.good.startsWith(`${p.n.split(' ')[0]} `) || c.good.includes(' likes '), c.good); assert.ok(c.good.includes(` likes ${TOPICS[p.t[likes]].toLowerCase()}. That’s in your Notebook.`), c.good); assert.ok(notebook(G, 'people').includes(TOPICS[p.t[likes]].toLowerCase())); } assert.doesNotMatch(c.hint, /subject/); }
+      else { wrong++; assert.match(c.hint, /^Not their subject\./); assert.ok(!c.heart && !heard && !/<svg/.test(html)); }
+      if (/where have they put you/.test(c.text)) { assert.doesNotMatch(c.hint, /time for/); c = c.opts.at(-1).f(); }
+    }
+    assert.match(c.hint, /That’s enough for now\.$/); assert.equal(topics(c).length, 0); assert.doesNotMatch(c.hint, /hour|later|tomorrow/); c.opts.at(-1).f(); S.me.busy = null; n.sus = 0; assert.ok(left(talk(G, id)) >= 3, 'they’d go on talking if you asked them again');
+  }
+  assert.ok(right > 100 && wrong > 100, `${right}, ${wrong}`);
+  // Nobody stops to talk to a uniform. And when both their subjects are used up, it doesn't send you looking for another.
+  const G = restore(JSON.parse(kept)), S = G.S, id = pal(G), n = beside(G, id); S.me.out = 'steward'; assert.equal(talk(G, id).hint, ''); S.me.out = 'casual'; n.used = [...G.P[id].t]; assert.equal(talk(G, id).hint, 'They’ve time for 3 more.');
+  // Giving back what they'd lost is the rightest thing of all. Going into the favours and out again isn't.
+  const l = S.lost.find(l => !G.P[l.who].kid); S.t = 1440 + 990; S.me.neat = 40; beside(G, l.who, { warm: 40 }); S.me.bag = [{ k: 'lost', id: l.id, n: 'It' }]; l.got = 1; const c = talk(G, l.who).opts[0].f(); assert.ok(c.heart); assert.ok(!c.opts.find(o => o.t === 'Ask a favour').f().opts.at(-1).f().heart);
 });

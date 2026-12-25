@@ -1,7 +1,7 @@
 // Everything anyone says to you, and what you can say back.
 // A scene is { who, text, opts: [{ t, s, p, f }] }. t is what you say, s a line under it, p the odds (shown as a word),
 // and f runs when it's picked and gives the next scene, or nothing to end. good is a line under what they said, about what came
-// of it. ask says they came to you with it, so that
+// of it, hint a quieter one, and heart that you said the right thing. ask says they came to you with it, so that
 // leaving the game doesn't get you out of it: 1 for a question, or why you're caught.
 import { chance, pick, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, START_PORT } from './cast.js';
@@ -16,6 +16,7 @@ export const oddsWord = p => p >= .9 ? 'Very likely' : p >= .7 ? 'Good odds' : p
 const clamp = p => Math.max(.02, Math.min(.98, p));
 const warm = (n, d) => { n.warm = Math.max(0, Math.min(100, n.warm + d)); };
 const calm = (n, to = 0) => { n.sus = Math.min(n.sus, to); };
+const low = s => s.toLowerCase();
 const first = p => /^(Sister|Colonel|Captain|Dr\.|Old|Little|Big|Staff)/.test(p.n) ? p.n : p.n.split(' ')[0];
 // What people will do for you as they come to like you. This is the one list: the buttons in a conversation, the Notebook, and
 // what you're told on the way all read it. at is how warm they have to be, and night means it takes another night aboard.
@@ -33,11 +34,12 @@ const would = (G, id, k) => { const o = OPENS[k]; return G.S.npc[id].warm >= o.a
 const most = (G, id, over = 0) => Object.keys(OPENS).filter(k => would(G, id, k) && OPENS[k].at > over).at(-1);
 // The most they'd do for you, for the Notebook. Once they've gone ashore for good, that's only to walk you off.
 export const wouldDo = (G, id) => { const p = G.P[id], n = G.S.npc[id], k = most(G, id); return n.ally ? `Will cover for you${guest(p) ? ', and walk you off the ship' : ''}` : k && !(n.room === 'ashore' && today(G.S).last) ? OPENS[k].tab || `Would ${OPENS[k].does}` : ''; };
-// The first time somebody likes you enough for something new, you're told what. n.step is as far as you've been told.
-function grown(G, id) {
+// The first time somebody likes you enough for something new, you're told what. n.step is as far as you've been told, and
+// after means their name's just been said.
+function grown(G, id, after) {
   const n = G.S.npc[id], p = G.P[id], was = n.step || 0; if (n.ally || n.warm <= was) return ''; n.step = n.warm;
-  const k = most(G, id, was), name = first(p), word = was < FRIEND && n.warm >= FRIEND ? 'is a friend now' : was < LIKES && n.warm >= LIKES ? 'likes you now' : '', [he, him, his] = p.p === 'she' ? ['She', 'her', 'her'] : ['He', 'him', 'his'];
-  return [word && `${name} ${word}.`, k && (k === 'truth' ? `You could tell ${word ? him : name} the truth. ${he} might cover for you.` : `${word ? `${he}’d` : `${name} would`} ${OPENS[k].does.replace('their', his)}.`)].filter(Boolean).join(' ');
+  const k = most(G, id, was), name = first(p), word = was < FRIEND && n.warm >= FRIEND ? 'is a friend now' : was < LIKES && n.warm >= LIKES ? 'likes you now' : '', [he, him, his] = p.p === 'she' ? ['She', 'her', 'her'] : ['He', 'him', 'his'], known = after || word;
+  return [word && `${after ? he : name} ${word}.`, k && (k === 'truth' ? `You could tell ${known ? him : name} the truth. ${he} might cover for you.` : `${known ? `${he}’d` : `${name} would`} ${OPENS[k].does.replace('their', his)}.`)].filter(Boolean).join(' ');
 }
 // You can know who somebody is without ever having said a word to them. Working beside them counts.
 export const met = n => !!(n.met || n.worked);
@@ -197,14 +199,14 @@ export function talk(G, id) {
 }
 const leave = (G, id, c) => { const S = G.S, n = S.npc[id], m = Math.max(1, c.n * 3.5); n.hold = S.t + m; if (c.n) S.me.busy = { id: 'talked', arg: id, left: m, total: m, label: `Talking to ${first(G.P[id])}` }; };
 
-function menu(G, id, c, text, good) {
+function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
   const S = G.S, n = S.npc[id], p = G.P[id], me = S.me, opts = [], crewMe = isCrewNow(S), pr = p.p === 'she' ? 'her' : p.p === 'he' ? 'him' : 'them';
-  const again = (t, d = 1) => { c.left -= d; c.n += 1; return menu(G, id, c, t, grown(G, id)); };
+  const again = (t, d = 1, { good, ...more } = {}) => { const had = c.left > 0; c.left -= d; c.n += 1; if (more.heart) emit(G, 'liked', {}); return menu(G, id, c, t, { good: [good, grown(G, id, good)].filter(Boolean).join(' '), ran: had && c.left <= 0, ...more }); };
   // They'll want to know where you belong.
-  if (c.n === 1 && !crewMe && n.told === null && !n.ally && !p.kid && !S.id && !c.asked && chance(S, .4 + p.nosy * .5)) { c.asked = 1; return askCabin(G, id, c, text, good); }
+  if (c.n === 1 && !crewMe && n.told === null && !n.ally && !p.kid && !S.id && !c.asked && chance(S, .4 + p.nosy * .5)) { c.asked = 1; return askCabin(G, id, c, text, { good, hint, heart }); }
 
   const l = S.lost.find(l => l.who === id && l.got === 1), li = me.bag.findIndex(b => b.k === 'lost' && b.id === l?.id);
-  if (li >= 0) opts.push({ t: `“Is this yours?”`, s: `Give back: ${me.bag[li].n.toLowerCase()}`, f: () => { me.bag.splice(li, 1); l.got = 2; warm(n, 46); calm(n); emit(G, 'bag', {}); return again(pick(S, ['They don’t say thank you straight away. They have to hold it for a bit first.', '“Oh. Oh, you found it.” They’ve got hold of your sleeve.', '“I’d given it up,” they say. “I’d honestly given it up.”']), 0); } });
+  if (li >= 0) opts.push({ t: `“Is this yours?”`, s: `Give back: ${me.bag[li].n.toLowerCase()}`, f: () => { me.bag.splice(li, 1); l.got = 2; warm(n, 46); calm(n); emit(G, 'bag', {}); return again(pick(S, ['They don’t say thank you straight away. They have to hold it for a bit first.', '“Oh. Oh, you found it.” They’ve got hold of your sleeve.', '“I’d given it up,” they say. “I’d honestly given it up.”']), 0, { heart: 1 }); } });
 
   if (c.left > 0) {
     if (crewMe && !p.crew) {
@@ -216,10 +218,10 @@ function menu(G, id, c, text, good) {
       c.list = c.list && c.list.every(t => !n.used.includes(t)) && c.list.length === 3 ? c.list : shuffle(S, list);
       for (const t of c.list) {
         const i = p.t.indexOf(t), known = i >= 0 && n.know['t' + i];
-        opts.push({ t: `Talk about ${/^(The sea)$/.test(TOPICS[t]) ? 'the sea' : TOPICS[t].toLowerCase()}`, s: known ? `You know ${pr}: ${pr === 'him' ? 'he' : pr === 'her' ? 'she' : 'they'}’ll like that` : '', topic: 1, f: () => {
+        opts.push({ t: `Talk about ${low(TOPICS[t])}`, s: known ? `You know ${pr}: ${pr === 'him' ? 'he' : pr === 'her' ? 'she' : 'they'}’ll like that` : '', topic: 1, f: () => {
           n.used.push(t); c.list = null;
-          if (i >= 0) { const was = n.know['t' + i]; n.know['t' + i] = 1; warm(n, (was ? 14 : 21) - p.strict * 4); n.sus = Math.max(0, n.sus - 14); return again(was ? pick(S, ['You’re both still talking when the light’s changed.', `“${p.tale[i]}” It’s better the second time.`, 'They tell you the long version.']) : `“${p.tale[i]}”`); }
-          warm(n, 3); return again(pick(S, DULL));
+          if (i >= 0) { const was = n.know['t' + i]; n.know['t' + i] = 1; warm(n, (was ? 14 : 21) - p.strict * 4); n.sus = Math.max(0, n.sus - 14); return again(was ? pick(S, ['You’re both still talking when the light’s changed.', `“${p.tale[i]}” It’s better the second time.`, 'They tell you the long version.']) : `“${p.tale[i]}”`, 1, { heart: 1, good: was ? '' : `${first(p)} likes ${low(TOPICS[t])}. That’s in your Notebook.` }); }
+          warm(n, 3); return again(pick(S, DULL), 1, { hint: 'Not their subject.' });
         } });
       }
       if (!p.crew && !n.know.home) opts.push({ t: '“Where’s home?”', f: () => { n.know.home = 1; warm(n, 4); return again(`“${p.home}. ${pick(S, ['Have you been? No. Nobody has.', 'You’d know it if you’d been through it.', 'It’s all right. It’s home.', 'Born and stayed.'])}”`); } });
@@ -250,11 +252,13 @@ function menu(G, id, c, text, good) {
     if (would(G, id, 'spare') && n.plate !== dayOf(S)) gift(comforts, { is: 'some food', t: '“Anything going spare?”', s: 'Food, probably', f: () => { give(G, { k: 'food', n: id === 'anders' ? 'Three warm tomatoes' : id === 'winston' ? 'A bowl of club olives' : id === 'sal' ? 'A baked potato, enormous' : 'Leftovers, in foil', v: 34 }); n.plate = dayOf(S); return again('It appears from under the counter, and nobody mentions it.', 1); } });
   }
   opts.push(...favours);
-  if (comforts.length > 2) { const is = comforts.map(o => o.is), all = `${is.slice(0, -1).join(', ')} or ${is.at(-1)}`; opts.push({ t: 'Ask a favour', s: all[0].toUpperCase() + all.slice(1), f: () => ({ who: id, text: '“Go on,” they say. “What is it?”', opts: [...comforts, { t: 'Never mind', bye: 1, f: () => scene }] }) }); } else opts.push(...comforts);
+  if (comforts.length > 2) { const is = comforts.map(o => o.is), all = `${is.slice(0, -1).join(', ')} or ${is.at(-1)}`; opts.push({ t: 'Ask a favour', s: all[0].toUpperCase() + all.slice(1), f: () => ({ who: id, text: '“Go on,” they say. “What is it?”', opts: [...comforts, { t: 'Never mind', bye: 1, f: () => ({ ...scene, heart: 0 }) }] }) }); } else opts.push(...comforts);
   opts.push({ t: c.left > 0 ? 'Leave it there' : 'Let them get on', bye: 1, f: () => leave(G, id, c) });
-  const scene = { who: id, text, good, opts }; return scene;
+  // What you're trying to do, and how long they'll stay: every question takes one, whichever it is. Nobody stops for a uniform.
+  if (!crewMe || p.crew) hint = [hint, !c.n && p.t.some(t => !n.used.includes(t)) && 'Find something they like to talk about.', c.left > 0 ? `They’ve time for ${c.left} more.` : ran && 'That’s enough for now.'].filter(Boolean).join(' ');
+  const scene = { who: id, text, good, hint, heart, opts }; return scene;
 }
-function askCabin(G, id, c, text, good) {
+function askCabin(G, id, c, text, notes) {
   const S = G.S, n = S.npc[id], p = G.P[id], opts = [];
   const nums = [...new Set([S.told, 306, ...shuffle(S, CABINS.map(k => k.num)).slice(0, 4)].filter(Boolean))].slice(0, 3);
   for (const num of S.told ? nums.slice(0, 2) : nums.slice(1, 4).concat(nums[0]).slice(0, 3)) opts.push({ t: `“${num}.”`, s: theirsNow(S, num) || (S.told === num ? 'What you’ve been telling people' : S.flags.manifest ? (S.cabins[num].party?.length ? 'Somebody’s in there' : 'Nobody’s booked in there') : S.told ? 'A different story' : 'Pick one and stick to it. They compare notes'), f: () => {
@@ -264,7 +268,7 @@ function askCabin(G, id, c, text, good) {
     return menu(G, id, c, pick(S, ['“Oh, nice. Is yours damp?”', '“That’s down by the linen cupboard, isn’t it.”', '“Lovely.” They won’t remember. Or they will.']));
   } });
   opts.push({ t: '“Oh, down the end somewhere.”', s: 'Nothing to remember, but they’ll wonder a bit', f: () => { n.sus = Math.min(100, n.sus + 7 + p.nosy * 12); c.n++; return menu(G, id, c, p.nosy > .6 ? '“Which end?”' : '“They all look the same, don’t they.”'); } });
-  return { who: id, text: text + '\n“And where have they put you?”', good, opts };
+  return { who: id, text: text + '\n“And where have they put you?”', ...notes, opts };
 }
 function learnFact(G, id) {
   const S = G.S, p = G.P[id], n = S.npc[id], todo = ['home', 'job', 't0', 't1'].filter(k => !n.know[k]);

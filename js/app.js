@@ -96,7 +96,7 @@ const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9
 // Things that are only explained the first time they happen to you, ever. prefs.seen remembers which.
 const once = (k, text, tone) => { if (prefs.seen[k]) return; prefs.seen[k] = 1; keep(); feedLine(text, tone, 0, true); };
 function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
-const HEAR = { hid: 'hide', ate: 'eat', washed: 'water', changed: 'cloth', horn: 'horn', bells: 'bells', dark: 'dark', purr: 'purr', goal: 'goal', ally: 'good', id: 'good' };
+const HEAR = { hid: 'hide', ate: 'eat', washed: 'water', changed: 'cloth', horn: 'horn', bells: 'bells', dark: 'dark', purr: 'purr', goal: 'goal', ally: 'good', id: 'good', liked: 'good' };
 const NIGHTS = ['', 'One night', 'Two nights', 'Three nights', 'Four nights', 'Five nights', 'Six nights'];
 function happened() {
   const S = G.S, all = G.out.splice(0), tune = all.some(e => e.type === 'goal'), hear = k => { if (!tune || k === 'goal') play(k); };      // nothing plays over the tune you've waited for
