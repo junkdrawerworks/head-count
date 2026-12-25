@@ -33,7 +33,9 @@ function pickOpt(G, R, style) {
   const known = opts.find(o => /You know/.test(o.s || ''));
   if (S.goal.id === 'letter' && !S.goal.done && f(/this is for you/)) { const k = S.npc[G.scene.who].know, p = G.P[G.scene.who]; const t = p.t.map((t, i) => k['t' + i] ? t : 0); if (k.home && S.goal.clues[2].includes(p.home) || k.job && S.goal.clues[1].includes(p.jc)) return f(/this is for you/); }
   if (S.told && f(new RegExp(`^“${S.told}`))) return f(new RegExp(`^“${S.told}`));
-  return f(/Is this yours/) || f(/truth/) || (S.me.neat < 60 && f(/shower/)) || (S.me.bag.length < 5 && (f(/from the buffet/) || f(/going spare/))) || f(/at your table/) || f(/sofa/) || f(/your key card\?/) || known || (R() < .35 && f(/Heard anything/)) || f(/Where’s home/) || f(/What do you do/) || opts.find(o => o.topic) || f(/^“\d/) || f(/Heard anything/) || opts[opts.length - 1];
+  // More than two comforts are behind one button, which says what's in there.
+  const more = f(/^Ask a favour$/), within = re => more && re.test(more.s) && more;
+  return f(/Is this yours/) || f(/truth/) || (S.me.neat < 60 && (f(/shower/) || within(/shower/))) || (S.me.bag.length < 5 && (f(/from the buffet/) || f(/going spare/) || within(/plate/))) || f(/at your table/) || f(/sofa/) || within(/dinner|sofa/) || f(/your key card\?/) || known || (R() < .35 && f(/Heard anything/)) || f(/Where’s home/) || f(/What do you do/) || opts.find(o => o.topic) || f(/^“\d/) || f(/Heard anything/) || opts[opts.length - 1];
 }
 
 const go = (G, id) => { if (G.S.me.room === id) return false; if (G.S.me.goal !== id || !G.S.me.wp.length) { G.stuck = (G.S.me.at === id ? (G.stuck || 0) + 1 : 0); if (G.stuck > 1) { G.avoid = { ...(G.avoid || {}), [id]: G.S.t + 120 }; G.stuck = 0; return false; } goTo(G, id); } tick(G, .5); return true; };

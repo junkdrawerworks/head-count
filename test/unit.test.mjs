@@ -654,3 +654,29 @@ test('starving, with nothing on, the box finds the nearest tray and names a butt
   S.t = 1440 + 1425; const s = guide(G); assert.equal(s.act, 'tray', s.do); assert.match(s.do, /Go to cabin 309 and press “Take what’s left on the tray”\. It’s outside the door/);
   Object.assign(S.me, { room: null, at: 'c309', d: ROOMS.c309.d, x: ROOMS.c309.cx, wp: [] }); const now = guide(G); assert.ok(actsHere(G).some(a => a.id === now.act && a.arg === now.arg), now.do); assert.match(herePanel(G, {}), /class="act next"[^>]*><span>Take what’s left/);
 });
+
+// Everything you could ask somebody for in this conversation, opening “Ask a favour” if the comforts are in there.
+const asks = c => { const b = c.opts.find(o => o.t === 'Ask a favour'); return b ? [...c.opts, ...b.f().opts] : c.opts; };
+const beside = (G, id, o = {}) => { put(G, 'library'); Object.assign(G.S.me, { hidden: false }); Object.assign(G.S.npc[id], { room: 'library', d: G.S.me.d, x: G.S.me.x + 20, wp: [], mode: null, sus: 0, told: 'vague', what: 'sit', pose: 'sit', ...o }); return G.S.npc[id]; };
+const pal = G => Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid && id !== G.S.goal.who);
+const FAVOURS = { ring: /bought a ring from my/, truth: /^Tell them the truth/, card: /borrow your key card/, passkey: /I need a key/, plate: /something from the buffet/, table: /at your table tonight/, shower: /use your shower/, sofa: /slept on your sofa/, spare: /going spare/ };
+
+test('a friend never offers you less for liking you more: every favour you’ve earned can be asked for, all day, tidy or not', () => {
+  let most = 0, folded = 0;
+  for (const goal of ['ring', 'passage']) for (const who of ['pal', 'winston', 'joon']) {
+    const G0 = fresh({ goal, voyage: 'cruise' }); skip(G0, 1440 + 480); const kept = JSON.stringify(G0.S);
+    for (let h = 8; h <= 22; h += .5) for (const neat of [95, 40]) for (const [warm, ally] of [[20, 0], [36, 0], [42, 0], [50, 0], [60, 0], [72, 0], [100, 1]]) {
+      const G = restore(JSON.parse(kept)), S = G.S, id = who === 'pal' ? goal === 'ring' ? S.goal.who : pal(G) : who; S.t = 1440 + h * 60; S.me.neat = neat; S.me.bag = []; beside(G, id, { warm, ally });
+      const pax = who === 'pal', want = { ring: pax && goal === 'ring' && warm >= 40, truth: !ally && warm >= 66, card: pax && ally, passkey: who === 'joon' && ally, plate: pax && warm >= 34 && MEALS.some(([, a, b]) => h >= a && h < b), table: pax && warm >= 40 && h > 9 && h < 19, shower: pax && warm >= 46 && neat < 72, sofa: pax && warm >= 58 && h > 15, spare: who === 'winston' && warm >= 40 };
+      const c = talk(G, id), was = JSON.stringify(S), can = asks(c).map(o => o.t), at = `${who} at ${h}, ${warm}${ally ? ', on your side' : ''}, neat ${neat}`;
+      for (const [k, re] of Object.entries(FAVOURS)) assert.equal(can.some(t => re.test(t)), !!want[k], `${k}: ${at}`);
+      // What gets you off the ship, or what you came for, is on the first page and ahead of the comforts. More than two of those are behind one button.
+      const top = c.opts.map(o => o.t), n = ['plate', 'table', 'shower', 'sofa', 'spare'].filter(k => want[k]).length, at1 = k => top.findIndex(t => FAVOURS[k].test(t)), soft = top.findIndex(t => t === 'Ask a favour' || /buffet|your table|shower|sofa|going spare/.test(t));
+      for (const k of ['ring', 'truth', 'card', 'passkey']) if (want[k]) assert.ok(at1(k) >= 0 && (soft < 0 || at1(k) < soft), `${k} is out of sight: ${at}`);
+      assert.equal(top.includes('Ask a favour'), n > 2, at); most = Math.max(most, n); if (n <= 2) continue; folded++;
+      // Looking, and thinking better of it, costs nothing and leaves you where you were.
+      const list = c.opts.find(o => o.t === 'Ask a favour').f(); assert.equal(list.opts.length, n + 1); const back = list.opts.at(-1); assert.equal(back.t, 'Never mind'); assert.deepEqual(back.f().opts.map(o => o.t), top); assert.equal(JSON.stringify(S), was, 'it cost you something');
+    }
+  }
+  assert.ok(most === 4 && folded > 50, `${most}, ${folded}`);
+});
