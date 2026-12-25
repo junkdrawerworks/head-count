@@ -8,7 +8,7 @@ import { ROOMS, cabinId, route, lengthOf, zoneAt, the } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, pastBosun, OFF, PORTER } from './goals.js';
-import { gangwayScene, canTalk, met, OPENS } from './talk.js';
+import { gangwayScene, canTalk, met, pleased, OPENS, LIKES, FRIEND } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
 import { reason } from './noticed.js';
 
@@ -230,17 +230,34 @@ function meet(G, why) {
   const n = r => inside(G, r).filter(id => unmet(G, id) && !chatted(G, id)).length, r = CHAT.filter(r => r !== me.room && !wary(G, r) && !(r === 'theatre' && hour(S) >= 20.5 && hour(S) < 22)).sort((a, b) => n(b) - n(a) || walk(G, a) - walk(G, b))[0], k = inside(G, r).filter(id => unmet(G, id) && !met(S.npc[id])).length;
   return n(r) ? { room: r, some: 1, do: `Go to ${the(r)}. ${k > 1 ? `There are ${k} people` : 'There’s somebody'} there you ${k ? 'haven’t met' : 'don’t know much about'}.`, why } : null;
 }
+// Passengers who'd walk you off, and whether it's still worth making more of them.
+const pals = G => Object.keys(G.S.npc).filter(id => { const n = G.S.npc[id], p = G.P[id]; return !p.crew && !p.kid && (n.ally || n.warm >= FRIEND); }).length;
+const company = G => G.S.stats.met < 12 && pals(G) < 3;
+// Why bother with them. You're told what a friend does for you until you've talked to somebody, and after that how you stand.
+function because(G) {
+  const S = G.S, k = pals(G); if (today(S).last) return arm(S);
+  if (!S.stats.met) return 'Friends bring you food, lend you a sofa and vouch for you.';
+  return k ? `You have ${k > 1 ? 'two friends' : 'a friend'} to walk you off.` : S.id || has(S, 'card') ? 'One friend is enough to walk you off if the card fails.' : 'You’ve no way past the bosun yet. A friend can walk you off.';
+}
 // What a friend's for on the last morning.
 const arm = S => `A friend can walk you down the gangway. It ${hour(S) < OFF.gangway[0] ? 'opens at 8:30' : 'closes at 16:00'}.`;
-// Something you know they like, and haven't talked to them about today.
+// Something you know they like, and haven't talked to them about today. More: they like you, and there's something else they
+// like that you haven't found.
 const likes = (G, id) => { const n = G.S.npc[id]; return G.P[id].t.find((t, i) => n.know['t' + i] && !n.used.includes(t)); };
-// Somebody whose subject you know, in a room you can walk into.
+const more = (G, id) => { const n = G.S.npc[id]; return n.warm >= 30 && n.warm < FRIEND && G.P[id].t.some((t, i) => !n.know['t' + i] && !n.used.includes(t)); };
+// How far off a friend they are, counting only what's certain: the least that talking about something they like can do.
+function nearly(G, id, topic) {
+  const n = G.S.npc[id], p = G.P[id], k = Math.ceil((FRIEND - n.warm) / pleased(p, true)), she = p.p === 'she' ? 'she' : 'he'; if (k < 1 || k > 2 && today(G.S).last) return '';      // too late for that many
+  return `${n.warm >= LIKES ? `${cap(whom(G, id))} likes you. ` : ''}${['One more talk', 'Two more talks', 'Three more talks', 'Four more talks', 'Five more talks'][k - 1] || 'A few more talks'} about ${k > 1 ? `things ${she} likes` : topic || `something ${she} likes`} and ${she}’s a friend.`;
+}
+// Somebody to go back to, in a room you can walk into: you know what they like, or they like you already.
 function friend(G) {
   const S = G.S, me = S.me; if (!pax(S)) return null;
-  const all = Object.keys(S.npc).filter(id => { const n = S.npc[id], p = G.P[id]; return !p.crew && !p.kid && !n.ally && !n.mode && n.sus < 40 && up(G, id) && CHAT.includes(n.room) && !chatted(G, id) && likes(G, id) && (n.room === me.room ? canTalk(G, id) : !wary(G, n.room)); }), id = kept(G, all) || all.sort((a, b) => (S.npc[b].room === me.room) - (S.npc[a].room === me.room) || S.npc[b].warm - S.npc[a].warm || walk(G, S.npc[a].room) - walk(G, S.npc[b].room))[0];
+  const all = Object.keys(S.npc).filter(id => { const n = S.npc[id], p = G.P[id]; return !p.crew && !p.kid && !n.ally && !n.mode && n.sus < 40 && up(G, id) && CHAT.includes(n.room) && !chatted(G, id) && (likes(G, id) || more(G, id)) && (n.room === me.room ? canTalk(G, id) : !wary(G, n.room)); }), id = kept(G, all) || all.sort((a, b) => (S.npc[b].room === me.room) - (S.npc[a].room === me.room) || S.npc[b].warm - S.npc[a].warm || walk(G, S.npc[a].room) - walk(G, S.npc[b].room))[0];
   if (!id) return null;
-  const n = S.npc[id], here = n.room === me.room, tell = n.warm >= OPENS.truth.at, topic = low(TOPICS[likes(G, id)]);
-  return { who: id, room: here ? undefined : n.room, do: `${here ? 'Tap' : `Go to ${the(n.room)}, tap`} ${whom(G, id)} and press “Talk about ${topic}”.`, why: today(S).last ? `${tell ? 'They like you enough to be told the truth. ' : ''}${arm(S)}` : tell ? 'They like you enough to be told the truth, and somebody who knows will walk you off on the last day.' : 'You know they like it. Friends bring you food, lend you a sofa and vouch for you.' };
+  const n = S.npc[id], here = n.room === me.room, tell = n.warm >= OPENS.truth.at, t = likes(G, id), topic = t && low(TOPICS[t]), last = today(S).last;
+  return { who: id, room: here ? undefined : n.room, do: `${here ? 'Tap' : `Go to ${the(n.room)}, tap`} ${whom(G, id)} and ${topic ? `press “Talk about ${topic}”` : `talk. Try “Talk about…” until you find what else ${G.P[id].p === 'she' ? 'she' : 'he'} likes`}.`,
+    why: tell ? last ? `They like you enough to be told the truth. ${arm(S)}` : 'They like you enough to be told the truth, and somebody who knows will walk you off on the last day.' : [nearly(G, id, topic), last && arm(S)].filter(Boolean).join(' ') || because(G) };
 }
 
 // ---------- what you came for ----------
@@ -423,8 +440,9 @@ function plan(G) {
   if (!day.last && (s = papers(G))) return step('papers', s);
   if (t) return step('trunk', t);
   if (h > 7 && h < 22.3 && !(day.last && bestGate(G) >= .6)) {      // on the last morning, not if you've something to show the bosun
-    const close = Object.values(S.npc).filter(n => n.ally || n.warm >= 60).length, more = S.stats.met < 12 && close < 3; if (close < 2 && !(more && kept(G, strangers(G))) && (s = friend(G))) return step('friend', s);
-    if (more && (s = meet(G, day.last ? arm(S) : 'Friends bring you food, lend you a sofa and vouch for you.'))) return step('meet', s);
+    // Back to somebody who likes you before anybody new, but not while you're standing beside somebody it's just sent you to.
+    if (pals(G) < 2 && !(company(G) && kept(G, strangers(G))) && (s = friend(G))) return step('friend', s);
+    if (company(G) && (s = meet(G, because(G)))) return step('meet', s);
   }
   if (day.last && h >= 7) return step('off', bestGate(G) < .6 ? waitHidden(G, nothing(G)) : me.room === 'lobby' ? wait('', 'The gangway opens at 8:30.') : at(G, 'lobby', null, { then: 'The gangway opens at 8:30.', why: 'She sails at 16:00, and you want to be off her by then.' }));
   const then = next(G); return step('idle', idle(G, then.till, then.why, then.by));

@@ -21,6 +21,8 @@ const first = p => /^(Sister|Colonel|Captain|Dr\.|Old|Little|Big|Staff)/.test(p.
 // What people will do for you as they come to like you. This is the one list: the buttons in a conversation, the Notebook, and
 // what you're told on the way all read it. at is how warm they have to be, and night means it takes another night aboard.
 export const LIKES = 34, FRIEND = 60;
+// How much more somebody likes you for talking about one of their subjects: less if you knew it already, or they're strict.
+export const pleased = (p, known) => (known ? 14 : 21) - p.strict * 4;
 const guest = p => !p.crew && !p.kid;
 export const OPENS = {
   plate: { at: LIKES, who: guest, does: 'bring you a plate from the buffet', tab: 'Would bring you a plate, when there’s food out' },
@@ -227,7 +229,7 @@ function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
         const i = p.t.indexOf(t), known = i >= 0 && n.know['t' + i];
         opts.push({ t: `Talk about ${low(TOPICS[t])}`, s: known ? `You know ${pr}: ${pr === 'him' ? 'he' : pr === 'her' ? 'she' : 'they'}’ll like that` : '', topic: 1, f: () => {
           n.used.push(t); c.list = null;
-          if (i >= 0) { const was = n.know['t' + i]; n.know['t' + i] = 1; warm(n, (was ? 14 : 21) - p.strict * 4); n.sus = Math.max(0, n.sus - 14); return again(was ? pick(S, ['You’re both still talking when the light’s changed.', `“${p.tale[i]}” It’s better the second time.`, 'They tell you the long version.']) : `“${p.tale[i]}”`, 1, { heart: 1, good: was ? '' : `${first(p)} likes ${low(TOPICS[t])}. That’s in your Notebook.` }); }
+          if (i >= 0) { const was = n.know['t' + i]; n.know['t' + i] = 1; warm(n, pleased(p, was)); n.sus = Math.max(0, n.sus - 14); return again(was ? pick(S, ['You’re both still talking when the light’s changed.', `“${p.tale[i]}” It’s better the second time.`, 'They tell you the long version.']) : `“${p.tale[i]}”`, 1, { heart: 1, good: was ? '' : `${first(p)} likes ${low(TOPICS[t])}. That’s in your Notebook.` }); }
           warm(n, 3); return again(deal(S, 'dull', DULL), 1, { hint: 'Not their subject.' });
         } });
       }

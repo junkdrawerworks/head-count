@@ -468,6 +468,23 @@ test('the box keeps to one thing while you walk to it, and looking at it changes
   while (G.S.me.wp.length) tick(G, .5); assert.match(guide(G).do, /^Press “Have lunch”/);
 });
 
+test('the box says what friends are for once, and after that how close you are to one', () => {
+  const WHAT = /Friends bring you food, lend you a sofa/;
+  // One more talk means one more, and two more means one isn't enough. Strict people take longer.
+  const G = fresh({ voyage: 'cruise', seed: 9 }), S = G.S, says = () => { G.hint = null; return guide(G); }; skip(G, 1440 + 700); S.id = { n: 'x', cabin: 301 }; for (const id in S.npc) Object.assign(S.npc[id], { sus: 0, mode: null, know: {}, room: 'dining', d: 4 });
+  const one = pal(G), p = G.P[one], she = p.p; let named = 0; for (const strict of [0, .5, 1]) for (let warm = 5; warm < 60; warm += 5) {
+    p.strict = strict; const n = beside(G, one, { warm, met: 1, spoke: 0, used: [], know: { name: 1, home: 1, job: 1, t0: 1, t1: 1 } }), s = says(), m = s.why.match(/(One more|Two more|Three more|Four more|Five more|A few more) talks? about (.+) and (she|he)’s a friend\.$/);
+    assert.equal(s.id, 'friend'); assert.ok(m, s.why); assert.equal(m[3], she); assert.equal(/ likes you\. /.test(s.why), warm >= 34, s.why); let k = 0; while (n.warm < 60) { Object.assign(n, { used: [], told: 'vague', sus: 0 }); talk(G, one).opts.find(o => /^You know/.test(o.s || '')).f(); k++; } S.me.busy = null;
+    if (m[1] !== 'A few more') assert.equal(k, ['One more', 'Two more', 'Three more', 'Four more', 'Five more'].indexOf(m[1]) + 1, `${s.why} It took ${k}`); if (k === 1) { named++; assert.ok(s.do.includes(`“Talk about ${m[2]}”`), `${s.do} ${s.why}`); } }
+  assert.ok(named > 3);
+  // Somebody who likes you comes before a stranger, even if you've still to find what else they like.
+  Object.assign(p, { strict: 0 }); beside(G, one, { warm: 31, met: 1, spoke: 0, used: [p.t[0]], know: { name: 1, home: 1, t0: 1 } }); const other = Object.keys(S.npc).find(id => id !== one && !G.P[id].crew && !G.P[id].kid && id !== S.goal.who), s = says(); Object.assign(S.npc[other], { room: 'library', d: S.me.d, x: S.me.x + 2, what: 'sit' });
+  assert.equal(s.who, one); assert.match(s.do, /and talk\. Try “Talk about…” until you find what else (she|he) likes\.$/); G.named = null; assert.equal(says().who, one);
+  // Nobody to go back to: what a friend's for, until you've talked to somebody, and then where you stand.
+  Object.assign(S.npc[one], { room: 'dining', d: 4 }); S.stats.met = 0; assert.match(says().why, WHAT); S.stats.met = 1; assert.equal(says().why, 'One friend is enough to walk you off if the card fails.'); S.id = null; Object.assign(S.flags, { wire: 1, joined: 1 }); assert.match(says().why, /^You’ve no way past the bosun yet\. A friend can walk you off\.$/); S.npc[one].warm = 60; assert.equal(says().why, 'You have a friend to walk you off.');
+  for (let i = 1; i <= 3; i++) { let was = '', told = 0, all = 0; play({ seed: i * 13 + 7, voyage: 'cruise', goal: 'passage', style: 'box', check(G) { if (G.S.over || G.scene || G.S.me.busy || G.S.me.asleep) return; const s = guide(G); if (s.do === was) return; was = s.do; if (['meet', 'friend'].includes(s.id)) all++; if (WHAT.test(s.why)) told++; } }); assert.ok(told < 6 && all > told * 2, `${told} of ${all}`); }
+});
+
 test('stand still and the box keeps to the person it’s named, until you’ve talked or they can’t be', () => {
   let long = 0;
   for (const [seed, goal, t, room] of [[3, 'passage', 2 * 1440 + 1275, 'casino'], [4, 'letter', 1440 + 1275, 'casino'], [5, 'ring', 1440 + 640, 'library'], [6, 'passage', 1440 + 700, 'lido'], [7, 'letter', 2 * 1440 + 620, 'sun'], [8, 'passage', 1440 + 1290, 'obs']]) {
@@ -755,6 +772,8 @@ test('on the last morning, with a card, it’s the gangway from seven until it o
     }
   }
   assert.ok(mins.off > 1000 && mins.friend > 100 && mins.meet > 0, JSON.stringify(mins));
+  // One who's nearly a friend is worth hearing about, even now.
+  const G = fresh({ voyage: 'cruise' }), id = pal(G); skip(G, last(G) + 425); for (const k in G.S.npc) Object.assign(G.S.npc[k], { sus: 0, mode: null, room: 'dining', d: 4 }); beside(G, id, { warm: 48, met: 1, spoke: 0, used: [], know: { name: 1, home: 1, t0: 1 } }); Object.assign(G.S.me, { food: 90, rest: 90, neat: 90 }); assert.match(guide(G).why, / likes you\. One more talk about .+ and (she|he)’s a friend\. A friend can walk you down the gangway\. It opens at 8:30\.$/);
 });
 
 test('when a room turns on you the box says so before anything else: where to leave, where to go, and why', () => {
