@@ -1,6 +1,6 @@
 // Simulated players. `node test/bots.mjs 200` prints how a few hundred voyages went, for tuning.
 // The unit tests borrow play() to check that nothing breaks however you play.
-import { newGame, tick, goTo, hour, today, docked, dayOf, level, inside, watchers, awake, VOYAGES } from '../js/world.js';
+import { newGame, tick, wake, goTo, hour, today, docked, dayOf, level, inside, watchers, awake, VOYAGES } from '../js/world.js';
 import { actsHere, start, change, drop } from '../js/acts.js';
 import { talk, canTalk } from '../js/talk.js';
 import { ROOMS, ROOM_LIST, CABINS } from '../js/ship.js';
@@ -114,6 +114,7 @@ function boxBot(G, R, log) {
   if (s.who && canTalk(G, s.who)) { G.turns = 0; G.sent = s; G.scene = talk(G, s.who); return; }
   if (s.use !== undefined) { change(G, s.use); return tick(G, .5); }
   if (s.act === 'eatitem') return start(G, 'eatitem', s.arg);
+  if (/^Press the ×/.test(s.do)) { drop(G, me.bag.findIndex(b => b.k !== 'letter' && b.k !== 'idcard')); return tick(G, .5); }
   if (s.tab === 'why') return searcher(G);
   if (s.tab) return reader(G);
   if (s.room && !on) { if (me.goal !== s.room || !me.wp.length) { goTo(G, s.room); G.sent = s; } return tick(G, .5); }
@@ -147,22 +148,25 @@ function searcher(G) {
 function boxOpt(G) {
   const { tense, who } = G.scene, opts = G.scene.opts.filter(o => !o.off), S = G.S, f = re => opts.find(o => re.test(o.t));
   G.turns = (G.turns || 0) + 1;
-  if (f(/^Not yet$/)) return opts.filter(o => o.t !== 'Not yet').sort((a, b) => best(b) - best(a))[0] || opts[0];
+  if (S.aim === 'borrowed' && f(/borrow your key card/)) return f(/borrow your key card/);
+  if (f(/^Not yet$/)) return opts.find(o => o.kind && o.kind === S.aim) || opts.filter(o => o.t !== 'Not yet').sort((a, b) => best(b) - best(a))[0] || opts[0];
   const named = opts.find(o => NAME.test(o.s || '')); if (named) return named;
   if (f(/this is for you/) && fits(G).includes(who)) return f(/this is for you/);
   if (tense || opts.some(o => o.p && !/truth|ring from/.test(o.t))) return opts.filter(o => !/truth|ring from my/.test(o.t) || o.p > .8).sort((a, b) => best(b) - best(a))[0];
   if (S.told && f(new RegExp(`^“${S.told}`))) return f(new RegExp(`^“${S.told}`));
-  return f(/^“\d/) || f(/Is this yours/) || opts.find(o => /truth/.test(o.t) && o.p > .8) || opts.find(o => /^You know/.test(o.s || '')) || f(/Where’s home/) || S.goal.id === 'letter' && !goalDone(S) && f(/What do you do/) || opts.find(o => o.topic) || opts.find(o => o.bye) || opts[opts.length - 1];
+  return f(/^“\d/) || f(/Is this yours/) || opts.find(o => /truth/.test(o.t) && o.p > (['family', 'borrowed'].includes(S.aim) ? .69 : .8)) || opts.find(o => /^You know/.test(o.s || '')) || f(/Where’s home/) || S.goal.id === 'letter' && !goalDone(S) && f(/What do you do/) || opts.find(o => o.topic) || opts.find(o => o.bye) || opts[opts.length - 1];
 }
 
-export function play({ seed, voyage, goal, style, max = 15000, check }) {
+// aim is the way off you've said you're going for. Two of them take something you'd have had to find out or be offered first.
+export function play({ seed, voyage, goal, style, max = 15000, check, aim }) {
   const G = newGame({ seed, voyage, goal }), R = rng(seed * 77 + 5), log = { ch: 0, scenes: 0, found: 0, muster: 0, ids: 0, chase: 0, wins: 0, steps: 0, arrived: 0, misses: [] };
-  let wasM = 0, wasC = 0, lastT = 0, still = 0;
+  let wasM = 0, wasC = 0, lastT = 0, still = 0; if (aim) G.S.aim = aim; if (aim === 'lunch') G.S.tips.push('gil'); if (aim === 'job') G.S.flags.job = 1;
   while (!G.S.over && log.steps++ < max) {
     const S = G.S; S.audit = false;
     if (S.t === lastT) { if (++still > 150) { log.loop = G.scene ? `${G.scene.who}: ${G.scene.text.slice(0, 60)} | ${G.scene.opts.map(o => o.t).join('; ')}` : JSON.stringify([S.me, actsHere(G).map(a => a.id)]); break; } } else { still = 0; lastT = S.t; }
     if (S.muster && !wasM) log.muster++; wasM = !!S.muster; if (S.chase && !wasC) log.chase++; wasC = !!S.chase;
     if (G.scene) { if (G.scene.tense) log.ch++; log.scenes++; const o = style === 'box' ? boxOpt(G) : pickOpt(G, R, style); const nx = o.f(); if (!G.S.over) G.scene = nx || null; else G.scene = null; }
+    else if (S.me.asleep && aim === 'porter' && today(S).last && hour(S) >= 7.5 && hour(S) < 8) wake(G);      // “Be up by 7:30.”
     else if (S.me.asleep || S.me.busy) tick(G, 5);
     else if (style === 'box') boxBot(G, R, log);
     else (style === 'random' ? randomBot : carefulBot)(G, R, style);

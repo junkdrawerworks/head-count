@@ -51,19 +51,22 @@ export function goalSteps(G) {
   if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Search their cabin while they’re out. You’ll need the pass key, or a door left open', done: g.done }, ...off];
   return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k] })), ...off];
 }
-// Every way off at the last port: what it takes, whether you have that, where and when, and whether it's too late for it.
+// Every way off at the last port: what it takes, whether you have that, where and when, and whether it's too late for it. The ids
+// are the endings they come to, and S.aim is the one you've said you're going for, if you have. The bosun's lunch isn't in the
+// list until you've heard about it.
 export function waysOff(G) {
   const S = G.S, last = !!today(S).last, h = S.t / 60 - (S.days.length - 1) * 24, bag = S.me.bag, f = S.flags, pax = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid), empty = last && pax.every(id => S.npc[id].room === 'ashore');
   const pal = pax.filter(id => S.npc[id].ally || S.npc[id].warm >= 60).sort((a, b) => !!S.npc[b].ally - !!S.npc[a].ally || S.npc[b].warm - S.npc[a].warm)[0], card = bag.find(b => b.k === 'card'), gate = `Gangway, in the Lobby, ${span(OFF.gangway)}`, late = !S.id && !!(f.joined || f.burnt > 1);
   // With everybody ashore there's still the front desk, which will sometimes print another for somebody who has a cabin to themselves.
   const alone = pax.some(id => S.npc[id].know.name && S.npc[id].know.cabin && S.parties[G.P[id].party].ids.length === 1);
   return [
-    { t: 'A card of your own', how: S.id ? `${S.id.n}, ${S.id.cabin}` : f.joined ? 'The missing passenger has come aboard after all' : f.burnt > 1 ? 'The front desk won’t fall for it again' : 'Somebody booked and never came. The front desk will print their card if you know the name and the home town', when: gate, have: !!S.id, gone: late },
-    { t: 'A friend’s arm', how: pal ? `${G.P[pal].n} would ${S.npc[pal].room === 'ashore' ? 'come back up and ' : ''}walk down with you` : empty ? 'They’ve all gone ashore' : 'Somebody the People page calls a friend', when: gate, have: !!pal, gone: !pal && empty },
-    ...(S.id && !card ? [] : [{ t: 'A borrowed card', how: card ? card.n : !empty ? 'From a passenger you’ve told the truth' : alone ? 'They’ve all gone ashore. The front desk might print one, if you know a name and a cabin' : 'They’ve all gone ashore', when: gate, have: !!card, gone: !card && empty && !alone }]),
-    { t: 'With the luggage', how: 'Climb into a trunk. You don’t need anything', when: `Baggage Hold, ${at(OFF.trunk[0])} the night before, to ${at(OFF.trunk[1])}`, have: true, gone: h >= OFF.trunk[1] },
-    { t: 'Carrying the bags', how: 'In a steward’s jacket or a boiler suit', when: `Baggage Hold, ${span(OFF.porter)}`, have: PORTER.includes(S.me.out) || bag.some(b => b.k === 'outfit' && PORTER.includes(b.o)), gone: h >= OFF.porter[1] },
-    ...(f.job ? [{ t: 'Signed on', how: 'Find Mr. Santos and ask about the job', when: last ? `Today, until ${at(OFF.gangway[1])}` : `Any time on day ${S.days.length}, until ${at(OFF.gangway[1])}`, have: true, gone: false }] : []),
+    { id: 'card', t: 'A card of your own', how: S.id ? `${S.id.n}, ${S.id.cabin}` : f.joined ? 'The missing passenger has come aboard after all' : f.burnt > 1 ? 'The front desk won’t fall for it again' : 'Somebody booked and never came. The front desk will print their card if you know the name and the home town', when: gate, have: !!S.id, gone: late },
+    { id: 'family', t: 'A friend’s arm', how: pal ? `${G.P[pal].n} would ${S.npc[pal].room === 'ashore' ? 'come back up and ' : ''}walk down with you` : empty ? 'They’ve all gone ashore' : 'Somebody the People page calls a friend', when: gate, have: !!pal, gone: !pal && empty },
+    ...(S.id && !card ? [] : [{ id: 'borrowed', t: 'A borrowed card', how: card ? card.n : !empty ? 'From a passenger you’ve told the truth' : alone ? 'They’ve all gone ashore. The front desk might print one, if you know a name and a cabin' : 'They’ve all gone ashore', when: gate, have: !!card, gone: !card && empty && !alone }]),
+    { id: 'trunk', t: 'With the luggage', how: 'Climb into a trunk. You don’t need anything', when: `Baggage Hold, ${at(OFF.trunk[0])} the night before, to ${at(OFF.trunk[1])}`, have: true, gone: h >= OFF.trunk[1] },
+    { id: 'porter', t: 'Carrying the bags', how: 'In a steward’s jacket or a boiler suit', when: `Baggage Hold, ${span(OFF.porter)}`, have: PORTER.includes(S.me.out) || bag.some(b => b.k === 'outfit' && PORTER.includes(b.o)), gone: h >= OFF.porter[1] },
+    ...(S.tips.includes('gil') ? [{ id: 'lunch', t: 'The bosun’s lunch', how: 'Walk off while there’s nobody on the gangway', when: `Gangway, in the Lobby, at about ${at(11 + 2 / 3)}`, have: true, gone: h >= 13 }] : []),
+    ...(f.job ? [{ id: 'job', t: 'Signed on', how: 'Find Mr. Santos and ask about the job', when: last ? `Today, until ${at(OFF.gangway[1])}` : `Any time on day ${S.days.length}, until ${at(OFF.gangway[1])}`, have: true, gone: false }] : []),
   ];
 }
 // How to check each clue, in the order they come: which question to ask, and which doors the receipt could mean.

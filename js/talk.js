@@ -43,6 +43,8 @@ function grown(G, id, after) {
   const k = most(G, id, was), name = first(p), word = was < FRIEND && n.warm >= FRIEND ? 'is a friend now' : was < LIKES && n.warm >= LIKES ? 'likes you now' : '', [he, him, his] = p.p === 'she' ? ['She', 'her', 'her'] : ['He', 'him', 'his'], known = after || word;
   return [word && `${after ? he : name} ${word}.`, k && (k === 'truth' ? `You could tell ${known ? him : name} the truth. ${he} might cover for you.` : `${known ? `${he}’d` : `${name} would`} ${OPENS[k].does.replace('their', his)}.`)].filter(Boolean).join(' ');
 }
+// How likely somebody is to take the truth well, once they like you enough to be told it.
+export const truthOdds = p => clamp(p.strict < .25 ? .97 : 1.04 - p.strict * .85);
 // You can know who somebody is without ever having said a word to them. Working beside them counts.
 export const met = n => !!(n.met || n.worked);
 export const feeling = n => n.ally ? 'Knows the truth, and is on your side' : n.warm >= FRIEND ? 'A friend' : n.warm >= LIKES ? 'Likes you' : n.warm >= 15 ? 'On nodding terms' : met(n) ? 'Barely knows you' : n.know.name ? 'Heard about, not met' : 'Stranger';
@@ -249,7 +251,7 @@ function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
   const favours = [], comforts = [], gift = (to, o) => to.push(full(S) ? { ...o, s: 'Your bag’s full', off: 1 } : o);
   if (!crewMe || p.crew) {
     if (S.goal.id === 'ring' && !S.goal.done && S.goal.who === id && n.warm >= 40) favours.push({ t: '“You bought a ring from my grandmother.”', p: clamp(.12 + n.warm / 220), f: () => { const pp = clamp(.12 + n.warm / 220); if (chance(S, pp)) { S.goal.done = true; S.goal.found = 1; emit(G, 'goal', {}); return { who: id, text: 'A long look. Then they turn it round on their finger, twice, and it comes off.\n“I remember her,” they say. “I’ve remembered her more often than I’d like.”', opts: [{ t: 'Take it', f: () => leave(G, id, c) }] }; } n.sus = 100; n.warm = 0; startReport(G, id, 'ring'); return { who: id, text: '“I’m sure I don’t know what you mean,” they say, and they put that hand in their pocket. “Which cabin did you say you were in?”', opts: [{ t: 'Oh no', f() {} }] }; } });
-    if (!n.ally && would(G, id, 'truth')) { const pp = clamp(p.strict < .25 ? .97 : 1.04 - p.strict * .85); favours.push({ t: 'Tell them the truth', s: 'If they take it well, they’ll cover for you from now on', p: pp, f: () => {
+    if (!n.ally && would(G, id, 'truth')) { const pp = truthOdds(p); favours.push({ t: 'Tell them the truth', s: 'If they take it well, they’ll cover for you from now on', p: pp, f: () => {
       if (chance(S, pp)) { n.ally = 1; n.warm = 100; calm(n); emit(G, 'ally', { id }); if (id === 'santos') S.flags.job = 1; return { who: id, text: (TRUE[p.n] || pick(S, YES)) + (id === 'santos' ? today(S).last ? ' “Ask me about the job.”' : ' “Find me on the last day and ask about the job.”' : ''), opts: [{ t: 'Thank them', s: 'They’ll cover for you from now on', f: () => leave(G, id, c) }] }; }
       n.sus = 100; n.warm = 10; startReport(G, id, 'truth'); return { who: id, text: pick(S, NO), opts: [{ t: 'Oh no', f() {} }] };
     } }); }

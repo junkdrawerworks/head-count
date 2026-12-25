@@ -300,6 +300,8 @@ const DO = {
   },
   skip: () => { delete G.S.tour; delete G.S.waits; refresh(true); save(); },
   why: () => book('why'), notebook: () => book(news.tabs.at(-1) || tab), count: () => book('count'), tab: (b, arg) => { book(arg); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
+  // The way off you're going for, or not any more. The page stays where it is.
+  aim: (b, id) => { const top = sheet.querySelector('.body').scrollTop; if (G.S.aim === id) delete G.S.aim; else G.S.aim = id; G.hint = G.lapsed = null; play('tap'); refresh(true); save(); book('why'); sheet.querySelector('.body').scrollTop = top; const go = sheet.querySelector(`.ways [data-arg="${id}"]`); go.closest('details').open = true; go.focus({ preventScroll: true }); },
   talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o && !o.off || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
   use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') { paused = false; start(G, 'eatitem', +i); } else change(G, +i); happened(); refresh(true); },

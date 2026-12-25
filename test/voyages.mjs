@@ -67,32 +67,37 @@ function agreesScene(G) {
   for (const o of s.opts) { const t = `${o.t} ${o.s || ''}`; if (/from the buffet/.test(t)) is(meal(hour(S)), 'there’s no buffet on'); if (/your table tonight/.test(t)) is(!today(S).last && hour(S) < 19, 'there’s no dinner to come'); if (/You know this one|you don’t know it/.test(t)) is(!S.flags.joined, 'they’re aboard'); if (/right there/.test(t) && s.ask === 1) is(Object.keys(G.P).some(f => o.t.includes(G.P[f].n) && awake(S, S.npc[f]) && S.npc[f].room === S.me.room), 'they aren’t'); }
 }
 
+// The last player does what the box says, having pressed “Go for this” on each of the ways off in turn.
+const AIMS = ['card', 'family', 'borrowed', 'trunk', 'porter', 'lunch', 'job'];
 export function voyages(voyage, seeds) {
-  for (const goal of Object.keys(GOALS)) for (const style of ['random', 'shy', 'social', 'box']) test(`${voyage}, ${goal}, ${style}`, () => {
-    let wins = 0;
-    for (const seed of seeds) {
-      let n = 0, was0 = null; const seen = new Set();
-      const read = (what, s) => { if (seen.has(s)) return; seen.add(s); assert.ok(!BAD.test(s), `${what} (seed ${seed}): ${s.match(new RegExp('.{0,80}(' + BAD.source + ').{0,80}'))?.[0]}`); };
-      const { G, log } = play({ seed, voyage, goal, style, check(G) {
-        const S = G.S, m = S.me; n++; clean(G);
-        for (const k of ['food', 'rest', 'neat']) assert.ok(m[k] >= 0 && m[k] <= 100, `${k} is ${m[k]}`);
-        assert.ok(S.count >= 0 && S.count <= 100 && Number.isFinite(S.t) && Number.isFinite(m.x) && Number.isFinite(m.d), 'the numbers are off');
-        for (const id in S.npc) assert.ok(Number.isFinite(S.npc[id].x) && Number.isFinite(S.npc[id].d) && Number.isFinite(S.npc[id].sus), `${id} is nowhere`);
-        for (const e of G.out) if (e.text) { read('said', e.text); agrees(G, 'said', e.text); }
-        // Nobody comes over, or goes to report you, without something to say about you.
-        for (const id in S.npc) if (['approach', 'report'].includes(S.npc[id].mode)) assert.ok(KEYS.includes(S.npc[id].odd?.k) && reason(S.npc[id].odd).length > 9, `${id} is on the way to ${S.npc[id].mode} for no reason`);
-        if (G.scene?.ask === 1) assert.ok(G.scene.saw, `no reason for: ${G.scene.text}`);
-        if (G.scene) { read('scene', scenePanel(G)); if (G.scene !== was0) { was0 = G.scene; agreesScene(G); } }
-        else if (n % 5 === 0) read('panel', herePanel(G, { allFolk: true }));
-        if (n % 40 === 0) { read('needs', needsBar(G)); read('places', placesSheet(G)); for (const t of ['people', 'today', 'why', 'count']) { const page = notebook(G, t); read(t, page); if (t !== 'people') agrees(G, t, page); if (t === 'today') assert.equal(page.match(/<h3>((Day|Night) \d+) of/)[1], dayAndTime(S).split(',')[0], 'two different days'); } read('audit', auditSheet(G)); }
-        const was = n % 25 ? '' : JSON.stringify(S), s = guide(G); read('advice', `${s.do} ${s.why}`); agrees(G, 'advice', `${s.do} ${s.why}`); if (was) assert.equal(JSON.stringify(S), was, 'looking at the box changed the voyage');
-        if (!G.scene && !m.busy && !m.asleep && !S.over) truth(G, s);
-      } });
-      if (style === 'box') assert.deepEqual(log.misses, [], `buttons that weren’t there on arrival (seed ${seed})`); wins += won(G.S);
-      assert.ok(G.S.over, `never ended (seed ${seed}): ${log.loop || 'ran out of turns at ' + G.S.t}`);
-      read('the end', endSheet(G, true)); read('result', shareText(G)); assert.ok(endingText(G).length);
-      const back = restore(JSON.parse(JSON.stringify(G.S))); assert.equal(Object.keys(back.P).length, 54); assert.ok(people(G.S));
-    }
-    if (style === 'box') assert.ok(wins * 2 >= seeds.length, `did as the box said, and won ${wins} of ${seeds.length}`);
-  });
+  const goals = Object.keys(GOALS); for (const goal of goals) for (const style of ['random', 'shy', 'social', 'box']) test(`${voyage}, ${goal}, ${style}`, () => sail(voyage, goal, style, seeds));
+  for (const [i, aim] of AIMS.entries()) test(`${voyage}, going for ${aim}`, () => { const ends = [0, 1, 2].flatMap(k => sail(voyage, goals[(i + k) % 4], 'box', [seeds[k % seeds.length] + 20], aim)); if (voyage !== 'long' || !['card', 'trunk'].includes(aim)) assert.ok(ends.includes(aim), `${aim}: ${ends}`); });      // a week is long enough for a name to be claimed, or for a trunk to be a coin toss
+}
+function sail(voyage, goal, style, seeds, aim) {
+  let wins = 0; const ends = [];
+  for (const seed of seeds) {
+    let n = 0, was0 = null; const seen = new Set();
+    const read = (what, s) => { if (seen.has(s)) return; seen.add(s); assert.ok(!BAD.test(s), `${what} (seed ${seed}): ${s.match(new RegExp('.{0,80}(' + BAD.source + ').{0,80}'))?.[0]}`); };
+    const { G, log } = play({ seed, voyage, goal, style, aim, check(G) {
+      const S = G.S, m = S.me; n++; clean(G);
+      for (const k of ['food', 'rest', 'neat']) assert.ok(m[k] >= 0 && m[k] <= 100, `${k} is ${m[k]}`);
+      assert.ok(S.count >= 0 && S.count <= 100 && Number.isFinite(S.t) && Number.isFinite(m.x) && Number.isFinite(m.d), 'the numbers are off');
+      for (const id in S.npc) assert.ok(Number.isFinite(S.npc[id].x) && Number.isFinite(S.npc[id].d) && Number.isFinite(S.npc[id].sus), `${id} is nowhere`);
+      for (const e of G.out) if (e.text) { read('said', e.text); agrees(G, 'said', e.text); }
+      // Nobody comes over, or goes to report you, without something to say about you.
+      for (const id in S.npc) if (['approach', 'report'].includes(S.npc[id].mode)) assert.ok(KEYS.includes(S.npc[id].odd?.k) && reason(S.npc[id].odd).length > 9, `${id} is on the way to ${S.npc[id].mode} for no reason`);
+      if (G.scene?.ask === 1) assert.ok(G.scene.saw, `no reason for: ${G.scene.text}`);
+      if (G.scene) { read('scene', scenePanel(G)); if (G.scene !== was0) { was0 = G.scene; agreesScene(G); } }
+      else if (n % 5 === 0) read('panel', herePanel(G, { allFolk: true }));
+      if (n % 40 === 0) { read('needs', needsBar(G)); read('places', placesSheet(G)); for (const t of ['people', 'today', 'why', 'count']) { const page = notebook(G, t); read(t, page); if (t !== 'people') agrees(G, t, page); if (t === 'today') assert.equal(page.match(/<h3>((Day|Night) \d+) of/)[1], dayAndTime(S).split(',')[0], 'two different days'); } read('audit', auditSheet(G)); }
+      const was = n % 25 ? '' : JSON.stringify(S), s = guide(G); read('advice', `${s.do} ${s.why}`); agrees(G, 'advice', `${s.do} ${s.why}`); if (was) assert.equal(JSON.stringify(S), was, 'looking at the box changed the voyage');
+      if (!G.scene && !m.busy && !m.asleep && !S.over) truth(G, s);
+    } });
+    if (style === 'box') assert.deepEqual(log.misses, [], `buttons that weren’t there on arrival (seed ${seed})`); wins += won(G.S);
+    assert.ok(G.S.over, `never ended (seed ${seed}): ${log.loop || 'ran out of turns at ' + G.S.t}`); ends.push(G.S.over.kind);
+    read('the end', endSheet(G, true)); read('result', shareText(G)); assert.ok(endingText(G).length);
+    const back = restore(JSON.parse(JSON.stringify(G.S))); assert.equal(Object.keys(back.P).length, 54); assert.ok(people(G.S));
+  }
+  if (style === 'box' && !aim) assert.ok(wins * 2 >= seeds.length, `did as the box said, and won ${wins} of ${seeds.length}`);
+  return ends;
 }
