@@ -69,7 +69,7 @@ function frameTitle() {
 function begin(S) {
   shut(); away = false; canvas.classList.remove('wait');
   G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; unread = 0; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0;
-  $('feed').innerHTML = ''; panel.scrollTop = 0;
+  $('feed').innerHTML = ''; panel.scrollTop = 0; $('app').classList.remove('asking');
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
 }

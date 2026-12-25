@@ -18,8 +18,8 @@ a { color: inherit; }
 [hidden] { display: none !important; }
 
 #app { position: relative; display: grid; height: 100vh; height: 100dvh; grid-template: 'bar' auto 'needs' auto 'aim' auto 'stage' minmax(0, 1fr) 'panel' minmax(0, 45%) 'dock' auto / minmax(0, 1fr); padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-@media (min-width: 700px) { #app { grid-template: 'stage bar' auto 'stage needs' auto 'stage aim' auto 'stage panel' minmax(0, 1fr) 'stage dock' auto / minmax(0, 1fr) clamp(310px, 30vw, 400px); } }
-@media (min-width: 700px) and (max-height: 500px) { #app { grid-template-columns: minmax(0, 1fr) clamp(340px, 43vw, 400px); } .state.what { display: none; } }      /* a phone on its side */
+@media (min-width: 700px), (min-width: 560px) and (max-height: 500px) { #app { grid-template: 'stage bar' auto 'stage needs' auto 'stage aim' auto 'stage panel' minmax(0, 1fr) 'stage dock' auto / minmax(0, 1fr) clamp(310px, 30vw, 400px); } }
+@media (min-width: 560px) and (max-height: 500px) { #app { grid-template-columns: minmax(0, 1fr) clamp(340px, 43vw, 400px); } .state.what { display: none; } }      /* a phone on its side */
 
 /* ---- the strip along the top ---- */
 .bar { grid-area: bar; display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--ink); color: #f7f0fa; }
@@ -34,7 +34,7 @@ a { color: inherit; }
 .key.on { background: var(--brass); color: var(--ink); }
 @media (hover: hover) { .key:hover { background: #59426a; } .key.on:hover { background: #ecbd52; } }
 
-@media (max-width: 380px), (min-width: 700px) and (max-width: 1100px) { .bar { gap: 6px; padding: 8px; } .key { width: 34px; height: 36px; } .bar .key::after { inset: -4px -3px; } .when strong { font-size: 16px; } }
+@media (max-width: 380px), (min-width: 700px) and (max-width: 1100px), (min-width: 560px) and (max-height: 500px) { .bar { gap: 6px; padding: 8px; } .key { width: 34px; height: 36px; } .bar .key::after { inset: -4px -3px; } .when strong { font-size: 16px; } }
 
 /* The purser's counter. The last wheel creeps from 4 to 5 as he gets surer. */
 .tally { flex: none; display: flex; gap: 2px; padding: 4px 5px; border-radius: 9px; background: linear-gradient(#f4f1f6, #a79fae 46%, #857b8e 54%, #cfc8d5); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #150b1a; }
@@ -43,7 +43,7 @@ a { color: inherit; }
 .wheel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(10, 4, 14, .72), transparent 32%, transparent 68%, rgba(10, 4, 14, .72)); }
 .wheel.last { background: var(--ox); }
 .wheel .strip { transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
-@media (min-width: 700px) and (max-width: 1100px) { .bar { gap: 5px; } .key { width: 33px; } .when strong { font-size: 15.5px; } .bar .wheel { width: 14px; font-size: 17px; } }
+@media (min-width: 700px) and (max-width: 1100px), (min-width: 560px) and (max-height: 500px) { .bar { gap: 5px; } .key { width: 33px; } .when strong { font-size: 15.5px; } .bar .wheel { width: 14px; font-size: 17px; } }
 
 .needs { grid-area: needs; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 12px 8px; background: var(--ink); color: #e6dbec; font-size: 13px; font-weight: 600; }
 .need { display: flex; align-items: center; gap: 7px; }
@@ -54,7 +54,7 @@ a { color: inherit; }
 /* What you came to do, and by when. Always there, always one line. */
 .aim { grid-area: aim; position: relative; padding: 5px 24px 7px 12px; background: #3a2745; color: #fbf3ea; font-size: 14.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aim::after { content: ''; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; margin-top: -5px; border: solid var(--brass); border-width: 2px 2px 0 0; transform: rotate(45deg); }
-@media (max-width: 380px) { .aim { font-size: 14px; } } @media (min-width: 700px) and (max-width: 1100px) { .aim { font-size: 13.5px; } }
+@media (max-width: 380px) { .aim { font-size: 14px; } } @media (min-width: 700px) and (max-width: 1100px), (min-width: 560px) and (max-height: 500px) { .aim { font-size: 13.5px; } }
 @media (hover: hover) { .aim:hover { background: #4a3458; } }
 
 /* ---- the picture ---- */
@@ -141,9 +141,9 @@ canvas.drag { cursor: grabbing; }
 @media (hover: hover) { .opt:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--ink), 0 2px 0 var(--ink); } }
 
 /* A question gets more of a phone's screen than a room does, and on a short one everything's a little closer together. */
-@media (max-width: 699px) { #app.asking { grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 58%) auto; } }
+@media (max-width: 559px), (max-width: 699px) and (min-height: 501px) { #app.asking { grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 58%) auto; } }
 @media (max-height: 700px) { .panel.scene { padding-top: 9px; } .who { gap: 9px; } .who img { width: 44px; height: 44px; border-radius: 9px; } .who h2 { line-height: 1; } .who p { display: inline; font-size: 14px; line-height: 1.2; } .who p:not(:empty, :last-child)::after { content: '. '; } .says { margin: 7px 0 9px; font-size: 16px; line-height: 1.32; } .opts { gap: 6px; } .opt { min-height: 44px; padding: 5px 11px 6px; font-size: 15.5px; line-height: 1.18; } .opt small { font-size: 13px; line-height: 1.2; } }
-@media (min-width: 700px) and (max-height: 480px) { .asking :is(.needs, .aim) { display: none; } }
+@media (min-width: 560px) and (max-height: 480px) { .asking :is(.needs, .aim) { display: none; } }
 
 /* Something that came up by itself: its buttons fade in while they aren't taking taps (see hush in app.js). */
 .panel.fresh .opts, .sheet.fresh > footer { animation: settle .45s ease-in; } @keyframes settle { from { opacity: .12; } 60% { opacity: .4; } }
@@ -183,7 +183,7 @@ canvas.drag { cursor: grabbing; }
 .page + footer { background: #fbf6e4; border-color: #d9b9ad; } .sum { font-size: 16.5px; font-weight: 700; line-height: 1.3; } .sure { margin: 2px 0 11px; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; } .ledger { font-size: 16.5px; line-height: 32px; } .ledger li { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 14px; } .ledger b { text-align: right; font-variant-numeric: tabular-nums; } .ledger .note { display: block; color: #8a2b3a; }
 
 /* ---- the front page ---- */
-.title { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: max(26px, 6vh) 22px calc(14px + env(safe-area-inset-bottom)); pointer-events: none; color: var(--cream); }
+.title { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden auto; padding: max(26px, 6vh) 22px calc(14px + env(safe-area-inset-bottom)); pointer-events: none; color: var(--cream); }
 .title > * { pointer-events: auto; }
 [data-view=title] .title { display: flex; } [data-view=title] .stage { grid-area: 1 / 1 / -1 / -1; } [data-view=title] :is(.bar, .needs, .aim, .panel, .dock, .feed, .findme, .point) { display: none; }
 [data-view=title] canvas { cursor: default; transition: opacity .5s; } [data-view=title] canvas.wait { opacity: 0; transition: none; } [data-view=title] .stage { background: linear-gradient(#636b90 40%, #a3888f 78%, #1c4a63); }
@@ -194,6 +194,11 @@ canvas.drag { cursor: grabbing; }
 .gates { display: grid; gap: 9px; width: min(330px, 100%); } .gates .row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; } .gates .row .big { min-height: 44px; padding: 10px 8px; font-size: 16px; }
 .foot { margin-top: 8px; text-align: center; font-size: 14px; font-weight: 500; text-shadow: 0 1px 6px rgba(20, 10, 30, .9); } .foot a { display: inline-block; padding: 12px 6px; text-underline-offset: 3px; } 
 @media (min-width: 700px) and (max-height: 560px) { .title { padding-top: 16px; } .name h1 { font-size: 54px; } .name p { max-width: 36em; margin-top: 4px; } .name .tally { transform: scale(.8); margin-top: 4px; } }
+/* A phone on its side: Carry on and New voyage share a row, so every button's on the screen. */
+@media (min-width: 560px) and (max-height: 480px) {
+  .title { padding-top: 10px; padding-bottom: 2px; } .name h1 { font-size: 50px; line-height: 1.1; } .name .tally { transform: scale(.7); margin: -5px 0 -11px; } .name p { max-width: 36em; margin-top: 0; font-size: 17px; }
+  .gates { width: min(560px, 100%); grid-template-columns: 1fr 1fr; } .gates .row, .gates > .big:first-child:nth-last-child(2) { grid-column: 1 / -1; } .foot { margin-top: 0; }
+}
 
 .pick { display: grid; gap: 7px; } .pick.faces { grid-template-columns: repeat(6, 1fr); } .pick.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 520px) { .pick.three { grid-template-columns: 1fr; } }
