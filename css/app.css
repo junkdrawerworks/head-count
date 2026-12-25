@@ -166,6 +166,7 @@ canvas.drag { cursor: grabbing; }
 .tabs + .body { padding-top: 6px; height: min(560px, calc(100dvh - 150px)); }      /* the same for every tab, so the tabs stay under your thumb */
 .deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 6px; } .deck.nums { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
 .deck button { padding: 7px 10px 8px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; font-size: 15px; line-height: 1.2; } .deck small { display: block; font-size: 13px; font-weight: 500; color: var(--mute); }
+.deck.nums button { padding-inline: 6px; } .deck i { display: block; font-size: 13px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deck button.here { background: var(--ink); color: #fff; } .deck button.here small { color: #d9cbe2; }
 @media (hover: hover) { .deck button:hover { box-shadow: inset 0 0 0 1.5px var(--ink); } }
 .known { display: flex; gap: 12px; padding: 11px 0; border-top: 1.5px solid var(--line); } .known:first-child { border-top: 0; } .sheet h3 + .known { padding-top: 6px; border-top: 0; }
@@ -174,7 +175,7 @@ canvas.drag { cursor: grabbing; }
 .lines li.past { color: #85778f; } .lines li.off b { color: var(--teal); }
 .steps li { position: relative; padding: 5px 0 5px 30px; } .steps li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 17px; height: 17px; border-radius: 5px; box-shadow: inset 0 0 0 2px var(--ink); } .steps li.done { color: var(--mute); } .steps li.done::before { background: var(--teal); box-shadow: none; } .steps li.done::after { content: ''; position: absolute; left: 8px; top: 9px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2.4px 2.4px 0; transform: rotate(42deg); }
 .steps li.gone { color: var(--mute); text-decoration: line-through; } .steps li.gone::before { background: linear-gradient(45deg, transparent 44%, var(--mute) 45% 56%, transparent 57%); box-shadow: inset 0 0 0 2px var(--mute); }
-.clue { margin-top: 7px; padding: 9px 13px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 16.5px; line-height: 1.38; }
+.clue { margin-top: 7px; padding: 9px 13px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 16.5px; line-height: 1.38; } .clue small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.3; color: var(--mute); }
 .fold { margin-top: 10px; padding: 0 13px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 16px; line-height: 1.34; } .fold summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; } .fold[open] { padding-bottom: 10px; } .fold p + p { margin-top: 6px; }
 .dots li { padding: 6px 0; border-top: 1.5px solid var(--line); font-size: 15.5px; } .dots li:first-child { border-top: 0; }
 .quiet { color: var(--mute); }

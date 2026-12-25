@@ -195,7 +195,7 @@ function searchCabin(G, r) {
   if (g.id === 'ring' && !g.done && who.includes(g.who)) {
     const worn = today(S).formal && hour(S) > 17.5 && !who.some(id => S.npc[id].room === r.id);
     g.found = 1;
-    if (worn) { been(); say(G, 'A ring box, open, empty. They’re wearing it. It’s formal night.', 'warn'); delete S.used['ransack' + r.num]; delete S.cabins[r.num].searched; S.cabins[r.num].box = S.t; return; }
+    if (worn) { been(); say(G, 'A ring box, open, empty. They’re wearing it. It’s formal night. It’ll be back in the cabin after midnight.', 'warn'); delete S.used['ransack' + r.num]; delete S.cabins[r.num].searched; S.cabins[r.num].box = S.t; return; }
     got(G, 'It’s in a sock, in a shoe, in a bag. Garnet, three small pearls, one gone. It’s hers.'); been(); evidence(G, 9, `Cabin ${r.num}: a ring missing. The owner’s vague about where they got it.`); return;
   }
   been();

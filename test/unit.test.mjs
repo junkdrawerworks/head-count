@@ -228,7 +228,7 @@ test('she sails from one port and ends at another, and nothing calls the last po
     assert.match(notebook(G, 'today'), new RegExp(`Sail from ${START_PORT}`));
     for (let D = 0; D <= end; D++) { if (D) { G.out.length = 0; const say = []; while (S.t < D * 1440 + 560) { Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); S.count = 0; tick(G, 10); G.scene = null; } for (const e of G.out) if (e.text) say.push(e.text); lines.push(...say); } lines.push(notebook(G, 'today'), notebook(G, 'why'), advice(G), ...goalSteps(G).map(s => s.t)); }
     for (const kind of Object.keys(ENDINGS)) { S.over = { kind, t: S.t }; const who = Object.keys(S.npc).find(id => !G.P[id].crew); S.over.who = who; lines.push(ENDINGS[kind].n, ENDINGS[kind].d, endSheet(G, true)); }
-    for (const l of lines) assert.ok(!/\bhome\b(?! town)|[Rr]ound again|Sail again/i.test(l.replace(/data-do="home"/g, '')), l.match(/.{0,60}(\bhome\b|[Rr]ound again|Sail again).{0,60}/i)?.[0]);
+    for (const l of lines) assert.ok(!/\bhome\b(?! town)|[Rr]ound again|Sail again/i.test(l.replace(/data-do="home"|“Where’s home\?”/g, '')), l.match(/.{0,60}(\bhome\b|[Rr]ound again|Sail again).{0,60}/i)?.[0]);
   }
 });
 
@@ -425,7 +425,7 @@ test('the box doesn’t look for Birdie once they’ve gone ashore for good, or 
     const there = c.flatMap(r => S.cabins[ROOMS[r].num].party || []); assert.ok(there.every(id => !fits(G).includes(id)), 'it hasn’t got the ring, and they still fit');
     skip(G, 2 * 1440 + 700); for (const r of c) assert.ok(!cabins(G).includes(r), `${r} again, the day after`); assert.ok(!S.goal.done);
     // The right one's box, empty on formal night, is another matter.
-    const f = S.days.findIndex(d => d.formal); skip(G, f * 1440 + 1170); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); ACTS.ransack.done(G); assert.ok(!S.goal.done && S.goal.found); assert.ok(fits(G).includes(w.id), 'the right cabin was ruled out'); assert.match(notebook(G, 'people'), new RegExp(`Could have the ring</h3>[^]*The ring’s box is in ${w.cabin}\\. Look again after midnight<`));
+    const f = S.days.findIndex(d => d.formal); skip(G, f * 1440 + 1170); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); ACTS.ransack.done(G); assert.ok(G.out.some(e => /It’ll be back in the cabin after midnight\.$/.test(e.text))); assert.ok(!S.goal.done && S.goal.found); assert.ok(fits(G).includes(w.id), 'the right cabin was ruled out'); assert.match(notebook(G, 'people'), new RegExp(`Could have the ring</h3>[^]*The ring’s box is in ${w.cabin}\\. Look again after midnight<`));
     skip(G, last(G) + 20); assert.match(notebook(G, 'people'), new RegExp(`The ring’s box is in ${w.cabin}\\. The ring should be back in it<`)); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); assert.ok(actsHere(G).some(a => a.id === 'ransack')); ACTS.ransack.done(G); assert.ok(S.goal.done, 'it wasn’t back after midnight');
   }
   assert.ok(searched > 6, `${searched}`);
@@ -501,6 +501,28 @@ test('nobody’s offered the letter twice, a wrong guess says so, and so does a 
     near(); c = talk(G, id); for (let k = 0; k < 3 && c?.opts.some(o => o.topic); k++) { c = c.opts.find(o => o.topic).f(); assert.equal(give(c), -1, 'and again, the next time you talked'); }
   }
   for (let seed = 1; seed <= 6; seed++) for (const goal of ['ring', 'passage']) { const G = fresh({ seed, goal }), S = G.S; skip(G, 1440 + 700); for (const r of CABINS) { if (goal === 'ring' && r.num === G.P[S.goal.who].cabin) continue; put(G, r.id); S.me.bag = []; G.out.length = 0; ACTS.ransack.done(G); assert.equal(/^No ring\. [A-Z]/.test(G.out.filter(e => e.type === 'say').at(-1).text), goal === 'ring', `${r.num}`); } }
+});
+
+test('each clue says how to check it, and the letter and the receipt open the page they’re on', () => {
+  const chips = G => herePanel(G, {}).match(/<ul class="bag">([^]*?)<\/ul>/)?.[1].split('<li').slice(1) ?? [], heading = G => herePanel(G, {}).match(/([^<>]*(?:in your bag|bag’s full))<\/h3>$/)[1];
+  for (let seed = 1; seed <= 40; seed++) {
+    const G = fresh({ seed, goal: 'ring' }), S = G.S, w = G.P[S.goal.who], page = notebook(G, 'why'), hint = page.match(/That’s ([^<]*)</)[1], doors = hint.match(/\d+/g).map(Number), all = CABINS.map(c => c.num), last = /at the end/.test(S.goal.clues[2]);
+    // The doors it lists are every one the receipt could mean, and one of them is right.
+    assert.ok(doors.includes(w.cabin)); assert.deepEqual(doors, all.filter(n => last ? n < 400 && String(n).endsWith(S.goal.clues[2].match(/the (\d) at the end/)[1]) : String(n).startsWith('4'))); assert.match(hint, / or \d+$/);
+    // The receipt's there until you've got the ring. It isn't in your bag, so there's no leaving it behind, and it takes up no room.
+    assert.equal(S.me.bag.length, 1); assert.deepEqual(chips(G).map(c => [/data-do="why"/.test(c), /class="x/.test(c)]), [[true, false], [false, true]]); assert.match(chips(G)[0], /Read<\/em> The receipt</); assert.equal(heading(G), '1 of 6 in your bag'); S.me.bag = []; assert.equal(heading(G), 'Nothing else in your bag'); S.goal.done = true; assert.deepEqual([chips(G).length, heading(G)], [0, 'There’s nothing in your bag']);
+  }
+  const asks = ['“Where’s home?”', '“What do you do?”'];
+  for (const goal of ['letter', 'ring']) for (let seed = 1; seed <= 10; seed++) {
+    const G = fresh({ seed, goal }), S = G.S, w = G.P[S.goal.who], hints = [...notebook(G, 'why').matchAll(/<p class="clue">([^<]*)<small>([^<]*)</g)].map(m => [m[1], m[2]]); assert.equal(hints.length, 3);
+    // Under the clue it belongs to: the town, the job, or what they love. And the questions are the ones you'll be offered, in that order.
+    for (const [clue, how] of hints) assert.match(how, clue.includes(w.home) ? /^Where they’re from\. Ask “Where’s home\?”$/ : goal === 'letter' && clue.includes(w.jc) ? /^What they did\. Ask “Where’s home\?”, then “What do you do\?”$/ : /cabin number/.test(clue) ? /^That’s / : /^Something they love\. Talk to people about it$/);
+    if (goal === 'letter') assert.match(chips(G).find(c => /The letter/.test(c)), /data-do="why"><em>Read<\/em> The letter<\/button><\/li>/);
+    skip(G, 1440 + 700); const n = S.npc[w.id]; put(G, 'library'); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 30, told: 'vague', what: 'sit', pose: 'sit' }); let c = talk(G, w.id); for (const q of asks) { assert.equal(c.opts.filter(o => asks.includes(o.t)).map(o => o.t).join(), q); c = c.opts.find(o => o.t === q).f(); }
+  }
+  // Go to… says whose cabin it is, once you know both.
+  const G = fresh({ goal: 'ring' }), S = G.S, w = G.P[S.goal.who], n = S.npc[w.id], tile = () => placesSheet(G).match(new RegExp(`data-arg="c${w.cabin}">[^]*?</button>`))[0]; for (const id in S.npc) S.npc[id].know = {};
+  assert.doesNotMatch(placesSheet(G), /<i>/); n.know = { name: 1 }; assert.doesNotMatch(tile(), /<i>/); n.know = { cabin: 1 }; assert.doesNotMatch(tile(), /<i>/); n.know = { name: 1, cabin: 1 }; assert.ok(tile().includes(`${w.cabin}<i>${w.n.split(' ').pop()}</i>`));
 });
 
 test('chased, the box sends you somewhere to hide that isn’t past whoever’s after you, and the list of rooms says where you can', () => {

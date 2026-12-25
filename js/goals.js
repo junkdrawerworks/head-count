@@ -43,8 +43,14 @@ export function goalSteps(G) {
   const off = [{ t: 'Find a way past the bosun: a card, or a friend’s arm', done: pastBosun(G) }, { t: g.id !== 'passage' && g.done ? `Get off the ship, at any port. The last is ${port}` : `Get off the ship: ${port}`, done: false }];
   if (g.id === 'passage') return [{ t: `Stay aboard until ${S.days[end - 1].port}`, done: !!today(S).last }, ...off];
   if (g.id === 'letter') { const gone = birdieGone(S); return [{ t: 'Match somebody to the letter’s three clues', done: g.done, gone }, { t: g.done ? 'Give them the letter' : gone ? 'Give them the letter. They’ve gone ashore, so it’s too late' : `Give them the letter before they go ashore. On day ${end} that’s any time from 8:30`, done: g.done, gone }, ...off]; }
-  if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Get it back', done: g.done }, ...off];
+  if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Search their cabin while they’re out. You’ll need the pass key, or a door left open', done: g.done }, ...off];
   return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k] })), ...off];
+}
+// How to check each clue, in the order they come: which question to ask, and which doors the receipt could mean.
+export function clueHints(G) {
+  const town = 'Where they’re from. Ask “Where’s home?”', love = 'Something they love. Talk to people about it';
+  if (G.S.goal.id === 'letter') return [love, 'What they did. Ask “Where’s home?”, then “What do you do?”', town];
+  const doors = onReceipt(G); return [town, love, `That’s ${doors.slice(0, -1).join(', ')} or ${doors.at(-1)}`];
 }
 // The moment you've done it, across the picture: what you have, and what's left.
 export const GOT = { ring: ['You’ve got the ring', 'Now get off the ship with it'], letter: ['Birdie has the letter', 'Now get off the ship'], log: ['All three pages', 'Now get off the ship with them'] };
