@@ -151,7 +151,7 @@ function spotFor(G, id, room, what) {
   const p = G.P[id];
   if (what === 'desk') return { ...room.staff[id === 'finch' ? 0 : 1] };
   if (what === 'gate') return { ...room.gate };
-  if (what === 'gate2') return { x: room.gate.x - 22, l: .5, pose: 'stand' };
+  if (what === 'gate2') return { x: room.gate.x - 31, l: .5, pose: 'stand' };
   if (what === 'piano') return { ...room.piano, pose: 'piano' };
   if ((what === 'serve' || what === 'stage') && room.staff) return { ...room.staff[what === 'stage' ? (id === 'coral' ? 1 : 0) : (id === 'santos' ? 1 : 0) % room.staff.length], pose: what === 'stage' ? 'sing' : 'stand' };
   if (what === 'asleep') {

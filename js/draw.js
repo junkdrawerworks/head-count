@@ -4,6 +4,7 @@ import { rooms, bones } from './rooms.js';
 import { figure, myLook, INK, shade } from './figure.js';
 import { hour, today, docked, nailed, darkRoom, awake, sees } from './world.js';
 import { START_PORT } from './cast.js';
+import { OFF } from './goals.js';
 
 const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 const SKY = [[0, '#1a1739', '#40346b'], [4.6, '#1f1c46', '#5b4580'], [6, '#5a5796', '#f2a283'], [7.4, '#7db4cf', '#fbd9b4'], [10, '#62b4d2', '#d3eeee'], [15.5, '#5eafd0', '#dcefe6'], [17.4, '#7f9ccf', '#fbcf9d'], [18.8, '#5c5297', '#f38b63'], [20.2, '#2e285c', '#a8527c'], [21.6, '#1c193d', '#43366f'], [24, '#1a1739', '#40346b']];
@@ -17,6 +18,7 @@ function skyAt(h, rough) {
 // 1 in full day, 0 at night.
 export const daylight = h => Math.max(0, Math.min(1, h < 12 ? (h - 5) / 2.2 : (20.4 - h) / 2.4));
 
+const DOOR = 979;      // the middle of the door to the gangway
 export function makeView(canvas) {
   const c = canvas.getContext('2d');
   const V = { canvas, x: 1180, y: 400, z: 1, w: 0, h: 0, dpr: 1, layer: document.createElement('canvas'), key: '', sel: null, hover: null, t: 0, drag: false, room: null };
@@ -162,18 +164,37 @@ export function makeView(canvas) {
     c.drawImage(V.layer, LX, LY, LW, LH);
     // trays outside doors
     for (const n in S.trays) { const r = ROOMS['c' + n], f = floorY(r.d); c.fillStyle = '#cfc4da'; c.fillRect(r.cx - 16, f - 2.6, 11, 1.6); c.fillStyle = '#fbf9fd'; c.beginPath(); c.arc(r.cx - 10.5, f - 2.6, 3.6, Math.PI, 0); c.fill(); }
-    people(G, t, dark);
+    if (docked(S)) gangway(!day.last || h >= OFF.gangway[0], dl, skyB);
+    const out = V.leave?.k > .5; if (out) leaving(G); people(G, t, dark); if (V.leave && !out) leaving(G);      // past whoever's on the gangway, and then beyond them
     lights(G, h, dl, dark);
     marks(G, t, dark);
     // bow wave
     if (!docked(S) && S.t > 990) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 7; i++) { const p = (t * .8 + i / 7) % 1; c.beginPath(); c.arc(1606 + p * 40 + i * 2, WATER + 3 + wave(1610, 0) - Math.sin(p * 3.1) * 8, 4.4 * (1 - p) + 1, 0, 7); c.fill(); c.beginPath(); c.arc(84 - p * 70, WATER + 2 + wave(80, 0) + (i % 3) * 2, 4 * (1 - p) + 1, 0, 7); c.fill(); } }
   };
 
+  // The way off, while she's tied up: a door in the Lobby with a ramp down to the quay, and a sign that's lit when you can use it.
+  function gangway(open, dl, sky) {
+    const f = floorY(4), x = DOOR - 13, dim = col => mix(col, '#2b2550', .72 * (1 - dl)); c.save(); c.beginPath(); c.rect(x, f - 46, 26, 46); c.clip();
+    if (open) {
+      c.fillStyle = sky; c.fillRect(x, f - 46, 26, 46);
+      for (const [a, w, hh, col] of [[-2, 9, 12, '#f0d9b5'], [7, 8, 17, '#e7a48b'], [15, 13, 10, '#a9cfc9']]) { c.fillStyle = dim(col); c.fillRect(x + a, f - 20 - hh, w, hh); c.fillStyle = dim('#b5553a'); c.beginPath(); c.moveTo(x + a - 1, f - 20 - hh); c.lineTo(x + a + w / 2, f - 25 - hh); c.lineTo(x + a + w + 1, f - 20 - hh); c.fill(); }
+      c.fillStyle = dim('#d9c3a0'); c.fillRect(x, f - 20, 26, 20); c.fillStyle = dim('#8f7a66'); c.beginPath(); c.moveTo(x + 2, f); c.lineTo(x + 24, f); c.lineTo(x + 18, f - 16); c.lineTo(x + 8, f - 16); c.fill();
+      c.strokeStyle = '#8a2b3a'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(x + 1, f - 13); c.lineTo(x + 8, f - 22); c.moveTo(x + 25, f - 13); c.lineTo(x + 18, f - 22); c.stroke();
+    } else { c.fillStyle = '#a9927f'; c.fillRect(x, f - 46, 26, 46); c.fillStyle = '#6d5a55'; c.beginPath(); c.arc(x + 21, f - 22, 1.6, 0, 7); c.fill(); }
+    c.restore(); c.strokeStyle = '#6d5a55'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, f); c.lineTo(x, f - 46); c.lineTo(x + 26, f - 46); c.lineTo(x + 26, f); c.stroke();
+    c.fillStyle = open ? '#17686d' : '#5d5169'; c.beginPath(); c.roundRect(DOOR - 26, f - 60, 46, 11, 2.5); c.fill(); c.fillStyle = open ? '#fff' : '#c9bfd4'; c.font = '800 7.6px Jost, sans-serif'; c.textAlign = 'center'; c.fillText('GANGWAY', DOOR - 3, f - 51.8);
+  }
+  // Walking off: across the Lobby to the door, then away down the ramp. V.leave is { k, who }: how far along you are, from 0 to 1, and
+  // the friend beside you, if there is one.
+  function leaving(G) {
+    const { k, who } = V.leave, me = G.S.me, a = Math.min(1, k * 2), b = Math.max(0, k * 2 - 1), all = [[myLook(me), who ? 5 : 0, 0]]; if (who) all.unshift([G.P[who].look, -6, -12]);
+    for (const [look, dx, from] of all) { const x0 = me.x + from, y = footY(me) + (floorY(4) - 1.4 - footY(me)) * a - 15 * b, s = 1 - .45 * b; c.save(); c.globalAlpha = Math.min(1, (1 - b) * 5); c.translate(x0 + (DOOR + dx * s - x0) * a, y); c.scale(s, s); figure(c, 0, 0, look, { pose: 'walk', f: 1, ph: k * 30 + from }); c.restore(); }
+  }
   function people(G, t, dark) {
     const S = G.S, me = S.me, list = [];
     const x0 = V.x - V.w / 2 / V.z - 40, x1 = V.x + V.w / 2 / V.z + 40;
-    for (const id in S.npc) { const n = S.npc[id]; if (n.room !== 'ashore' && n.x > x0 && n.x < x1) list.push([n, id]); }
-    list.push([me, 'me']); if (S.cat.room !== null || S.cat.wp.length) list.push([S.cat, 'cat']);
+    for (const id in S.npc) { const n = S.npc[id]; if (n.room !== 'ashore' && n.x > x0 && n.x < x1 && V.leave?.who !== id) list.push([n, id]); }
+    if (!V.leave) list.push([me, 'me']); if (S.cat.room !== null || S.cat.wp.length) list.push([S.cat, 'cat']);
     list.sort((a, b) => (b[0].lane - a[0].lane) || (a[0].x - b[0].x));
     for (const [n, id] of list) {
       const y = footY(n);
@@ -226,7 +247,7 @@ export function makeView(canvas) {
 
   // Things drawn over the top: who's noticed you, where you're going, what's picked out.
   function marks(G, t, dark) {
-    if (V.demo) return;
+    if (V.demo || V.leave) return;
     const S = G.S, me = S.me, z = V.z, u = Math.max(.75, Math.min(1.5, 1.1 / z));
     const box = (r, col, w) => { const f = floorY(r.d); c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.roundRect(r.x0 - 1, f - 68, r.x1 - r.x0 + 2, 69, 3); c.stroke(); };
     if (V.hover && !V.drag) box(ROOMS[V.hover], 'rgba(255,255,255,.85)', 1.6 * u);
@@ -259,6 +280,6 @@ export function makeView(canvas) {
     }
   }
   const heart = (x, y, r) => { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.9, y - r * .3, x - r * .8, y - r * 1.5, x, y - r * .4); c.bezierCurveTo(x + r * .8, y - r * 1.5, x + r * 1.9, y - r * .3, x, y + r); c.fill(); };
-  V.dtw = 0;
+  V.dtw = 0; V.leave = null; V.door = DOOR;
   return V;
 }

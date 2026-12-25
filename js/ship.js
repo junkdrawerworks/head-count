@@ -43,7 +43,7 @@ const list = [
   R('dining', 'Dining Room', 4, 108, 432, 'pax', { spots: [...seats(1, 'sit', 128, 154, 180, 206, 232, 258, 284, 310, 336, 362, 388, 414), ...seats(.55, 'sit', 140, 166, 192, 218, 244, 270, 296, 322, 348, 374, 400)], staff: seats(.4, 'stand', 424, 226) }),
   R('galley', 'Galley', 4, 490, 640, 'galley', { spots: seats(.7, 'stand', 520, 560, 604) }),
   R('medical', 'Sick Bay', 4, 648, 790, 'pax', { spots: [...seats(.8, 'sit', 762), ...seats(1, 'lie', 676, 716)] }),
-  R('lobby', 'Lobby', 4, 850, 998, 'pax', { open: 1, spots: seats(.6, 'stand', 926, 944, 962), staff: seats(1, 'stand', 880, 898), gate: { x: 984, l: .7, pose: 'stand' } }),
+  R('lobby', 'Lobby', 4, 850, 998, 'pax', { open: 1, spots: seats(.6, 'stand', 926, 944, 962), staff: seats(1, 'stand', 880, 898), gate: { x: 993, l: .7, pose: 'stand' } }),
   R('office', 'Purser’s Office', 4, 1006, 1110, 'office', { lock: 'keys', spots: [...seats(.8, 'sit', 1046), ...seats(.6, 'stand', 1080)] }),
 
   R('security', 'Security', 2, 850, 956, 'office', { spots: [...seats(.8, 'sit', 886), ...seats(.6, 'stand', 926)] }),

@@ -118,7 +118,7 @@ canvas.drag { cursor: grabbing; }
 
 .dock { grid-area: dock; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #4a3856; padding-bottom: env(safe-area-inset-bottom); }
 .dock button { position: relative; min-height: 48px; background: var(--ink); color: #f7f0fa; text-align: center; font-weight: 600; font-size: 15.5px; }
-.dock button.on { background: var(--brass); color: var(--ink); } .dock button:disabled { color: #8d7a99; } .key:disabled { opacity: .45; }
+.leaving :is(.dock button, .aim) { opacity: .5; } .dock button.on { background: var(--brass); color: var(--ink); } .dock button:disabled { color: #8d7a99; } .key:disabled { opacity: .45; }
 @media (hover: hover) { .dock button:hover:not(.on, :disabled) { background: #453250; } }
 .dock i { position: absolute; margin: -2px 0 0 5px; width: 9px; height: 9px; border-radius: 50%; background: #ff7a5e; }
 

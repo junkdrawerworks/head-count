@@ -9,7 +9,7 @@ import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, around, steady, herePanel, backPanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, around, steady, herePanel, backPanel, leavePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -50,7 +50,7 @@ addEventListener('storage', e => {
 const five = () => { const s = $('title').querySelector('.strip'); if (s) s.style.transform = 'translateY(-50%)'; return s; };
 function home() {
   shut(); save({ quiet: true });
-  view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; away = false; $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
+  view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; V.leave = null; V.busy = false; away = false; $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
   $('title').innerHTML = titleHTML(voyage());
   // The ship goes about its evening behind the title. Getting there takes a slow phone a while, so the title comes up first,
   // on an evening sky, and frame() sails her there a bit at a time.
@@ -68,7 +68,7 @@ function frameTitle() {
 
 function begin(S) {
   shut(); away = false; canvas.classList.remove('wait');
-  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; glad = false;
+  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; V.leave = null; V.busy = false; glad = false;
   $('feed').innerHTML = ''; panel.scrollTop = 0; $('app').classList.remove('asking');
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
@@ -116,13 +116,18 @@ function happened() {
 }
 // The voyage is over: the postcard is yours and there's nothing to carry on with, from this moment. The page about it
 // waits a breath.
+// Off down the gangway: you see yourself go, with the friend who's taking you if there is one. A tap or a key and it's the page.
+const WALK = 2200, still = matchMedia('(prefers-reduced-motion: reduce)');
+const walksOff = ({ was, kind }) => was && ![was, kind].includes('porter') && G.S.me.room === 'lobby' && !still.matches;
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { if (!V.leave || !toEnd || e.repeat || /^(Tab|Shift|Control|Alt|Meta)$/.test(e.key)) return; if (performance.now() - V.leave.from > 350) toEnd = 1; e.preventDefault(); e.stopPropagation(); }, true);
 function record() {
   const k = G.S.over.kind, tab = load(SAVE)?.tab; gather(); first = !prefs.found[k]; prefs.found[k] = (prefs.found[k] || 0) + 1; keep();
-  if (tab === TAB) store(SAVE, null); kept = false; toEnd = performance.now() + 700;
+  if (tab === TAB) store(SAVE, null); kept = false; const now = performance.now(), o = G.S.over; toEnd = now + 700;
+  if (walksOff(o)) { toEnd = now + WALK; V.leave = { from: now, k: 0, who: o.was === 'family' ? o.who : null }; follow = true; play('horn'); }
 }
 function finish() {
-  toEnd = 0; const S = G.S, k = S.over.kind;
-  show('end', endSheet(G, first), true); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught') play('horn');
+  toEnd = 0; V.busy = false; const S = G.S, k = S.over.kind;
+  show('end', endSheet(G, first), true); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught' && !V.leave) play('horn');
 }
 
 // ---------- drawing the page ----------
@@ -151,7 +156,7 @@ function refresh(force) {
   const t = $('tally'); if (!t.firstChild) t.innerHTML = tally(S.count); t.querySelector('.strip').style.transform = `translateY(${(-S.count / 2).toFixed(1)}%)`; t.setAttribute('aria-label', `The purser’s count: ${Math.round(S.count)}% sure there’s one too many. Open his ledger`);
   put($('needs'), needsBar(G)); put($('aim'), aimLine(G));
   // While somebody's talking to you the ship waits, so there's nothing to pause, nowhere to go and no hour to wait.
-  $('app').classList.toggle('asking', !!G.scene); for (const b of [$('pause'), $('places')]) b.disabled = !!G.scene;
+  $('app').classList.toggle('asking', !!G.scene); $('app').classList.toggle('leaving', !!V.leave); for (const b of [$('pause'), $('places')]) b.disabled = !!G.scene;
   put($('pause'), paused ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
   text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed: ${speed} of 3`);
   text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep || !!G.scene;
@@ -164,7 +169,7 @@ function refresh(force) {
   if (held && !force) return;                                  // don't move a button that's being pressed
   // The people here keep the order they were in when you came in.
   const at = m.room || m.at || ''; if (row.G !== G || row.at !== at) row = { G, at, ids: s.who ? [s.who] : [] }; if (!G.scene) row.ids = steady(row.ids, around(G), id => !!S.npc[id].mode);
-  const html = G.scene ? scenePanel(G) : back ? backPanel(G) : herePanel(G, { counted: !!prefs.seen.count || S.ledger.length, allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '');
+  const html = V.leave ? leavePanel(G) : G.scene ? scenePanel(G) : back ? backPanel(G) : herePanel(G, { counted: !!prefs.seen.count || S.ledger.length, allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '');
   if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); return; }
   shown = sig; const had = panel.contains(document.activeElement) ? document.activeElement.dataset : null;
   panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
@@ -190,7 +195,8 @@ function frame(now) {
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
     if (!prefs.seen.mark && !G.scene && Object.values(S.npc).some(n => n.sees && n.sus > 14 && !n.ally && !n.mode)) once('mark', 'A question mark over someone means they’re wondering about you. If it fills up, they come and ask. Leave, and it fades.', 'warn');
     if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G, !prefs.seen.page), true); prefs.seen.page = prefs.seen.count = 1; keep(); play('click'); save(); }
-    if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 + (small() ? feedTall / 2 / V.z : 0) - V.y) * k; V.clamp(); }      // clear of the captions
+    if (V.leave) { V.leave.k = Math.max(0, Math.min(1, (now - V.leave.from) / WALK)); V.busy = true; V.z += (Math.max(V.z, 1.7) - V.z) * (1 - Math.exp(-dt * 3.2)); }      // a little closer, without drawing her again for each step of the way
+    if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += ((V.leave ? V.door : m.x + (m.wp.length ? m.f * 40 : 0)) - V.x) * k; V.y += (floorY(m.d) - 44 + (small() ? feedTall / 2 / V.z : 0) - V.y) * k; V.clamp(); }      // clear of the captions
   }
   if (G.out.length) happened();
   V.draw(G, dt); point(); if (view === 'game' && !$('label').hidden && !V.hover) place();
@@ -254,7 +260,7 @@ function speak(id) { if (!canTalk(G, id)) return; paused = false; follow = true;
 // Whether you're getting about with Tab. If you are, the focus stays where you put it and Space presses what's there. If you
 // pressed something with a mouse or a finger, it lets go, so that Space goes on pausing the ship and not pressing it again.
 addEventListener('keydown', e => { if (e.key === 'Tab') keys = true; }, true); addEventListener('pointerdown', () => { keys = false; }, true);
-document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (e.detail) { if (b && !b.closest('.sheet')) b.blur(); } else keys = true; if (b && !b.disabled && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
+document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (e.detail) { if (b && !b.closest('.sheet')) b.blur(); } else keys = true; if (b && !b.disabled && !(V.leave && toEnd) && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
 panel.addEventListener('pointerdown', () => { held = true; }); addEventListener('pointerdown', () => { if (performance.now() < quiet) early = true; });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = early = false; }, 60));
 

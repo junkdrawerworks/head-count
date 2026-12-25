@@ -88,6 +88,10 @@ function sleeping(G) {
     : m && `${cap(m[0])} is on in the Lido Buffet ${h >= m[1] && h < m[2] ? '' : `from ${five(m[1])} `}until ${five(m[2])}.`;
   return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake about ${clock(Math.round(wakes / 5) * 5)}${safe ? '' : ', or if somebody finds you'}.`, up];
 }
+// While you walk down the gangway there's nothing else to press.
+export function leavePanel(G) {
+  const { was, who } = G.S.over; return `<h2>Down the gangway</h2><p class="state">${was === 'family' ? `With ${esc(G.P[who].n)}, arm in arm.` : 'Don’t look back.'}</p><p class="quiet" style="margin-top:12px">Tap, or press a key, for your postcard.</p>`;
+}
 // Coming back to a voyage: where you are, what you came for and what's next. Nothing moves until you say.
 export function backPanel(G) {
   const S = G.S, me = S.me, s = me.busy || me.asleep ? {} : guide(G), where = me.room ? inThe(me.room) : me.at ? `outside ${the(me.at)}` : me.d % 1 ? 'on the stairs' : `in a passage on ${DECK_NAMES[Math.round(me.d)]}`;

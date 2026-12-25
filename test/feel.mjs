@@ -22,6 +22,31 @@ await sail(page, { t: 1440 + 700, room: 'bag', goal: 'passage', me: { hidden: tr
   PLACES.sky.forEach((at, i) => assert.ok(apart(before.sky[i], after.sky[i]) < 40, `the sky at ${at} went dark with the ship: ${before.sky[i]} to ${after.sky[i]}`)); PLACES.ship.forEach((at, i) => assert.ok(light(after.ship[i]) < 170, `a light left on at ${at}: ${after.ship[i]}`));
   await page.evaluate(() => { headcount.G.S.dark = 0; }); const again = await look(); PLACES.ship.forEach((at, i) => assert.ok(apart(before.ship[i], again.ship[i]) < 6, `${at} stayed dark`)); }
 
+// ---------- leaving ----------
+// In port there's a way off, with a sign over it that's lit once you can use it.
+const sign = () => colour(975, 640 - 4 * 72 - 50);
+for (const [t, lit] of [[1440 + 700, null], [2 * 1440 + 700, true], [4 * 1440 + 480, false], [4 * 1440 + 530, true]]) { await sail(page, { t, room: 'bag', goal: 'passage', me: { hidden: true } }); const c = await sign(); assert.equal(apart(c, [23, 104, 109]) < 25 ? true : apart(c, [93, 81, 105]) < 25 ? false : null, lit, `the sign at ${t}: ${c}`); }
+// You walk off the way you'd expect: through the door, with your friend if it's a friend who's taking you. The postcard is yours from the first step.
+const ready = async (kind, p = page, day = 4) => {
+  await sail(p, { t: day * 1440 + 570, room: 'lobby', goal: 'passage', me: { x: 905 } });
+  await p.evaluate(kind => { const { G, refresh } = headcount, S = G.S, pal = Object.keys(S.npc).find(i => !G.P[i].crew && !G.P[i].kid); if (kind === 'family') { S.npc[pal].ally = 1; S.npc[pal].warm = 95; S.npc[pal].know.name = 1; } if (kind === 'lunch') for (const id in S.npc) if (S.npc[id].room === 'lobby') Object.assign(S.npc[id], { room: 'mess', d: 1, wp: [], hold: 1e9 }); if (kind === 'card') S.id = { n: S.noshow.n, cabin: S.noshow.cabin, since: 1 }; S.me.bag = S.me.bag.filter(b => b.k !== 'card'); refresh(true); [...document.querySelectorAll('.act')].find(b => /gangway/.test(b.textContent)).click(); }, kind);
+  await until(() => p.evaluate(() => !!headcount.G.scene), 9000, 'nobody on the gangway, and no gangway'); await p.waitForTimeout(500);
+}, off = (kind, p = page) => p.evaluate(kind => { const { G } = headcount, i = G.scene.opts.findIndex(o => ({ card: /your key card/, family: /^Walk down with/, lunch: /^Walk off$/ })[kind].test(o.t)); G.S.r = 7; document.querySelectorAll('.opt')[i].click(); return [G.S.over?.kind, performance.now()]; }, kind);
+for (const kind of ['card', 'family', 'lunch', 'early']) {
+  const how = kind === 'early' ? 'card' : kind; await ready(how, page, kind === 'early' ? 2 : 4); let ended; for (let i = 0; i < 8 && !ended; i++) { [ended] = await off(how); if (!ended) { await page.evaluate(() => { headcount.G.scene = null; }); await ready(how, page, kind === 'early' ? 2 : 4); } } assert.equal(ended, kind);
+  assert.equal(await page.evaluate(() => localStorage.getItem('head-count.v1')), null); assert.ok((await page.evaluate(() => JSON.parse(localStorage.getItem('head-count.prefs')).found))[kind] >= 1, 'no postcard till you’re off');
+  await page.waitForTimeout(700); assert.equal(await has('.post'), false, `${kind}: you never saw yourself go`); assert.match(await page.textContent('#panel'), kind === 'family' ? /^Down the gangwayWith .+, arm in arm\./ : /^Down the gangwayDon’t look back/); assert.equal(await page.locator('#panel button').count(), 0, 'something else to press');
+  assert.equal(await page.evaluate(() => { const { V, G } = headcount; return V.leave.k > .15 && V.leave.k < .9 && !!V.leave.who === !!G.S.over.who; }), true);
+  if (kind === 'family') await until(() => has('.post'), 5000, 'you walked off and that was all');
+  else if (kind === 'lunch') { await page.keyboard.press('Enter'); await until(() => has('.post'), 400, 'a key didn’t skip it'); }
+  else { await page.touchscreen.tap(...(kind === 'card' ? [195, 820] : [195, 300])); await until(() => has('.post'), 400, 'a tap didn’t skip it'); await page.waitForTimeout(300); assert.equal(await page.textContent('.sheet h2').then(t => t !== 'Notebook'), true); }
+  // And there's nothing of it left behind for the front page or the next voyage.
+  await page.waitForTimeout(500); await page.click('.sheet [data-do=home]'); if (kind === 'card') { await page.click('[data-do=new]'); await page.click('[data-do=start]'); assert.equal(await S('S.t < 980'), true); } assert.deepEqual(await page.evaluate(() => [headcount.V.leave, headcount.V.busy, document.getElementById('app').dataset.view]), [null, false, kind === 'card' ? 'game' : 'title']);
+}
+// Shut the page half way down and the postcard's kept, and the voyage is over. If you'd rather things kept still, there's no walk at all.
+await page.evaluate(() => localStorage.setItem('head-count.prefs', JSON.stringify({ seen: { tour: 1 } }))); await page.reload(); await ready('lunch'); await off('lunch'); await page.waitForTimeout(400); assert.equal(await has('.post'), false); await page.reload(); assert.equal(await has('[data-do=continue]'), false); assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('head-count.prefs')).found), { lunch: 1 }); await page.click('[data-do=new]'); await page.click('[data-do=start]'); assert.equal(await S('S.t < 980'), true);
+{ const calm = await open({ reducedMotion: 'reduce' }); await ready('lunch', calm); await off('lunch', calm); assert.equal(await calm.evaluate(() => headcount.V.leave), null); await until(() => has('.post', calm), 1500, 'no ending'); await calm.context().close(); }
+
 assert.deepEqual(problems, [], 'problems while playing');
 await browser.close(); server.close();
 console.log('all good');
