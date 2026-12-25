@@ -323,9 +323,9 @@ function plan(G) {
   const bridge = S.goal.id === 'log' && !S.goal.shots.bridge && !(day.last && h > 5.8), dark = h >= 22.5 || h < 6.5, soon = bridge && h >= 3.5 && h < 5.9;
   if (S.goal.id === 'log' && g && (dark || h >= 20) && me.rest >= 28) return step('goal', g);
   if (dark || bridge && h >= 20.5) {
-    const rest = bridge && (h > 12 || h < 5.9) ? 'Old Pell shuts his eyes on the Bridge just after five. Be up by 4:45.' : '';
+    const rest = bridge && (h > 12 || h < 4.75) ? 'Old Pell shuts his eyes on the Bridge just after five. Be up by 4:45.' : '';
     if (me.rest < 80 && !soon && !oversleeps() && (s = bed(G, rest))) return step('night', s);
-    const home = me.room && (S.id && ROOMS[me.room].num === S.id.cabin || S.sofa && ROOMS[me.room].num === S.sofa.cabin), why = soon ? rest : day.last || lastNight(S) && h < 4 ? 'The gangway opens at 8:30, in the Lobby.' : 'Hardly anybody’s up before breakfast, at 7:00. You’d stand out.';
+    const home = me.room && (S.id && ROOMS[me.room].num === S.id.cabin || S.sofa && ROOMS[me.room].num === S.sofa.cabin), why = soon && rest || (day.last || lastNight(S) && h < 4 ? 'The gangway opens at 8:30, in the Lobby.' : 'Hardly anybody’s up before breakfast, at 7:00. You’d stand out.');
     if (dark) return step('night', me.hidden || home ? wait(home ? 'Stay in the cabin.' : 'Stay hidden.', why) : hideSpot(G, { why }) || wait('Keep out of the way.', why));
   }
   if (me.neat < 45 && (s = wash(G))) return step('neat', s);

@@ -27,6 +27,7 @@ export function truth(G, s) {
   if (s.use !== undefined) is(me.bag[s.use]?.k === 'outfit' && s.do.includes(me.bag[s.use].n) && (s.room || !watchers(G).length), 'can’t change here');
   if (s.act === 'eatitem') is(me.bag[s.arg]?.k === 'food', 'nothing to eat');
   if (/^Stay hidden/.test(s.do)) is(me.hidden, 'you aren’t');
+  if (/Be up by 4:45/.test(said)) is(hour(S) > 12 || hour(S) < 4.76, 'it’s later than that');
   if (s.wait && !s.hot) is(/“Wait an hour”/.test(s.do) && !S.chase, 'nothing to press');
   for (const id in G.P) if (!G.P[id].crew && nameOf(G, id) !== G.P[id].n) is(!said.includes(G.P[id].n), 'you haven’t heard that name');
   if (!S.flags.noshow) is(!said.includes(S.noshow.n), 'you haven’t heard that name');
