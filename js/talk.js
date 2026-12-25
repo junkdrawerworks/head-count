@@ -43,6 +43,7 @@ const ASK = {
 };
 export function challenge(G, id, why) {
   const S = G.S, n = S.npc[id], p = G.P[id], me = S.me, lv = level(S), room = me.room && ROOMS[me.room];
+  if (n.mode) n.go = true;       // they came over specially. Whichever way it ends, they've somewhere else to be
   n.mode = null; n.hold = S.t + 3; n.challenged = (n.challenged || 0) + 1;
   const crewMe = isCrewNow(S), dept = OUTFITS[me.out].dept, own = p.dept === dept;
   const theirs = room && (p.cabin && p.cabin === room.num || p.bed === room.id);

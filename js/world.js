@@ -383,7 +383,7 @@ function think(G, id, dt) {
     if (near && !me.hidden && n.sees) {
       halt(n);
       if (n.mode === 'chase') { S.chase = null; n.mode = null; G.scene = caughtScene(G, id, 'chase'); return; }
-      n.mode = null; stopBusy(G); if (me.asleep) wake(G); halt(me); me.goal = null;
+      stopBusy(G); if (me.asleep) wake(G); halt(me); me.goal = null;
       S.stats.close++;
       G.scene = challenge(G, id); return;
     }

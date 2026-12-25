@@ -72,6 +72,19 @@ test('a chase ends when the bells do, and a borrowed sofa ends at nine', () => {
   }
 });
 
+test('somebody who came over to ask you something goes back to what they were doing', () => {
+  let won = 0, lost = 0; const noon = fresh(); skip(noon, 1440 + 810); const then = JSON.stringify(noon.S);
+  for (const id of ['dragan', 'keith', 'joon', 'odette', 'coral', ...Object.values(fresh().P).filter(p => !p.crew && !p.kid).slice(0, 8).map(p => p.id)]) for (let r = 1; r <= 6; r++) {
+    // They cross the library to you, they ask, and you give the first answer with odds on it.
+    const G = restore(JSON.parse(then)), S = G.S, me = S.me, n = S.npc[id]; put(G, 'library'); if (['library', 'ashore'].includes(n.plan[0].room)) continue;
+    Object.assign(n, { room: 'library', d: me.d, x: me.x + 14, lane: me.lane, wp: [], mode: 'approach', since: S.t, follow: 0, hold: 0, cool: 0, sus: 90, sees: 1 }); for (const o in S.npc) if (o !== id) S.npc[o].sus = 0;
+    tick(G, .25); assert.equal(G.scene?.who, id); S.r = r * 7919; const next = G.scene.opts.find(o => o.p).f(); G.scene = null; const yes = next.opts[0].t === 'Go'; if (!yes && id === 'dragan') continue;
+    for (let i = 0; i < 12; i++) { for (const o in S.npc) S.npc[o].sus = 0; me.food = me.rest = 90; tick(G, .5); G.scene = null; }
+    yes ? won++ : lost++; assert.ok(n.room !== 'library' || n.wp.length, `${id} is still standing there, ${yes ? 'satisfied' : 'on the way to the purser'}`);
+  }
+  assert.ok(won > 5 && lost > 5, `${won} satisfied, ${lost} not`);
+});
+
 test('the same start and the same moves give the same voyage, and a save carries on where it left off', () => {
   const run = save => {
     let G = fresh({ goal: 'letter' });
