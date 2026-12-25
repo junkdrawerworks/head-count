@@ -21,7 +21,7 @@ export const OUTFITS = {      // a: how you'd say what somebody's in
   boiler: { n: 'Boiler suit', a: 'a boiler suit', k: 'crew', dept: 'boiler' }, officer: { n: 'Officer’s whites', a: 'officer’s whites', k: 'crew', dept: 'officer' },
 };
 export const LEVELS = [
-  { n: 'Nobody suspects', d: 'The numbers look right to everyone who looks.' },
+  { n: 'The count looks right', d: 'Mr. Finch’s sums come to 54, as they should. That’s only the sums: anybody who sees you can still ask who you are.' },
   { n: 'The numbers are off', port: 'numbers are off', d: 'Mr. Finch is recounting. Sit down in the Lido Buffet and a waiter may ask for your card.' },
   { n: 'They’re looking', port: 'they’re looking', d: 'Security searches the places a person could sleep. Don’t use the same one twice.' },
   { n: 'Looking for you', port: 'looking for you', d: 'Every crew member has been told what you were wearing. Change it.' },

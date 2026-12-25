@@ -45,6 +45,7 @@ a { color: inherit; }
 .wheel.last { background: var(--ox); }
 .wheel .strip { transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
 @media (min-width: 700px) and (max-width: 1100px), (min-width: 560px) and (max-height: 500px) { .bar { gap: 5px; } .key { width: 33px; } .when strong { font-size: 15.5px; } .bar .wheel { width: 14px; font-size: 17px; } }
+@media (max-width: 340px) { .bar { gap: 5px; padding: 8px 7px; } .key { width: 32px; } .bar .wheel { width: 14px; font-size: 17px; } .when span { font-size: 12px; } }      /* room for the line under the clock */
 
 .needs { grid-area: needs; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 12px 8px; background: var(--ink); color: #e6dbec; font-size: 13px; font-weight: 600; }
 .need { display: flex; align-items: center; gap: 7px; }
