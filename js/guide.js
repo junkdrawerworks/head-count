@@ -7,7 +7,7 @@
 import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
-import { goalDone, birdieGone, onReceipt, OFF, PORTER } from './goals.js';
+import { goalDone, birdieGone, onReceipt, pastBosun, OFF, PORTER } from './goals.js';
 import { gangwayScene, canTalk, met, OPENS } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
 import { reason } from './noticed.js';
@@ -142,7 +142,7 @@ export function gate(G, { manned = false, out = G.S.me.out } = {}) {
 }
 const paxOut = S => pax(S) ? S.me.out : S.me.bag.find(b => b.k === 'outfit' && OUTFITS[b.o].k === 'pax')?.o;
 const bestGate = G => { const o = paxOut(G.S); return Math.max(gate(G, { manned: true }).p, o ? gate(G, { manned: true, out: o }).p : 0); };
-const NOTHING = 'You’ve no card and no friend to walk off with. The bosun won’t stand there all day.';
+const nothing = G => `${pastBosun(G) ? 'What you have may not get you past the bosun, and he' : 'You’ve no card and no friend to walk off with. The bosun'} won’t stand there all day.`;
 const lastNight = S => dayOf(S) === S.days.length - 2;
 // The night before: a trunk, unless there's something as good to show the bosun in the morning, or they're looking for
 // you, when it's a coin toss.
@@ -168,7 +168,7 @@ function gangway(G) {
     const s = at(G, 'lobby', 'gangway', { then: `Then “${o.t.replace(/^“|\.?”$/g, '')}”.`, why: open ? 'Nobody’s checking cards at the moment. It won’t last.' : o.p >= .6 ? 'She sails at 16:00, and from 13:00 the crew search every room.' : `${o.p >= .5 ? 'It’s better than even' : 'It’s a long shot'}, and it’s what’s left. She sails at 16:00.` });
     return s && { ...s, gate: o.p, open };
   }
-  const knows = S.tips.includes('gil'), why = knows ? 'At 11:40 the bosun goes for his lunch, and nobody covers the gangway.' : NOTHING;
+  const knows = S.tips.includes('gil'), why = knows ? 'At 11:40 the bosun goes for his lunch, and nobody covers the gangway.' : nothing(G);
   return { slack: 1, ...waitHidden(G, why) };
 }
 // The best you could say when you got there. If there's nobody on it now, and there will be by the time you've walked down
@@ -192,6 +192,8 @@ function meet(G, why) {
   const n = r => inside(G, r).filter(id => unmet(G, id) && !chatted(G, id)).length, r = CHAT.filter(r => r !== me.room && !wary(G, r) && !(r === 'theatre' && hour(S) >= 20.5 && hour(S) < 22)).sort((a, b) => n(b) - n(a) || walk(G, a) - walk(G, b))[0], k = inside(G, r).filter(id => unmet(G, id) && !met(S.npc[id])).length;
   return n(r) ? { room: r, some: 1, do: `Go to ${the(r)}. ${k > 1 ? `There are ${k} people` : 'There’s somebody'} there you ${k ? 'haven’t met' : 'don’t know much about'}.`, why } : null;
 }
+// What a friend's for on the last morning.
+const arm = S => `A friend can walk you down the gangway. It ${hour(S) < OFF.gangway[0] ? 'opens at 8:30' : 'closes at 16:00'}.`;
 // Somebody whose subject you know, in a room you can walk into.
 function friend(G) {
   const S = G.S, me = S.me; if (!pax(S)) return null;
@@ -199,7 +201,7 @@ function friend(G) {
   const id = Object.keys(S.npc).filter(id => { const n = S.npc[id], p = G.P[id]; return !p.crew && !p.kid && !n.ally && !n.mode && n.sus < 40 && up(G, id) && CHAT.includes(n.room) && !wary(G, n.room) && !chatted(G, id) && likes(id) && (n.room !== me.room || canTalk(G, id)); }).sort((a, b) => (S.npc[b].room === me.room) - (S.npc[a].room === me.room) || S.npc[b].warm - S.npc[a].warm || walk(G, S.npc[a].room) - walk(G, S.npc[b].room))[0];
   if (!id) return null;
   const n = S.npc[id], here = n.room === me.room, tell = n.warm >= OPENS.truth.at, topic = low(TOPICS[likes(id)]);
-  return { who: id, room: here ? undefined : n.room, do: `${here ? 'Tap' : `Go to ${the(n.room)}, tap`} ${whom(G, id)} and press “Talk about ${topic}”.`, why: tell ? 'They like you enough to be told the truth, and somebody who knows will walk you off on the last day.' : 'You know they like it. Friends bring you food, lend you a sofa and vouch for you.' };
+  return { who: id, room: here ? undefined : n.room, do: `${here ? 'Tap' : `Go to ${the(n.room)}, tap`} ${whom(G, id)} and press “Talk about ${topic}”.`, why: today(S).last ? `${tell ? 'They like you enough to be told the truth. ' : ''}${arm(S)}` : tell ? 'They like you enough to be told the truth, and somebody who knows will walk you off on the last day.' : 'You know they like it. Friends bring you food, lend you a sofa and vouch for you.' };
 }
 
 // ---------- what you came for ----------
@@ -344,11 +346,11 @@ function plan(G) {
   if (g) return step('goal', g);
   if (!day.last && (s = papers(G))) return step('papers', s);
   if (t) return step('trunk', t);
-  if (h > 7 && h < 22.3) {
+  if (h > 7 && h < 22.3 && !(day.last && bestGate(G) >= .6)) {      // on the last morning, not if you've something to show the bosun
     const close = Object.values(S.npc).filter(n => n.ally || n.warm >= 60).length; if (close < 2 && (s = friend(G))) return step('friend', s);
-    if (S.stats.met < 12 && close < 3 && (s = meet(G, 'Friends bring you food, lend you a sofa and vouch for you.'))) return step('meet', s);
+    if (S.stats.met < 12 && close < 3 && (s = meet(G, day.last ? arm(S) : 'Friends bring you food, lend you a sofa and vouch for you.'))) return step('meet', s);
   }
-  if (day.last && h >= 7) return step('off', bestGate(G) < .6 ? waitHidden(G, NOTHING) : me.room === 'lobby' ? wait('', 'The gangway opens at 8:30.') : at(G, 'lobby', null, { then: 'The gangway opens at 8:30.', why: 'She sails at 16:00, and you want to be off her by then.' }));
+  if (day.last && h >= 7) return step('off', bestGate(G) < .6 ? waitHidden(G, nothing(G)) : me.room === 'lobby' ? wait('', 'The gangway opens at 8:30.') : at(G, 'lobby', null, { then: 'The gangway opens at 8:30.', why: 'She sails at 16:00, and you want to be off her by then.' }));
   return step('idle', wait('Nothing needs doing.', lastNight(S) && bestGate(G) >= .6 && goalDone(S) ? `Tomorrow from 8:30, go down the gangway in the Lobby and press “${gate(G, { manned: true, out: paxOut(S) || me.out }).t}”.` : next(G)));
 }
 

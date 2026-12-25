@@ -712,6 +712,19 @@ test('sent down an empty gangway in the middle of a voyage, you’re there befor
   assert.ok(sent > 20 && held > 20, `${sent} sent, ${held} not`);
 });
 
+test('on the last morning, with a card, it’s the gangway from seven until it opens; without one, a friend is for walking you down it', () => {
+  const mins = { off: 0, friend: 0, meet: 0 };
+  for (let seed = 1; seed <= 12; seed++) for (const goal of ['passage', 'ring']) for (const card of [true, false]) for (const room of ['lobby', 'library']) {
+    const G = fresh({ seed, goal, voyage: seed % 2 ? 'cruise' : 'weekend' }), S = G.S; S.goal.done = true; skip(G, last(G) + 420); if (card) S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; for (const id in S.npc) { S.npc[id].warm = 0; if (!card && seed % 3) S.npc[id].know.t0 = 1; } S.stats.met = 0;
+    for (; S.t < last(G) + 510; tick(G, 1)) {
+      G.scene = null; Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); for (const id in S.npc) if (S.npc[id].mode || !card) Object.assign(S.npc[id], { mode: null, sus: 0 }); put(G, room); G.hint = null; const s = guide(G), says = `${s.do} ${s.why}`, at = `seed ${seed}, ${goal}, ${S.t % 1440 / 60}: ${says}`; if (s.hot) continue; mins[s.id]++;
+      if (card) { assert.equal(s.id, 'off', at); assert.match(says, room === 'lobby' ? /^Press “Wait an hour”\. The gangway opens at 8:30\.$|“Go down the gangway”/ : /^Go to the Lobby\. The gangway opens at 8:30\.|^Go to the Lobby and press “Go down the gangway”/, at); }
+      else if (s.id === 'friend' || s.id === 'meet') assert.match(s.why, /^A friend can walk you down the gangway\. It opens at 8:30\.$/, at);
+    }
+  }
+  assert.ok(mins.off > 1000 && mins.friend > 100 && mins.meet > 0, JSON.stringify(mins));
+});
+
 test('what you’re told about the drill, the weather and a locked door is so', () => {
   const G = fresh({ seed: 9, voyage: 'long' }), S = G.S, said = []; while (S.t < 1030) { tick(G, 1); said.push(...G.out.splice(0).filter(e => e.type === 'say').map(e => e.text)); G.scene = null; }
   assert.ok(said.includes('Lifeboat drill. Every passenger is out on deck until 17:45. The crew are still about below.')); assert.ok(Object.keys(S.npc).some(id => G.P[id].crew && ROOMS[S.npc[id].room] && ROOMS[S.npc[id].room].d < 3), 'nobody below after all');
