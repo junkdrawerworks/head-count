@@ -23,12 +23,11 @@ const at5 = t => clock(Math.round(t / 5) * 5);                             // pe
 export const whom = (G, id) => lower(nameOf(G, id));
 
 // ---------- who's where, and how long it takes to get there ----------
+const mins = ({ x, d }, wp, speed) => { let n = 0; for (const [k, v] of wp) { if (k === 'x') { n += Math.abs(v - x) / speed; x = v; } else if (k === 'd') { n += Math.abs(v - d) * 2; d = v; } } return n; };
 export function walk(G, id) {
   const S = G.S, me = S.me, r = ROOMS[id];
   if (me.room === id || me.at === id) return 0;
-  let x = me.x, d = me.d, n = 1.5;
-  for (const [k, v] of route(me, r, { x: r.cx }, pax(S) ? -1 : 1)) { if (k === 'x') { n += Math.abs(v - x) / 60; x = v; } else if (k === 'd') { n += Math.abs(v - d) * 2; d = v; } }
-  return n / ((me.food < 15 || me.rest < 15 ? .72 : 1) * (today(S).rough ? .88 : 1));
+  return (1.5 + mins(me, route(me, r, { x: r.cx }, pax(S) ? -1 : 1), 60)) / ((me.food < 15 || me.rest < 15 ? .72 : 1) * (today(S).rough ? .88 : 1));
 }
 // Whether the way to a room goes past somebody.
 function past(G, id, who) {
@@ -163,7 +162,7 @@ function gangway(G) {
     const s = fits(S.me.out) ? at(G, 'bag', 'porter', { then: 'Before 9:00.', why }) : wear(G, fits, 'Porters carry the bags ashore from the Baggage Hold until 9:00, and nobody looks at them.'); if (s) return s;
   }
   if (h < OFF.gangway[0] - walk(G, 'lobby') / 60) return null;
-  const now = gate(G), open = now.open && !plannedAt(G, S.t + walk(G, 'lobby')), o = open ? now : gate(G, { manned: true }), lunch = h < 12.6;
+  const o = onArrival(G), open = o.open, lunch = h < 12.6;
   if (!open && !pax(S) && best > o.p + .05) return wear(G, k => OUTFITS[k].k === 'pax', 'You’ve something to show the bosun, but not in a uniform.');
   if (open || o.p >= .6 || !lunch) {
     const s = at(G, 'lobby', 'gangway', { then: `Then “${o.t.replace(/^“|\.?”$/g, '')}”.`, why: open ? 'Nobody’s checking cards at the moment. It won’t last.' : o.p >= .6 ? 'She sails at 16:00, and from 13:00 the crew search every room.' : `${o.p >= .5 ? 'It’s better than even' : 'It’s a long shot'}, and it’s what’s left. She sails at 16:00.` });
@@ -172,7 +171,12 @@ function gangway(G) {
   const knows = S.tips.includes('gil'), why = knows ? 'At 11:40 the bosun goes for his lunch, and nobody covers the gangway.' : NOTHING;
   return { slack: 1, ...waitHidden(G, why) };
 }
-const plannedAt = (G, t) => { const s = planned(G.S.npc.gil, t); return s.room === 'lobby' && s.what === 'gate'; };
+// The best you could say when you got there. If there's nobody on it now, and there will be by the time you've walked down
+// and found the button, it's as if they were on it already. Whoever's due is late by as long as it takes them to walk there.
+export function onArrival(G) {
+  const S = G.S, t = S.t + walk(G, 'lobby') + 3, now = gate(G), due = id => { const n = S.npc[id], s = planned(n, t); return s.room === 'lobby' && Math.max(S.t, s.t) + mins(n, route(n, ROOMS.lobby, ROOMS.lobby.gate, 1), n.v) < t; };
+  return now.open && (due('gil') || due('dragan')) ? gate(G, { manned: true }) : now;
+}
 function waitHidden(G, why) { const S = G.S; return S.me.hidden ? wait('Stay hidden.', why) : hideSpot(G, { why }) || wait('Keep out of the way.', why); }
 
 // ---------- people ----------
@@ -306,7 +310,7 @@ function plan(G) {
   const g = goal(G), t = trunk(G);
   if (t && !t.early) return step('trunk', t);
   if (day.last && !(g && h < 11.4)) { s = gangway(G); if (s && !(s.slack && (me.food < 25 || me.neat < 40 || g))) return step('off', s); }
-  if (!day.last && docked(S) && goalDone(S) && S.goal.id !== 'passage') { const e = gate(G); s = e.p >= .7 && at(G, 'lobby', 'gangway', { then: `Then “${e.t.replace(/^“|\.?”$/g, '')}”.`, why: 'You have what you came for. You can get off here.' }); if (s) return step('early', { ...s, gate: e.p }); }
+  if (!day.last && docked(S) && goalDone(S) && S.goal.id !== 'passage') { const e = onArrival(G); s = e.p >= .7 && at(G, 'lobby', 'gangway', { then: `Then “${e.t.replace(/^“|\.?”$/g, '')}”.`, why: 'You have what you came for. You can get off here.' }); if (s) return step('early', { ...s, gate: e.p }); }
   // Staying on your feet. On the last morning a long sleep would run past the gangway.
   const late = day.last || lastNight(S) && h > 21, oversleeps = () => late && wakesAt(G) > (S.days.length - 1) * DAY + 690;
   if (me.food < 25) return step('food', starving(G), 1);

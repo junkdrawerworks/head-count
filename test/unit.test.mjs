@@ -6,7 +6,7 @@ import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
-import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
+import { advice, guide, gate, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
@@ -698,6 +698,18 @@ test('on the last day the box waits for a way off that works', () => {
   // The night before: a trunk from nine, unless they're looking for you.
   const N = fresh(), Q = N.S; skip(N, last(N) - 150); put(N, 'library'); Object.assign(Q.me, { food: 90, rest: 90, neat: 90, bag: [] }); const now = () => { N.hint = null; return advice(N); };
   assert.match(now(), /Baggage Hold and press “Empty a trunk and climb in”\. It ends the voyage/); Q.count = 60; assert.doesNotMatch(now(), /trunk/);
+});
+
+test('sent down an empty gangway in the middle of a voyage, you’re there before the bosun is', () => {
+  let sent = 0, held = 0; for (let seed = 1; seed <= 14; seed++) {
+    const G = fresh({ seed, goal: 'ring' }); G.S.goal.done = true; skip(G, 1440 + 466); const then = JSON.stringify(G.S);
+    for (const later of [0, 4, 8]) for (const room of ['casino', 'library', 'lido', 'sun', 'bag']) {
+      const B = restore(JSON.parse(then)), S = B.S, run = ok => { while (ok()) { for (const id in S.npc) S.npc[id].sus = 0; tick(B, .5); B.scene = null; } }; const at = S.t + later; put(B, room); run(() => S.t < at); if (!gate(B).open) continue;
+      const s = guide(B); if (s.id === 'early') { sent++; assert.match(s.do, /“Go down the gangway”\. Then “Walk off”/); } else held++;
+      goTo(B, 'lobby'); run(() => S.me.room !== 'lobby' || S.me.wp.length); if (s.id === 'early') { run(() => S.t < at + 1); assert.ok(gate(B).open, `seed ${seed}, from the ${room} at ${at % 1440}: he was there first`); } else { const by = S.t + 4; run(() => S.t < by); assert.ok(!gate(B).open, `seed ${seed}, from the ${room} at ${at % 1440}: there was time`); }
+    }
+  }
+  assert.ok(sent > 20 && held > 20, `${sent} sent, ${held} not`);
 });
 
 test('what you’re told about the drill, the weather and a locked door is so', () => {
