@@ -2,7 +2,7 @@ import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, end as end_, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
-import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
+import { ROOMS, ROOM_LIST, CABINS, STAIRS, route, the } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
@@ -12,7 +12,7 @@ import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
 import { deal } from '../js/rng.js';
-import { nameOf, tag, stopBusy, keepsake, nailed, awake } from '../js/world.js';
+import { nameOf, tag, stopBusy, keepsake, nailed, awake, clock } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
@@ -485,6 +485,17 @@ test('the box says what friends are for once, and after that how close you are t
   for (let i = 1; i <= 3; i++) { let was = '', told = 0, all = 0; play({ seed: i * 13 + 7, voyage: 'cruise', goal: 'passage', style: 'box', check(G) { if (G.S.over || G.scene || G.S.me.busy || G.S.me.asleep) return; const s = guide(G); if (s.do === was) return; was = s.do; if (['meet', 'friend'].includes(s.id)) all++; if (WHAT.test(s.why)) told++; } }); assert.ok(told < 6 && all > told * 2, `${told} of ${all}`); }
 });
 
+test('sent to a room with people in it, you find somebody there; and with nobody about, it says where they’ll be', () => {
+  let sent = 0, later = 0;
+  for (let seed = 1; seed <= 40; seed++) for (const [t, room] of [[101, 'linen3'], [1440 + 600, 'laundry'], [1440 + 835, 'bag'], [1440 + 1035, 'library'], [1440 + 1130, 'gym'], [1440 + 1275, 'lobby']]) {
+    const G = fresh({ seed, voyage: seed % 2 ? 'cruise' : 'weekend', goal: ['passage', 'letter', 'ring'][seed % 3] }), S = G.S, me = S.me, calm = () => { G.scene = null; Object.assign(me, { food: 90, rest: 90, neat: 90, busy: null }); for (const id in S.npc) if (S.npc[id].mode || G.P[id].crew) Object.assign(S.npc[id], { mode: null, sus: 0 }); };
+    skip(G, t < 200 ? 960 + t : t); Object.assign(S, { id: { n: 'x', cabin: 301 }, count: 0 }); give(G, { k: 'passkey', n: 'Pass key' }); calm(); put(G, room); G.hint = null; const s = guide(G), says = `seed ${seed}, ${clock(S.t)}: ${s.do} ${s.why}`, at = s.do.match(/^You’re set until about (\d+):(\d+), when there’ll be people (?:in|on|at) (the [^.]+)\./);
+    if (s.some) { sent++; goTo(G, s.room); for (let i = 0; i < 300 && me.room !== s.room; i++) { calm(); tick(G, .25); } calm(); assert.equal(me.room, s.room, says); const n = guide(G); assert.ok(n.who && canTalk(G, n.who), `${says} At ${clock(S.t)}: ${n.do}`); }
+    if (at) { later++; const r = Object.keys(ROOMS).find(r => the(r) === at[3]); skip(G, Math.floor(S.t / 1440) * 1440 + +at[1] * 60 + +at[2] + 5); assert.ok(Object.keys(S.npc).filter(id => S.npc[id].room === r && !G.P[id].crew).length > 1, `${says} At ${clock(S.t)} there’s nobody`); }
+  }
+  assert.ok(sent > 40 && later > 40, `${sent}, ${later}`);
+});
+
 test('stand still and the box keeps to the person it’s named, until you’ve talked or they can’t be', () => {
   let long = 0;
   for (const [seed, goal, t, room] of [[3, 'passage', 2 * 1440 + 1275, 'casino'], [4, 'letter', 1440 + 1275, 'casino'], [5, 'ring', 1440 + 640, 'library'], [6, 'passage', 1440 + 700, 'lido'], [7, 'letter', 2 * 1440 + 620, 'sun'], [8, 'passage', 1440 + 1290, 'obs']]) {
@@ -503,7 +514,7 @@ test('stand still and the box keeps to the person it’s named, until you’ve t
 test('it doesn’t send you on to talk to somebody you’ve just talked to on the way', () => {
   for (const seed of [3, 4, 5]) {
     const G = fresh({ seed, voyage: 'cruise' }), S = G.S; skip(G, 1440 + 700); Object.assign(S, { id: { n: 'x', cabin: 301 }, count: 0 }); S.stats.met = 12; const id = pal(G), n = S.npc[id], me = S.me; for (const k in S.npc) Object.assign(S.npc[k], { sus: 0, mode: null, know: {} });
-    Object.assign(n, { room: 'pool', d: ROOMS.pool.d, x: ROOMS.pool.cx, wp: [], warm: 20, met: 1, know: { name: 1, t0: 1 }, used: [], hold: S.t + 300 }); put(G, 'library'); G.hint = null; const s = guide(G); assert.deepEqual([s.id, s.who, s.room], ['friend', id, 'pool'], s.do);
+    Object.assign(n, { plan: [{ t: 0, room: 'pool', what: 'swim' }], room: 'pool', d: ROOMS.pool.d, x: ROOMS.pool.cx, wp: [], warm: 20, met: 1, know: { name: 1, t0: 1 }, used: [], hold: S.t + 300 }); put(G, 'library'); G.hint = null; const s = guide(G); assert.deepEqual([s.id, s.who, s.room], ['friend', id, 'pool'], s.do);
     goTo(G, 'pool'); for (let i = 0; i < 400 && me.room; i++) tick(G, .25); assert.equal(guide(G).do, s.do, 'it changed its mind on the way');
     Object.assign(n, { d: me.d, x: me.x + 10, room: null }); talk(G, id).opts.find(o => o.topic && /You know/.test(o.s)).f(); Object.assign(n, { d: ROOMS.pool.d, x: ROOMS.pool.cx, room: 'pool' }); const now = guide(G); assert.notEqual(now.who, id, `still: ${now.do}`); assert.ok(me.wp.length, 'you stopped');
   }

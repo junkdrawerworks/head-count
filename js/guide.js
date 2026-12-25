@@ -4,7 +4,7 @@
 // to do but let time pass, hot that it can't wait. It changes nothing in S. What it says has to be true, so whether a
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
-import { ROOMS, cabinId, route, lengthOf, zoneAt, the } from './ship.js';
+import { ROOMS, cabinId, route, lengthOf, zoneAt, the, inThe } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, pastBosun, OFF, PORTER } from './goals.js';
@@ -211,7 +211,8 @@ function waitHidden(G, why) { const S = G.S; return S.me.hidden ? wait('Stay hid
 
 // ---------- people ----------
 const CHAT = ['lido', 'obs', 'library', 'casino', 'pool', 'sun', 'prom', 'gym', 'spa', 'shop', 'lobby', 'theatre'];
-const unmet = (G, id) => { const n = G.S.npc[id], p = G.P[id]; return !p.crew && !p.kid && !n.know.home && n.sus < 40 && !n.mode && up(G, id); };
+const unasked = (G, id) => { const n = G.S.npc[id], p = G.P[id]; return !p.crew && !p.kid && !n.know.home && n.sus < 40 && !n.mode; };
+const unmet = (G, id) => unasked(G, id) && up(G, id);
 const chatted = (G, id) => G.S.npc[id].spoke > G.S.t - 60;
 // Whoever the box last named, if they're in this room and still one of the people it could mean. While you stand there it doesn't
 // move on to somebody else because they've come nearer: only once you've talked, or they've gone, dropped off or turned suspicious.
@@ -219,7 +220,15 @@ const kept = (G, ids) => G.S.me.room && G.S.npc[G.named]?.room === G.S.me.room &
 // Passengers don't talk to a uniform.
 const civvies = G => pax(G.S) ? null : wear(G, o => o === 'casual' && !(G.S.wanted?.out === o && level(G.S) >= 2 && !G.S.me.hat), 'Passengers don’t chat to a uniform.') || at(G, 'laundry', 'rack', { arg: 'casual', why: 'Passengers don’t chat to a uniform.' });
 // A friend is made by talking about what they like. While you're looking for Birdie, what somebody does is worth as much to you.
-const seeking = S => S.goal.id === 'letter' && !goalDone(S) && !birdieGone(S);
+const finding = S => ['letter', 'ring'].includes(S.goal.id) && !goalDone(S) && !birdieGone(S), seeking = S => S.goal.id === 'letter' && finding(S);
+// When somebody gets to a room they're due in. They set out when their timetable says, and it can be a long way.
+const arrives = (n, s) => { const a = ROOMS[planned(n, s.t - 1).room], b = ROOMS[s.room], from = a && { x: a.cx, d: a.d }; return s.t + (a ? mins(from, route(from, b, { x: b.cx }, -1), 50) : 10); };
+// Who you'd find in a room when you got there, going by their timetables: a deck that's about to empty is no good to you, and with
+// the lights out nobody will talk to you anywhere. Looking for somebody on the last morning, it counts whoever's on their way too.
+function due(G, room) {
+  const S = G.S, t = S.t + walk(G, room) + 2, late = today(S).last && finding(S);
+  return S.dark > t ? [] : Object.keys(S.npc).filter(id => { const n = S.npc[id], s = planned(n, S.t); return s.room === room && planned(n, t).room === room && unmet(G, id) && !chatted(G, id) && (n.room === room || late && arrives(n, s) < t); });
+}
 // Anybody in here you could go up to and don't know much about.
 const strangers = G => G.S.me.room ? inside(G, G.S.me.room).filter(id => unmet(G, id) && !chatted(G, id) && canTalk(G, id)) : [];
 function meet(G, why) {
@@ -227,8 +236,14 @@ function meet(G, why) {
   // Whoever's nearest, and somebody who's about to leave only if there's nobody else.
   const near = strangers(G), going = id => planned(S.npc[id], S.t + 10).room !== me.room, here = kept(G, near) || near.sort((a, b) => going(a) - going(b) || Math.abs(S.npc[a].x - me.x) - Math.abs(S.npc[b].x - me.x))[0];
   if (here) return { who: here, do: `Tap ${whom(G, here)} and talk. Ask “Where’s home?”${seeking(S) ? ' and “What do you do?”' : ', then “Talk about…” until you find what they like.'}`, why };
-  const n = r => inside(G, r).filter(id => unmet(G, id) && !chatted(G, id)).length, r = CHAT.filter(r => r !== me.room && !wary(G, r) && !(r === 'theatre' && hour(S) >= 20.5 && hour(S) < 22)).sort((a, b) => n(b) - n(a) || walk(G, a) - walk(G, b))[0], k = inside(G, r).filter(id => unmet(G, id) && !met(S.npc[id])).length;
-  return n(r) ? { room: r, some: 1, do: `Go to ${the(r)}. ${k > 1 ? `There are ${k} people` : 'There’s somebody'} there you ${k ? 'haven’t met' : 'don’t know much about'}.`, why } : null;
+  const there = Object.fromEntries(CHAT.map(r => [r, due(G, r)])), r = CHAT.filter(r => r !== me.room && !wary(G, r) && !(r === 'theatre' && hour(S) >= 20.5 && hour(S) < 22)).sort((a, b) => there[b].length - there[a].length || walk(G, a) - walk(G, b))[0];
+  const now = there[r].filter(id => S.npc[id].room === r), k = (now.length ? now : there[r]).filter(id => !met(S.npc[id])).length;
+  return there[r].length ? { room: r, some: 1, do: `Go to ${the(r)}. There${now.length ? k > 1 ? ' are' : '’s' : '’ll be'} ${k > 1 ? `${k} people` : 'somebody'} there you ${k ? 'haven’t met' : 'don’t know much about'}${now.length ? '' : ' by the time you arrive'}.`, why } : null;
+}
+// With nobody about, where there'll next be a few people you could ask, and when: the first room their timetables put three of them in.
+function gathers(G) {
+  const S = G.S, all = Object.keys(S.npc).filter(id => unasked(G, id)).map(id => S.npc[id]), end = Math.min(S.t + 300, Math.floor(S.t / DAY) * DAY + 1320);
+  return CHAT.filter(r => r !== 'theatre').map(room => ({ room, t: all.flatMap(n => { const s = n.plan.find(s => s.t > S.t && s.room === room && isUp(s)); return s ? arrives(n, s) : []; }).sort((a, b) => a - b)[2] })).filter(x => x.t < end).sort((a, b) => a.t - b.t)[0];
 }
 // Passengers who'd walk you off, and whether it's still worth making more of them.
 const pals = G => Object.keys(G.S.npc).filter(id => { const n = G.S.npc[id], p = G.P[id]; return !p.crew && !p.kid && (n.ally || n.warm >= FRIEND); }).length;
@@ -252,8 +267,8 @@ function nearly(G, id, topic) {
 }
 // Somebody to go back to, in a room you can walk into: you know what they like, or they like you already.
 function friend(G) {
-  const S = G.S, me = S.me; if (!pax(S)) return null;
-  const all = Object.keys(S.npc).filter(id => { const n = S.npc[id], p = G.P[id]; return !p.crew && !p.kid && !n.ally && !n.mode && n.sus < 40 && up(G, id) && CHAT.includes(n.room) && !chatted(G, id) && (likes(G, id) || more(G, id)) && (n.room === me.room ? canTalk(G, id) : !wary(G, n.room)); }), id = kept(G, all) || all.sort((a, b) => (S.npc[b].room === me.room) - (S.npc[a].room === me.room) || S.npc[b].warm - S.npc[a].warm || walk(G, S.npc[a].room) - walk(G, S.npc[b].room))[0];
+  const S = G.S, me = S.me; if (!pax(S) || S.dark > S.t) return null;
+  const all = Object.keys(S.npc).filter(id => { const n = S.npc[id], p = G.P[id]; return !p.crew && !p.kid && !n.ally && !n.mode && n.sus < 40 && up(G, id) && CHAT.includes(n.room) && !chatted(G, id) && (likes(G, id) || more(G, id)) && (n.room === me.room ? canTalk(G, id) : !wary(G, n.room) && planned(n, S.t + walk(G, n.room) + 2).room === n.room); }), id = kept(G, all) || all.sort((a, b) => (S.npc[b].room === me.room) - (S.npc[a].room === me.room) || S.npc[b].warm - S.npc[a].warm || walk(G, S.npc[a].room) - walk(G, S.npc[b].room))[0];
   if (!id) return null;
   const n = S.npc[id], here = n.room === me.room, tell = n.warm >= OPENS.truth.at, t = likes(G, id), topic = t && low(TOPICS[t]), last = today(S).last;
   return { who: id, room: here ? undefined : n.room, do: `${here ? 'Tap' : `Go to ${the(n.room)}, tap`} ${whom(G, id)} and ${topic ? `press “Talk about ${topic}”` : `talk. Try “Talk about…” until you find what else ${G.P[id].p === 'she' ? 'she' : 'he'} likes`}.`,
@@ -346,13 +361,15 @@ function next(G) {
   if (today(S).last && h < OFF.gangway[0]) return { by: S.t, till: 'the gangway opens at 8:30', why: standing(G) };
   if (S.goal.id === 'log' && !S.goal.done) out.push(...shots(G).filter(s => s.later));
   if (!S.id && f.nohome && f.wired && !f.wire && !f.joined && (f.burnt || 0) < 2 && !(S.used.desk > S.t) && h < 18.2 && !today(S).last) out.push({ later: Math.floor(S.t / DAY) * DAY + (h < 13 ? 785 : 1095), why: `Bea has the front desk from about ${h < 13 ? '13:05' : '18:15'}. Tell her you’re ${S.noshow.n} and you’ve lost your card.` });
-  const own = out.sort((a, b) => a.later - b.later)[0], first = own && own.later < t;
+  const own = out.sort((a, b) => a.later - b.later)[0], first = own && own.later < t, asks = !today(S).last && (finding(S) || company(G)), some = asks && gathers(G);
+  if (S.dark > S.t && asks) return { by: own?.later, till: 'the lights come back on', why: 'It’s too dark to talk to anybody.' };
+  if (some && some.t < (first ? own.later : t)) return { by: own?.later, till: `about ${at5(some.t)}, when there’ll be people ${inThe(some.room)}`, why: standing(G) };
   return { by: own?.later, till: first ? `about ${at5(own.later)}` : `${name} at ${clock(t)}`, why: own?.why || standing(G) };
 }
 // Waiting, somewhere it does you no harm: not where only the crew go, and with no card, not where there's anybody to see you.
 // Once you've done what you came for and she's in port, near the Lobby, so that you can still walk off.
 function idle(G, till, why, by = Infinity) {
-  const S = G.S, me = S.me, set = `You’re set until ${till}.`, home = !!S.sofa && ROOMS[me.room]?.num === S.sofa.cabin, hides = !S.id && pax(S), off = !today(S).last && docked(S) && goalDone(S) && S.goal.id !== 'passage', find = ['letter', 'ring'].includes(S.goal.id) && !goalDone(S) && !birdieGone(S), mid = find ? 'casino' : ''; let s;
+  const S = G.S, me = S.me, set = `You’re set until ${till}.`, home = !!S.sofa && ROOMS[me.room]?.num === S.sofa.cabin, hides = !S.id && pax(S), off = !today(S).last && docked(S) && goalDone(S) && S.goal.id !== 'passage', find = finding(S), mid = find ? 'casino' : ''; let s;
   // An early night, but not while there's somebody still to find: they'll be up and about, and you'd miss them. For the same
   // reason you wait near the Casino, in the middle of everything.
   if (!find && me.rest < 45 && me.food >= 45 && !(by < wakesAt(G)) && !(S.table === dayOf(S) && hour(S) < 20.2) && (s = bed(G, `Sleep is getting low, and there’s nothing else you need to do${S.goal.id === 'log' && !goalDone(S) ? ' just now' : ''}.`, 1))) return s;
@@ -463,7 +480,7 @@ function stands(G, s) {
   if (s.act) return !!offer(G, s.room, s.act, s.arg) && !(ALONE.includes(s.act) && upIn(G, s.room).length);
   if (!canEnter(G, s.room)) return false;
   if (s.who) return S.npc[s.who].room === s.room && up(G, s.who) && !(s.id === 'friend' && chatted(G, s.who));      // you may have met them on the way
-  return !s.some || inside(G, s.room).some(id => unmet(G, id));
+  return !s.some || inside(G, s.room).some(id => unmet(G, id)) || due(G, s.room).length > 0;
 }
 // Keeps to one step while you're on your way to it, so the box doesn't change its mind under you: until you're there, or
 // it's no good any more, or something that can't wait comes up, or it's been the best part of half an hour. A step
