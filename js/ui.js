@@ -2,8 +2,8 @@
 import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the } from './ship.js';
 import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
-import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, nameOf, darkRoom, odd } from './world.js';
-import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won } from './goals.js';
+import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd } from './world.js';
+import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG } from './acts.js';
 import { guide, there } from './guide.js';
 import { reason } from './noticed.js';
@@ -48,7 +48,7 @@ function personRow(G, id, next) {
   const mood = n.mode === 'report' ? 'On the way to report you' : n.mode ? `Coming for you.${why}` : zed ? 'Asleep' : dark ? S.dark > S.t ? 'Can’t see you' : n.what === 'stage' ? 'On stage' : 'Watching the show' : n.sus >= 70 ? `Doesn’t believe you.${why}` : n.sus > 40 && !n.ally ? `Suspicious.${why}` : n.sus > 14 ? 'Wondering about you' : !p.crew && OUTFITS[S.me.out].k === 'crew' && !n.ally ? 'Hasn’t looked up' : feeling(n);
   const cls = zed ? '' : n.mode || n.sus > 40 ? 'hot' : n.sus > 14 ? 'wary' : n.ally || n.warm >= 35 ? 'friend' : '';
   const role = p.crew && n.know.name ? `<small>${esc(p.role)}</small>` : '';
-  return `<button type="button" class="person ${cls}${next ? ' next' : ''}" data-do="talk" data-arg="${id}" ${ok ? '' : 'disabled'}><img alt="" src="${face(G, id)}"><span>${esc(cap(nameOf(G, id)))}<small>${ok && !cls && !n.know.name ? 'Talk to them' : mood}</small></span></button>`;
+  return `<button type="button" class="person ${cls}${next ? ' next' : ''}" data-do="talk" data-arg="${id}" ${ok ? '' : 'disabled'}><img alt="" src="${face(G, id)}"><span>${esc(tag(G, id))}<small>${ok && !cls && !n.know.name ? 'Talk to them' : mood}</small></span></button>`;
 }
 export const around = G => {
   const S = G.S, me = S.me, near = Object.keys(S.npc).filter(id => { const n = S.npc[id]; return n.room !== 'ashore' && (me.room ? n.room === me.room : canTalk(G, id)); });
@@ -181,8 +181,8 @@ export const howSheet = () => `${sheetHead('How it works')}<div class="body"><ul
 export function endSheet(G, first) {
   const S = G.S, o = S.over, e = ENDINGS[o.kind], w = won(S), g = S.goal.id, port = o.port || S.days[S.days.length - 1].port;
   const verdict = w ? (g === 'passage' ? 'You got there' : `You got there, and you did what you came for`) : o.kind === 'caught' ? `Caught on day ${dayNo(S)}` : o.kind === 'again' ? 'You never got off' : g === 'passage' ? 'Off, but not where you were going' : 'Off, but without what you came for';
-  const n = Object.values(S.npc).filter(x => x.warm >= 60 || x.ally).length;
-  return `<div class="body"><div class="post"><div class="stamp" aria-hidden="true">${esc(port.toUpperCase())}<br>DAY ${dayNo(S)}</div><h2>${e.n}</h2><p class="got ${w ? '' : 'no'}">${verdict}${first ? '. A new postcard' : ''}</p><div class="story">${endingText(G).map(t => `<p>${esc(t)}</p>`).join('')}</div><ul class="stats"><li><b>${Math.round(S.count)}%</b>how sure Mr. Finch was</li><li><b>${S.stats.met}</b>people met</li><li><b>${n}</b>friends made</li><li><b>${S.stats.stories}</b>stories told</li><li><b>${S.stats.meals}</b>meals you didn’t pay for</li><li><b>${S.stats.close}</b>close calls</li></ul><div id="shared"></div></div></div><footer class="two"><button type="button" class="big alt" data-do="share">Copy the result</button><button type="button" class="big" data-do="home">Another voyage</button></footer>`;
+  const n = Object.values(S.npc).filter(x => x.warm >= 60 || x.ally).length, gave = gaveAway(G), tell = lesson(G);
+  return `<div class="body"><div class="post"><div class="stamp" aria-hidden="true">${esc(port.toUpperCase())}<br>DAY ${dayNo(S)}</div><h2>${e.n}</h2><p class="got ${w ? '' : 'no'}">${verdict}${first ? '. A new postcard' : ''}</p><div class="story">${endingText(G).map(t => `<p>${esc(t)}</p>`).join('')}</div>${gave.length ? `<h3>What gave you away</h3><ul class="gave">${gave.map(e => `<li><span>${esc(e.t)}</span>${e.n ? `<b>+${e.n}</b>` : ''}</li>`).join('')}</ul>` : ''}${tell ? `<p class="lesson">${esc(tell)}</p>` : ''}<ul class="stats"><li><b>${Math.round(S.count)}%</b>how sure Mr. Finch was</li><li><b>${S.stats.met}</b>people met</li><li><b>${n}</b>friends made</li><li><b>${S.stats.stories}</b>stories told</li><li><b>${S.stats.meals}</b>meals you didn’t pay for</li><li><b>${S.stats.close}</b>close calls</li></ul><div id="shared"></div></div></div><footer class="two"><button type="button" class="big alt" data-do="share">Copy the result</button><button type="button" class="big" data-do="home">Another voyage</button></footer>`;
 }
 export function shareText(G) {
   const S = G.S, o = S.over, port = o.port || S.days[S.days.length - 1].port, v = VOYAGES[S.voyage].n.toLowerCase();

@@ -5,7 +5,7 @@
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
 import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
-import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, odd } from './world.js';
+import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone } from './goals.js';
 import { gangwayScene, canTalk } from './talk.js';
@@ -20,7 +20,7 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const at5 = t => clock(Math.round(t / 5) * 5);                             // people keep time to a few minutes, so say it that way
 
 // A person in the middle of a sentence.
-export const whom = (G, id) => { const s = nameOf(G, id); return s === G.P[id].n ? s : 'the ' + low(s.replace(/^The /, '')); };
+export const whom = (G, id) => lower(nameOf(G, id));
 
 // ---------- who's where, and how long it takes to get there ----------
 export function walk(G, id) {
@@ -282,8 +282,8 @@ function plan(G) {
   }
   const rep = of('report'), n = rep && S.npc[rep];
   if (rep && !(n.talkedDown > 1) && ROOMS[n.dest]) {
-    const near = canTalk(G, rep), theirs = lengthOf(n, n.wp.filter(w => typeof w[1] === 'number')) / (n.v * .82);
-    if (near || walk(G, n.dest) < theirs + 2) return step('report', { who: rep, room: n.dest, do: near ? `Tap ${whom(G, rep)} and talk, before they reach ${the(n.dest)}.` : `Catch ${whom(G, rep)} before they reach ${the(n.dest)}. Tap them and talk.`, why: 'If they get there, it goes in the purser’s ledger, and the crew get your description.' }, 1);
+    const near = canTalk(G, rep), she = G.P[rep].p === 'she', he = she ? 'she' : 'he', him = she ? 'her' : 'him', theirs = lengthOf(n, n.wp.filter(w => typeof w[1] === 'number')) / (n.v * .82);
+    if (near || walk(G, n.dest) < theirs + 2) return step('report', { who: rep, room: n.dest, do: near ? `Tap ${whom(G, rep)} and talk, before ${he} reaches ${the(n.dest)}.` : `Catch ${whom(G, rep)} before ${he} reaches ${the(n.dest)}. Tap ${him} and talk.`, why: `If ${he} gets there, it goes in the purser’s ledger, and the crew get your description.` }, 1);
   }
   const co = of('approach');
   if (co) {

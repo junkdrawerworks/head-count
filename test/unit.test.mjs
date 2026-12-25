@@ -1,14 +1,15 @@
 import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
+import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, end as end_, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene } from '../js/talk.js';
-import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
+import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson } from '../js/goals.js';
 import { advice, guide, fits } from '../js/guide.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
+import { nameOf, tag } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
@@ -130,10 +131,11 @@ test('somebody off to report you goes straight away, and describes what they saw
   const who = G => Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid && !['ashore', null].includes(G.S.npc[id].room) && G.P[id].nosy < .9);
   for (const [t, desk] of [[1440 + 810, 'the purser'], [1440 + 1350, 'Security']]) for (const swap of [0, 1]) {
     const G = fresh(), S = G.S, me = S.me; skip(G, t); put(G, 'library'); const id = who(G), n = S.npc[id]; Object.assign(n, { room: 'library', d: me.d, x: me.x + 16, lane: .5, wp: [], warm: 60, hold: 0, mode: null, sus: 0, lastOut: 'boiler' }); n.know.name = 1;
-    G.scene = talk(G, id); startReport(G, id); G.scene = null; const x = n.x; for (const o in S.npc) if (o !== id) S.npc[o].sus = 0; tick(G, 2); assert.equal(n.mode, 'report'); assert.ok(n.room !== 'library' || Math.abs(n.x - x) > 5, 'still standing there');
+    G.out.length = 0; G.scene = talk(G, id); startReport(G, id); G.scene = null; const x = n.x, said = G.out.filter(e => e.tone === 'bad').map(e => e.text); for (const o in S.npc) if (o !== id) S.npc[o].sus = 0; tick(G, 2); assert.equal(n.mode, 'report'); assert.ok(n.room !== 'library' || Math.abs(n.x - x) > 5, 'still standing there');
     if (swap) me.out = 'steward'; for (let i = 0; i < 200 && n.mode === 'report'; i++) { Object.assign(me, { food: 90, rest: 90, hidden: true }); for (const o in S.npc) if (o !== id) S.npc[o].sus = 0; tick(G, 1); G.scene = null; }
     assert.deepEqual(S.wanted, { out: 'casual' }, 'it’s what you had on when they saw you'); assert.match(S.ledger.at(-1).text, /a person in day clothes who couldn’t/);
-    const line = G.out.filter(e => e.type === 'count').at(-1).text; assert.ok(line.includes(`has told ${desk} about someone in day clothes. ${swap ? 'You’ve changed since. Good.' : 'Wear something else.'}`), line);
+    const line = G.out.filter(e => e.type === 'count').at(-1).text; assert.ok(line.includes(`has told ${desk} about someone in day clothes. `), line); assert.ok(line.includes(swap ? '. You’ve changed since. Good. Next time, ' : '. Wear something else, and next time '), line); assert.ok(line.includes(was(n.odd)) && line.endsWith(`${next(n.odd)}.`), line);
+    assert.match(said[0], new RegExp(`is going to tell ${desk}\\. (He|She)’s (in .*, |on the .*, |at the .*, )?on the way (to the Lobby|there)\\. Catch (him|her) and talk\\.$`));
   }
 });
 
@@ -237,6 +239,34 @@ test('the people in a room keep their places, and only somebody on their way ove
   assert.ok(ids.length > 8 && s.who, 'nobody at lunch');
 });
 
+test('getting caught says who, where and why, what gave you away, and one thing to do differently', () => {
+  // Every way of being caught, in the middle of a voyage and in the last port.
+  const at = (t, room = 'laundry', o = {}) => { const G = fresh({ voyage: 'cruise', ...o }), S = G.S; S.t = t; put(G, room); evidence(G, 10, 'Eleven passengers mention someone they keep seeing about.'); evidence(G, 2, 'Lido: one more lunch served than passengers aboard.'); evidence(G, 1, 'Stores: a tin short.'); return G; };
+  const quietly = s => s.opts.find(o => o.t === 'Go quietly').f(), all = G => [...endingText(G), ...gaveAway(G).map(e => e.t), lesson(G)].join(' '), sea = 1440 + 760, G0 = fresh({ voyage: 'cruise' }), end = last(G0) + 600;
+  for (const t of [sea, end]) {
+    const G = at(t), S = G.S; let q = challenge(G, 'dragan'); S.r = 1; let s = q; while (s.ask !== 'card') { S.scene = null; q = challenge(G, 'dragan'); s = q.opts[0].f(); } quietly(s);
+    assert.deepEqual([S.over.who, S.over.at, S.over.how, S.over.odd.k], ['dragan', 'laundry', 'card', 'zone']); assert.match(endingText(G)[0], /^Ms\. Dragan stopped you in the Laundry, and didn’t like the answer\. You were in day clothes\.$/);
+    assert.deepEqual(gaveAway(G), [{ t: 'Passengers aren’t allowed in the Laundry.' }, { t: 'Eleven passengers mention someone they keep seeing about.', n: 10 }]);
+    assert.equal(lesson(G), t === sea ? 'Next time, wear the right uniform there, or stay out.' : 'Next time, get a key card, make a friend who’ll walk you off, or climb into a trunk in the Baggage Hold the night before.');
+    assert.equal(/until Port Amity/.test(endingText(G)[1]), t === sea); assert.match(endSheet(G, true), /What gave you away<\/h3>.*\+10<.*class="lesson">Next time/);
+  }
+  let G = at(sea, 'prom'); quietly(caughtScene(G, 'tomasz', 'chase')); assert.equal(endingText(G)[0], 'You ran, and Tomasz Zielinski caught up with you on the Promenade.');
+  G = at(sea); G.S.flags.collapsed = 1; quietly(collapseScene(G, 'food')); assert.match(all(G), /collapsed twice.*eat more\. The Lido Buffet serves four times a day/); G = at(sea); G.S.flags.collapsed = 1; quietly(collapseScene(G, 'rest')); assert.match(lesson(G), /lie down before/);
+  G = at(end, 'lobby'); quietly(caughtScene(G, 'dragan', 'gate')); assert.match(all(G), /stopped you at the gangway.*Next time, get a key card/);
+  G = at(sea); G.S.count = 80; quietly(caughtScene(G, 'dragan', 'card')); assert.equal(lesson(G), 'Next time, spend less time in crowded rooms until you have a key card.', 'the biggest entry, once he’s 75% sure');
+  G = at(end); end_(G, 'caught', { trunk: 1 }); assert.match(all(G), /opened the trunk.*nine times in ten/); G = at(sea); end_(G, 'caught'); assert.match(all(G), /^They’re polite about it/);
+  // Every ending, with what you came for done and not done.
+  for (const goal of Object.keys(GOALS)) for (const kind of Object.keys(ENDINGS)) for (const done of [false, true]) {
+    G = at(end, 'lobby', { goal }); const S = G.S; S.goal.done = done; end_(G, kind, { who: Object.keys(S.npc).find(id => !G.P[id].crew), port: kind === 'early' ? 'Cape Thorn' : HOME_PORT }); const s = all(G), html = endSheet(G, true);
+    assert.ok(!/undefined|null|NaN|\.\.|  /.test(s), s); assert.equal(lesson(G) === '', won(S), `${goal}, ${kind}, ${done}`); assert.equal(/class="lesson"/.test(html), !won(S)); assert.equal(/What gave you away/.test(html), kind === 'caught');
+  }
+});
+
+test('a passenger you haven’t met is a man or a woman, and the crew go by their jobs', () => {
+  const G = fresh({ voyage: 'cruise' }); for (const id in G.P) { const p = G.P[id], s = nameOf(G, id); assert.match(s, /^The [a-z]/); assert.ok(p.crew || tag(G, id) === p.d); assert.ok(!/,/.test(s), s); G.S.npc[id].know.name = 1; assert.equal(nameOf(G, id), p.n); }
+  assert.ok(!Object.values(G.P).some(p => p.role && /nights/.test(nameOf(fresh(), p.id))));
+});
+
 test('the day has one number everywhere, and the small hours belong to the night before', () => {
   const G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }), S = G.S;
   for (const [t, says, n] of [[1439, 'Day 1, 23:59', 1], [1441, 'Night 1, 0:01', 1], [1485, 'Night 1, 0:45', 1], [1679, 'Night 1, 3:59', 1], [1681, 'Day 2, 4:01', 2], [2 * 1440 + 200, 'Night 2, 3:20', 2]]) {
@@ -317,7 +347,7 @@ test('chased, the box sends you somewhere to hide that isn’t past whoever’s 
 test('somebody going to report you is named, and the box gives up once they’ve stopped listening', () => {
   const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 768); put(G, 'library'); const id = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid && S.npc[id].room !== 'ashore'), n = S.npc[id];
   Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 60, mode: 'report', dest: 'lobby', wp: [['x', S.me.x + 400], ['d', 3], ['x', 900]], talkedDown: 0 });
-  const s = guide(G); assert.equal(s.id, 'report'); assert.equal(s.who, id); assert.match(s.do, /before they reach the Lobby/); assert.match(s.why, /purser’s ledger/);
+  const s = guide(G); assert.equal(s.id, 'report'); assert.equal(s.who, id); assert.match(s.do, /before s?he reaches the Lobby/); assert.match(s.why, /purser’s ledger/);
   n.talkedDown = 2; G.hint = null; assert.notEqual(guide(G).id, 'report');
 });
 

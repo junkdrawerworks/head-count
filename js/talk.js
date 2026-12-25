@@ -6,7 +6,7 @@ import { chance, pick, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId } from './ship.js';
 import { stewardOf } from './plan.js';
-import { OUTFITS, hour, dayOf, today, level, docked, nameOf, lower, startReport, evidence, end, say, emit, darkRoom, awake, odd, mark } from './world.js';
+import { OUTFITS, hour, dayOf, today, level, docked, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark } from './world.js';
 import { gossipTip, give, full, learn } from './acts.js';
 import { goalDone } from './goals.js';
 import { reason, KEYS } from './noticed.js';
@@ -92,7 +92,7 @@ export function challenge(G, id, why) {
 function run(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   S.me.hidden = false; S.stats.ran = (S.stats.ran || 0) + 1;
-  if (p.sec) { n.mode = 'chase'; n.since = S.t; n.follow = 0; n.hold = S.t + 1.6; S.chase = id; n.lastOut = S.me.out; S.wanted = { out: S.me.out }; evidence(G, 9, `${p.role} ${p.n.split(' ').pop()} pursued a person in ${OUTFITS[S.me.out].a}. Person ran.`); say(G, 'Go. Get out of sight, then hide.', 'bad'); } else { n.lastOut = S.me.out; n.sus = 100; startReport(G, id); }
+  if (p.sec) { n.mode = 'chase'; n.since = S.t; n.follow = 0; n.hold = S.t + 1.6; S.chase = id; n.lastOut = S.me.out; S.wanted = { out: S.me.out }; evidence(G, 9, `${inBook(p)} pursued a person in ${OUTFITS[S.me.out].a}. Person ran.`); say(G, 'Go. Get out of sight, then hide.', 'bad'); } else { n.lastOut = S.me.out; n.sus = 100; startReport(G, id); }
 }
 export function foundScene(G, id) {
   const S = G.S, p = G.P[id], n = S.npc[id], r = ROOMS[S.me.room];
@@ -103,18 +103,20 @@ export function foundScene(G, id) {
   n.odd = odd(G, id, 'found');
   return { ...sc, text: `${text}\n${sc.text}`, tense: 1, saw: reason(n.odd) };
 }
+// how is what you were caught at: a question ('card'), running ('chase'), hiding ('found'), or collapsing.
+const caught = (G, id, how, more) => end(G, 'caught', { who: id, how, at: G.S.me.room, odd: G.S.npc[id].odd, ...more });
 export function caughtScene(G, id, why, line) {
   const S = G.S, p = G.P[id], opts = [];
   const friend = Object.keys(S.npc).filter(f => !G.P[f].crew && !G.P[f].kid && (S.npc[f].ally || S.npc[f].warm >= 78)).sort((a, b) => S.npc[b].warm - S.npc[a].warm)[0];
-  if (friend) opts.push({ t: `Ask for ${G.P[friend].n}`, s: 'They know what you are, or they’ve guessed', p: S.npc[friend].ally ? .95 : .7, f: () => chance(S, S.npc[friend].ally ? .95 : .7) ? end(G, 'paid', { who: friend }) : end(G, 'caught') });
+  if (friend) opts.push({ t: `Ask for ${G.P[friend].n}`, s: 'They know what you are, or they’ve guessed', p: S.npc[friend].ally ? .95 : .7, f: () => chance(S, S.npc[friend].ally ? .95 : .7) ? end(G, 'paid', { who: friend }) : caught(G, id, why) });
   if (why !== 'chase' && !S.chase) opts.push({ t: 'Run', s: 'You know the ship as well as they do by now', f: () => run(G, id) });
-  if (why === 'chase' && !S.flags.slipped) opts.push({ t: 'Slip out of your jacket and keep going', s: 'It’ll only work once', p: .4, f: () => { S.flags.slipped = 1; if (!chance(S, .4)) return end(G, 'caught'); S.npc[id].hold = S.t + 7; run(G, id); S.npc[id].hold = S.t + 7; } });
-  opts.push({ t: 'Go quietly', f: () => end(G, 'caught') });
+  if (why === 'chase' && !S.flags.slipped) opts.push({ t: 'Slip out of your jacket and keep going', s: 'It’ll only work once', p: .4, f: () => { S.flags.slipped = 1; if (!chance(S, .4)) return caught(G, id, why); S.npc[id].hold = S.t + 7; run(G, id); S.npc[id].hold = S.t + 7; } });
+  opts.push({ t: 'Go quietly', f: () => caught(G, id, why) });
   return { who: id, text: (line ? line + '\n' : '') + (why === 'chase' ? 'There’s a hand on your shoulder. “That’s enough, now.”' : '“I think you’d better come with me.”'), opts, tense: 1, ask: why };
 }
 export function collapseScene(G, why) {
   const S = G.S, me = S.me;
-  if (S.flags.collapsed) return { who: 'weiss', text: 'You wake up in the Sick Bay again. Dr. Weiss is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says the doctor. “You’re not anybody.”', opts: [{ t: 'Go quietly', f: () => end(G, 'caught') }] };
+  if (S.flags.collapsed) return { who: 'weiss', text: 'You wake up in the Sick Bay again. Dr. Weiss is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says the doctor. “You’re not anybody.”', opts: [{ t: 'Go quietly', f: () => caught(G, 'dragan', 'collapse', { why }) }] };
   return { who: 'weiss', text: `${why === 'food' ? 'The floor comes up.' : 'You shut your eyes for a second, standing up.'} When you open them you’re in the Sick Bay with a drip in your arm and a doctor looking at an empty folder.\n“${why === 'food' ? 'When did you last eat' : 'When did you last sleep'}?” she says. “And who are you?”`, opts: [{ t: '“I’m fine. I should get back to my cabin.”', s: 'She writes something down', f: () => {
     S.flags.collapsed = 1; Object.assign(me, { food: 46, rest: 58, room: 'medical', d: 4, x: 716, lane: .7, pose: 'stand', wp: [], hidden: false, at: null }); S.t += 0; S.chase = null; for (const k in S.npc) if (S.npc[k].mode === 'chase' || S.npc[k].mode === 'approach') { S.npc[k].mode = null; S.npc[k].go = true; }
     evidence(G, 12, 'Sick Bay: a person collapsed. No name, no cabin, no file.');
@@ -243,7 +245,7 @@ function learnOther(G, id) {
   for (const o of others) {
     const q = G.P[o], n = S.npc[o], todo = ['home', 'job', 't0', 't1'].filter(k => !n.know[k]);
     const k = pick(S, todo); n.know[k] = 1; n.know.name = 1;
-    return { home: `${q.n}, you know, ${lower(q.d)}. From ${q.home}, of all places.`, job: `See ${q.n}? ${q.p === 'she' ? 'She' : 'He'} ${q.job}.`, t0: `Don’t get ${q.n} started on ${TOPICS[q.t[0]].toLowerCase()}.`, t1: `If you want to get on with ${q.n}, it’s ${TOPICS[q.t[1]].toLowerCase()}. Trust me.` }[k];
+    return { home: `${q.n}, you know, the ${q.d[0].toLowerCase()}${q.d.slice(1)}. From ${q.home}, of all places.`, job: `See ${q.n}? ${q.p === 'she' ? 'She' : 'He'} ${q.job}.`, t0: `Don’t get ${q.n} started on ${TOPICS[q.t[0]].toLowerCase()}.`, t1: `If you want to get on with ${q.n}, it’s ${TOPICS[q.t[1]].toLowerCase()}. Trust me.` }[k];
   }
   return null;
 }
@@ -291,7 +293,7 @@ export function gangwayScene(G) {
     const desk = ['finch', 'bea'].find(o => S.npc[o].room === 'lobby' && awake(S, S.npc[o])), pp = desk ? clamp(.86 - lv * .13 - (me.neat < 40 ? .12 : 0) + (me.hat ? .05 : 0)) : 0;
     return { who: null, text: `There’s a gangway, a clipboard and an empty stool. Nobody’s on it.${desk ? ` ${desk === 'finch' ? 'Mr. Finch' : 'Bea'} is at the desk behind you, writing something down.` : ''}`, tense: desk ? 1 : 0, opts: [{ t: 'Walk off', s: [desk ? 'Don’t hurry' : '', note].filter(Boolean).join('. '), ...(desk ? { p: pp } : {}), f: () => { if (!desk || chance(S, pp)) return fin('lunch'); S.npc[desk].sus = 80; return challenge(G, desk, 'gate'); } }, { t: 'Not yet', bye: 1, f() {} }] };
   }
-  const fail = text => { S.npc[who].sus = 100; S.npc[who].odd = odd(G, who, 'gate'); if (who === 'dragan') return caughtScene(G, who, 'card', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
+  const fail = text => { S.npc[who].sus = 100; S.npc[who].odd = odd(G, who, 'gate'); if (who === 'dragan') return caughtScene(G, who, 'gate', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
   const add = (t, s, pp, kind, extra, no) => { pp = clamp(pp - (me.neat < 40 ? .12 : 0)); opts.push({ t, s: [s, note].filter(Boolean).join('. '), p: pp, f: () => chance(S, pp) ? fin(kind, extra) : fail(no) }); };
   if (OUTFITS[me.out].k === 'pax') {
     if (S.id) add('Hand over your key card', `${S.id.n}, ${S.id.cabin}`, .98, 'card', {}, '');

@@ -1,6 +1,6 @@
 // Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
 import { ROOMS, floorY } from './ship.js';
-import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayName, docked, level, nameOf, LEVELS, awake } from './world.js';
+import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayName, docked, level, tag as called, LEVELS, awake } from './world.js';
 import { won } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
@@ -275,7 +275,7 @@ function pressed(p) {
 function tag(r, who) {
   const l = $('label'); if (!r && !who) { l.hidden = true; return; }
   const n = who && G.S.npc[who], [x, y] = who ? V.toScreen(n.x, floorY(n.d) - 46) : V.toScreen(r.cx, floorY(r.d) - 66);
-  put(l, who ? `${esc(nameOf(G, who))}<small>${!awake(G.S, n) ? 'Asleep' : n.sus > 40 ? 'Suspicious' : n.know.name || G.P[who].crew ? feeling(n) : 'You haven’t met'}</small>` : esc(r.name));
+  put(l, who ? `${esc(called(G, who))}<small>${!awake(G.S, n) ? 'Asleep' : n.sus > 40 ? 'Suspicious' : n.know.name || G.P[who].crew ? feeling(n) : 'You haven’t met'}</small>` : esc(r.name));
   l.hidden = false; const w = l.offsetWidth / 2 + 4; l.style.left = Math.max(w, Math.min(V.w - w, x)) + 'px'; l.style.top = Math.max(52, y) + 'px'; clearTimeout(tag.t); if (!V.hover) tag.t = setTimeout(() => { l.hidden = true; }, 1500);
 }
 function hover(p) { const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r = V.roomAt(x, y); V.hover = r && r.id !== G.S.me.room && !who ? r.id : null; canvas.style.cursor = r || who ? 'pointer' : 'grab'; tag(r, who); }

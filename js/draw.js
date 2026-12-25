@@ -232,7 +232,7 @@ export function makeView(canvas) {
     for (const id in S.npc) {
       const n = S.npc[id]; if (n.room === 'ashore') continue;
       const sleeping = !awake(S, n), ny = footY(n) - (n.pose === 'lie' && !n.wp.length ? 20 : n.pose === 'sit' && !n.wp.length ? 37 : 42) * (G.P[id].look.sm ? .74 : 1) - (n.pose === 'lie' && ROOMS[n.room]?.spots[n.spot]?.up ? 24 : 0);
-      if (h?.who === id) { c.strokeStyle = INK; c.lineWidth = 4.4 * u; c.beginPath(); c.ellipse(n.x, footY(n) + .6, 12, 3.8, 0, 0, 7); c.stroke(); c.strokeStyle = '#ffd35c'; c.lineWidth = 2.4 * u; c.stroke(); }
+      if (h?.who === id || n.mode === 'report') { c.strokeStyle = INK; c.lineWidth = 4.4 * u; c.beginPath(); c.ellipse(n.x, footY(n) + .6, 12, 3.8, 0, 0, 7); c.stroke(); c.strokeStyle = '#ffd35c'; c.lineWidth = 2.4 * u; c.stroke(); }
       if (V.sel === id) { c.strokeStyle = '#fff'; c.lineWidth = 1.8 * u; c.beginPath(); c.ellipse(n.x, footY(n) + .6, 10, 3, 0, 0, 7); c.stroke(); }
       if (sleeping) { if ((t + n.v) % 3 < 1.6 && !dark) { c.fillStyle = 'rgba(255,255,255,.75)'; c.font = `600 ${7 * u}px Jost, sans-serif`; c.textAlign = 'center'; c.fillText('z', n.x + 4, ny); } continue; }
       if (n.ally) { c.fillStyle = '#ee7aa0'; heart(n.x, ny - 5 * u, 3.4 * u); continue; }

@@ -42,7 +42,7 @@ export const PARTIES = [
    { n: 'Lucía Castellanos', a: 7, p: 'she', home: 'Tucson', job: 'is in second grade', jc: '', t: ['dogs', 'birds'], nosy: .9, strict: 0, haunt: 'pool', kid: 1, d: 'Girl in water wings',
     look: L(3, 'pony', '#3a2320', '#ee7aa0', '#5bb0a8', { sm: 1, sk: 1 }), hi: 'I know a secret about the cat.',
     tale: ['Our dog can say one word but only to me.', 'That seagull is following us. That one. He’s called Kevin.'] }],
-  [{ n: 'Dev Rao', a: 29, p: 'he', home: 'Toledo', job: 'works out when people will die, for an insurance company', jc: 'with your terrible tables of who dies when', t: ['money', 'ball'], nosy: .3, strict: .3, haunt: 'sun', d: 'Young man, very sunburnt',
+  [{ n: 'Dev Rao', a: 29, p: 'he', home: 'Toledo', job: 'works out when people will die, for an insurance company', jc: 'with your terrible tables of who dies when', t: ['money', 'ball'], nosy: .3, strict: .3, haunt: 'sun', d: 'Very sunburnt young man',
     look: L(4, 'curly', '#1f1719', '#4c9a8f', '#e6dccb', { gl: 1 }), hi: 'Hi! We’re on our honeymoon. Sorry. I’ve been telling everyone.',
     tale: ['Statistically, the most dangerous thing on this ship is the shrimp.', 'I proposed at a ball game. On the big screen. She said yes and then she said never do that to me again.'] },
    { n: 'Priya Rao', a: 28, p: 'she', home: 'Toledo', job: 'is a vet', jc: 'with a lamb under each arm', t: ['dogs', 'music'], nosy: .4, strict: .1, haunt: 'spa', d: 'Young woman with a long braid',

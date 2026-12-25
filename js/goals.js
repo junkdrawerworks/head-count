@@ -1,7 +1,9 @@
 // Why you're aboard, what's left of it to do, what you might overhear, and how each voyage can end.
 import { pick } from './rng.js';
 import { TOPIC_CLUE, TOPICS } from './cast.js';
-import { today, docked } from './world.js';
+import { today, docked, OUTFITS, formal } from './world.js';
+import { inThe } from './ship.js';
+import { was, next } from './noticed.js';
 
 // how: what it takes, in the order you'd do it, for the sheet where you choose.
 export const GOALS = {
@@ -86,9 +88,40 @@ export const ENDINGS = {
   again: { n: 'Still aboard', d: 'Miss the last gangway, and sail on with her.' },
   caught: { n: 'Handed over', d: 'Get caught.' },
 };
+// Who caught you, where and at what. Older voyages and giving yourself up don't say.
+function caughtBy(G) {
+  const S = G.S, o = S.over, p = G.P[o.who]; if (o.trunk) return 'Somebody opened the trunk on the quay, to see what weighed so much.'; if (!p) return '';
+  const who = formal(p), at = o.at ? inThe(o.at) : 'in the passage', on = OUTFITS[o.odd?.out]?.a || 'day clothes';
+  return { chase: `You ran, and ${who} caught up with you ${at}.`, found: `${who} found you hiding ${at}.`, gate: `${who} stopped you at the gangway.`, collapse: `You collapsed twice. The second time, the doctor sent for ${who}.` }[o.how] || `${who} stopped you ${at}, and didn’t like the answer. You were in ${on}.`;
+}
+// What did for you, biggest first: the last thing anybody held against you, and the two worst lines in the purser's book.
+export function gaveAway(G) {
+  const S = G.S, o = S.over; if (o.kind !== 'caught') return [];
+  const worst = S.ledger.filter(e => e.n >= 3).sort((a, b) => b.n - a.n).slice(0, 2).map(e => ({ t: e.text, n: Math.round(e.n) }));
+  return [...(o.odd && o.how !== 'collapse' ? [{ t: was(o.odd) }] : []), ...worst];
+}
+// The advice that goes with the purser's biggest entry.
+const LEDGER = [
+  [/passengers mention someone/, 'spend less time in crowded rooms until you have a key card'], [/couldn’t say where they belonged|pursued/, 'leave when you see a question mark, before they come and ask'], [/came aboard at/, 'watch for the telegram, and stop using a name before its owner arrives'],
+  [/bed slept in/, 'make the bed before you leave a cabin'], [/^Sick Bay/, 'eat and sleep before you’re on the floor'], [/one pillow|a fur coat|person-shaped|towels slept on|a rice sack|behind the boiler|a cart of sheets/, 'don’t sleep in the same place every night'], [/ring missing/, 'do that on the last night, when there’s less time to be looked for'],
+];
+const WAYS = 'get a key card, make a friend who’ll walk you off, or climb into a trunk in the Baggage Hold the night before';
+// One thing to do differently, picked by what was missing. Nothing, if you did what you came for.
+export function lesson(G) {
+  const S = G.S, o = S.over, end = S.days.length, port = S.days[end - 1].port;
+  if (won(S)) return '';
+  if (o.kind === 'again') return pastBosun(G) ? 'Next time, be at the gangway in the Lobby before 16:00 on the last day. You had a way off.' : `Next time, ${WAYS}.`;
+  if (o.kind === 'early') return `Next time, stay aboard until ${port}. It’s the last port, on day ${end}.`;
+  if (o.kind !== 'caught') return { letter: 'Next time, ask more people where they’re from and what they do, then check People against Why in the Notebook.', ring: 'Next time, ask people where they’re from, find who fits what she remembered, and search their cabin while they’re out.', log: 'Next time, look at when each room is empty. The Notebook keeps what you hear, under Today.' }[S.goal.id] || '';
+  if (o.trunk) return S.count >= 50 ? 'Next time, climb in while the purser’s less than 50% sure. Above that it’s an even chance.' : 'It works nine times in ten. This was the tenth.';
+  if (o.how === 'collapse') return o.why === 'rest' ? 'Next time, lie down before the Sleep bar turns red. Lifeboat 4 and the Baggage Hold are good places.' : 'Next time, eat more. The Lido Buffet serves four times a day.';
+  if (o.how === 'gate' || today(S).last && !pastBosun(G)) return `Next time, ${WAYS}.`;
+  const top = S.ledger.filter(e => e.n > 0).sort((a, b) => b.n - a.n)[0], big = S.count >= 75 && top && LEDGER.find(([re]) => re.test(top.text));
+  return big ? `Next time, ${big[1]}.` : o.odd ? `Next time, ${next(o.odd)}.` : '';
+}
 export function endingText(G) {
   const S = G.S, o = S.over, last = S.days[S.days.length - 1].port, who = o.who && G.P[o.who], first = who?.n.split(' ')[0] === 'Sister' || who?.n.split(' ')[0] === 'Colonel' ? who.n : who?.n.split(' ')[0];
-  const where = o.port || last, out = [];
+  const where = o.port || last, out = [], by = o.kind === 'caught' && caughtBy(G); if (by) out.push(by);
   out.push({
     card: () => `The bosun reads your card, reads your face, and says “Thank you, ${S.noshow.n.split(' ')[0]}, mind the step.” You mind it. It’s ${where}, and it’s solid.`,
     family: () => `${first} takes your arm and talks about nothing in particular the whole way down, a little too loudly. At the bottom ${who?.p === 'she' ? 'she' : 'he'} lets go and says, “Well. I never saw you.”`,
@@ -100,7 +133,7 @@ export function endingText(G) {
     job: () => `Mr. Santos needs a steward. He doesn’t ask where you’ve been working, because he’s seen you do it. There’s a form. Under “date of joining” you write today’s, and he looks at it a while, and stamps it.`,
     paid: () => `${who?.n} puts a chequebook on Mr. Finch’s desk and asks what a week costs. “They’re with me,” ${who?.p === 'she' ? 'she' : 'he'} says. “I should have said.” Mr. Finch writes 55, in ink. You’ve never seen a man so happy.`,
     again: () => `You meant to get off at ${last}. But you fell asleep, or you lost track, or you liked it. At four o’clock the engines start, and there are fifty new people aboard with their hats on, all going somewhere else. The manifest says 54.`,
-    caught: () => `They’re polite about it. You sit in the Brig with a blanket and a plate of something hot until ${where}, where two policemen are waiting on the quay, trying to look as if they do this all the time.`,
+    caught: () => today(S).last ? 'They’re polite about it. You sit in the Purser’s Office with a blanket and a plate of something hot, until two policemen come up the gangway, trying to look as if they do this all the time.' : `They’re polite about it. You sit in the Brig with a blanket and a plate of something hot until ${last}, where two policemen are waiting on the quay, trying to look as if they do this all the time.`,
   }[o.kind]?.() ?? `You walk off at ${where} with everyone else who’s walking off, and at five o’clock you watch her go without you.`);
   if (S.goal.id !== 'passage' && o.kind !== 'caught') out.push({
     letter: [`Birdie read it twice, standing up. Then ${G.P[S.goal.who]?.p === 'she' ? 'she' : 'he'} asked you to read it aloud.`, 'The letter’s still in your pocket. Whoever Birdie was, they’re walking down that gangway too, and they don’t know.'],

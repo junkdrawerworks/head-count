@@ -2,13 +2,13 @@
 // Nothing here touches the page. G is { S, P, scene, out }: S is the save (plain data), P the people as written in
 // cast.js, scene the conversation on screen, and out a queue of things for the page to show.
 import { chance, between, int, pick, shuffle } from './rng.js';
-import { ROOMS, CABINS, cabinId, route, zoneAt, STAIRS } from './ship.js';
+import { ROOMS, CABINS, cabinId, route, zoneAt, STAIRS, the, inThe } from './ship.js';
 import { PARTIES, CREW, NOSHOWS, PORTS, HOME_PORT, LOST } from './cast.js';
 import { DAY, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
 import { challenge, foundScene, caughtScene, collapseScene, telegramScene } from './talk.js';
 import { ACTS } from './acts.js';
 import { setGoal, goalDone } from './goals.js';
-import { reason } from './noticed.js';
+import { reason, was, next } from './noticed.js';
 
 export const VOYAGES = {
   weekend: { n: 'Long weekend', nights: 2, d: 'Two nights, one port.' },
@@ -337,7 +337,7 @@ function perceive(G, dt) {
 }
 const canAsk = p => p.crew || (!p.kid && p.nosy >= .5);
 export function startReport(G, id, k) {
-  const S = G.S, n = S.npc[id], p = G.P[id];
+  const S = G.S, me = S.me, n = S.npc[id], p = G.P[id];
   if (n.mode === 'report' || n.ally) return;
   if (k || !n.odd) n.odd = odd(G, id, k);
   if (p.kid) { n.sus = 20; n.cool = S.t + 400; evidence(G, 2, `${p.n}, aged ${p.a}, says there’s an extra person. Noted.`); return; }
@@ -349,15 +349,16 @@ export function startReport(G, id, k) {
   const room = ROOMS[to], x = to === 'lobby' ? 916 : 905;
   n.dest = to; n.wp = [...route(n, room, { x }, p.crew ? 1 : -1), ['in', to], ['lane', .6], ['x', x]];
   emit(G, 'report', { id });
-  say(G, `${nameOf(G, id)} is going to tell ${to === 'lobby' ? 'the purser' : 'Security'}. Catch them first.`, 'bad');
+  const at = n.room && n.room !== me.room ? inThe(n.room) : n.room ? '' : 'in a passage', him = p.p === 'she' ? 'her' : 'him';
+  say(G, `${nameOf(G, id)} is going to tell ${to === 'lobby' ? 'the purser' : 'Security'}. ${him === 'her' ? 'She' : 'He'}’s ${at ? `${at}, ` : ''}on the way ${to === 'lobby' ? `to ${the(to)}` : 'there'}. Catch ${him} and talk.`, 'bad');
 }
 function file(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   n.mode = null; n.sus = 35; n.cool = S.t + 260; n.go = true;
   S.wanted = { out: n.lastOut || S.me.out };
   const on = OUTFITS[S.wanted.out].a, told = p.sec || id === 'finch' ? 'has written down' : n.dest === 'security' ? 'has told Security about' : 'has told the purser about';
-  const who = p.crew ? `${p.role} ${p.n.split(' ').pop()}` : `${p.n}, ${p.cabin}`;
-  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${on} who couldn’t say where they belonged.`, `${nameOf(G, id)} ${told} someone in ${on}. ${S.wanted.out === S.me.out ? 'Wear something else.' : 'You’ve changed since. Good.'}`);
+  const who = p.crew ? inBook(p) : `${p.n}, ${p.cabin}`, o = n.odd || odd(G, id), same = S.wanted.out === S.me.out;
+  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${on} who couldn’t say where they belonged.`, `${nameOf(G, id)} ${told} someone in ${on}. ${was(o)} ${same ? o.k === 'wanted' ? 'Wear something else.' : `Wear something else, and next time ${next(o)}.` : `You’ve changed since. Good. Next time, ${next(o)}.`}`);
 }
 // What goes in the purser's ledger. The line you see at the time can say more than he'd write down.
 export function evidence(G, n, text, line = text) {
@@ -373,8 +374,15 @@ export function evidence(G, n, text, line = text) {
     say(G, `Full muster at ${clock(t)}. Everyone on deck to be counted, and every room searched.`, 'bad');
   }
 }
-export const nameOf = (G, id) => { const p = G.P[id], n = G.S.npc[id]; return n.know.name || p.crew && (n.warm > 0) ? p.n : p.crew ? `The ${p.role.toLowerCase().replace(', nights', '')}` : p.d; };
-export const lower = s => s.replace(/^(The|Man|Woman|Boy|Girl|Young|Very|Twin|Teenager|Nun) /, m => m.toLowerCase());
+// What you'd call somebody at the start of a sentence: their name, if you know it, or what you can see. lower() is for
+// further on in one, tag() for a list, where a passenger is only 'Man with binoculars', and inBook() what the purser writes.
+const job = p => p.role === 'Security, nights' ? 'night guard' : p.role.toLowerCase().replace(', nights', '');
+const known = (G, id) => { const p = G.P[id], n = G.S.npc[id]; return n.know.name || p.crew && n.warm > 0; };
+export const nameOf = (G, id) => { const p = G.P[id]; return known(G, id) ? p.n : `The ${p.crew ? job(p) : p.d[0].toLowerCase() + p.d.slice(1)}`; };
+export const lower = s => s.replace(/^The /, 'the ');
+export const tag = (G, id) => G.P[id].crew || known(G, id) ? nameOf(G, id) : G.P[id].d;
+export const inBook = p => `${p.role.replace(', nights', '')} ${p.n.split(' ').pop()}`;
+export const formal = p => ({ dragan: 'Ms. Dragan', finch: 'Mr. Finch', santos: 'Mr. Santos', weiss: 'Dr. Weiss' }[p.id] || p.n);
 
 // ---------- what people do ----------
 function follow(G, n, dt) {
