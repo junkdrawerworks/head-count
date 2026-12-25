@@ -160,7 +160,7 @@ export function shut(G) {
   if (r === 'lido' && !(on && once(S, 'buffet' + on))) return `${on ? `You’ve had your ${on}.` : 'Nothing’s being served.'} ${next[0].replace(/^./, c => c.toUpperCase())} is at ${clock(next[1] * 60)}.`;
   if (r === 'dining' && !(h >= 18.8 && h < 20.3)) return today(S).last ? '' : h > 19 || h < 4 ? 'Dinner’s over for tonight.' : 'Nothing’s being served. Dinner is at 19:00.';
   if (r === 'spa' && !showers(S)) return 'The showers are off until 6:30.';
-  if (r === 'lobby' && !S.id && !deskAt(G)) return `Nobody’s on the desk.${S.tips.includes('bea') && !late ? ' Bea’s on it from 18:00 until 22:00.' : ''}`;
+  if (r === 'lobby' && !S.id && !deskAt(G)) return `Nobody’s on the desk.${S.tips.includes('bea') && !late ? ' Bea’s on it from 18:15 until 22:00.' : ''}`;
   return '';
 }
 const showers = S => hour(S) >= 6.5 && hour(S) <= 21.5;

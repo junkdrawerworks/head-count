@@ -23,7 +23,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
-let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
+let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, news = { tabs: [], tips: [] };      // news: the pages of the Notebook with something you haven't seen, and which tips are new
 let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false;
 
 setSound(prefs.sound);
@@ -68,7 +68,7 @@ function frameTitle() {
 
 function begin(S) {
   shut(); away = false; canvas.classList.remove('wait');
-  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; unread = 0; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; glad = false;
+  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; glad = false;
   $('feed').innerHTML = ''; panel.scrollTop = 0; $('app').classList.remove('asking');
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
@@ -106,7 +106,7 @@ function happened() {
     else if (e.type === 'count') { hear('click'); if (e.text) feedLine(e.text, '', e.n); if (!S.audit) once('count', 'Mr. Finch, the purser, writes down anything that doesn’t add up. At 100% he searches the ship.'); }
     else if (e.type === 'bells') waiting = 0;
     else if (e.type === 'goal') { waiting = 0; speed = 1; glad = true; }
-    else if (e.type === 'tip' || e.type === 'ally') unread = 1;
+    else if (e.type === 'tip' || e.type === 'ally') { const t = e.type === 'tip' ? 'today' : 'people'; news.tabs = [...news.tabs.filter(x => x !== t), t]; if (e.type === 'tip') news.tips.push(e.id); }
     else if (e.type === 'newday') { delete S.tour; const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : `${d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'}. ${NIGHTS[S.days.length - 1 - e.D]} to go`); }
     else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; }
     else if (e.type === 'over') record();
@@ -135,7 +135,7 @@ function shut() { open = null; if (sheet.open) sheet.close(); }
 sheet.addEventListener('cancel', e => { if (hushed()) e.preventDefault(); });
 sheet.addEventListener('close', () => {
   if (sheet.open) return;                                        // another one is up already
-  const was = open; open = null; sheet.innerHTML = '';
+  const was = open; open = null; sheet.innerHTML = ''; if (was === 'notebook' && !news.tabs.includes('today')) news.tips = [];
   if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away' || was === 'end') home();      // there's no ship to go back to
 });
 sheet.addEventListener('toggle', e => { if (e.target.matches('.fold')) folded = !e.target.open; }, true);      // the clues stay folded once you've folded them
@@ -159,7 +159,7 @@ function refresh(force) {
   const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (waiting > 0 && idle && s.do && !s.wait) waiting = 0;
   const idea = tour(G, s); if (idea?.fresh) S.tour.push(idea.k); if (m.asleep && S.tour?.includes('sleep')) delete S.tour;      // one idea at a time, and the first night's the end of it
   $('wait').classList.toggle('next', !!s.wait && !(waiting > 0));
-  $('unread').hidden = !unread;
+  $('unread').hidden = !news.tabs.length;
   const [sx, sy] = V.toScreen(m.x, floorY(m.d) - 20); $('findme').hidden = sx > -10 && sy > -10 && sx < V.w + 10 && sy < V.h + 10;
   if (held && !force) return;                                  // don't move a button that's being pressed
   // The people here keep the order they were in when you came in.
@@ -215,6 +215,8 @@ function go(id) {
   if (m.asleep) { feedLine('You’re asleep. Get up first.'); return; }
   goTo(G, id); follow = true; waiting = 0; paused = false; play('tap'); refresh();
 }
+// Opens the Notebook at a page, which is then a page you've seen. With something new in it, that's the page the button opens.
+const book = t => { tab = t; news.tabs = news.tabs.filter(x => x !== t); show('notebook', notebook(G, tab, folded, news)); };
 const step = next => { if (G.S.over) { G.scene = null; } else G.scene = next || null; happened(); refresh(true); save(); };
 const DO = {
   new: () => show('setup', setupSheet(prefs, voyage())), start: fresh, home: () => home(),
@@ -231,11 +233,11 @@ const DO = {
   step: () => {
     const m = G.S.me; if (G.scene || G.S.over || m.busy || m.asleep) return;
     const s = guide(G); if (!there(G, s)) { if (m.goal === s.room && m.wp.length) { follow = true; paused = false; } else go(s.room); return; }
-    if (s.tab) { tab = s.tab; show('notebook', notebook(G, tab, folded)); return; }
+    if (s.tab) { book(s.tab); return; }
     const b = s.wait ? $('wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
   },
   skip: () => { delete G.S.tour; refresh(true); save(); },
-  why: () => { tab = 'why'; show('notebook', notebook(G, tab, folded)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab, folded)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab, folded)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab, folded)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
+  why: () => book('why'), notebook: () => book(news.tabs.at(-1) || tab), count: () => book('count'), tab: (b, arg) => { book(arg); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
   talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o && !o.off || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
   use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') { paused = false; start(G, 'eatitem', +i); } else change(G, +i); happened(); refresh(true); },

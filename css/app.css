@@ -164,7 +164,7 @@ canvas.drag { cursor: grabbing; }
 .big:active { transform: translateY(3px); box-shadow: none; } .big.alt { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line), 0 3px 0 var(--line); }
 @media (hover: hover) { .big:hover { background: #c5381f; } .big.alt:hover { background: #f4ecf8; } }
 .tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 2px solid var(--ink); }
-.tabs button { flex: 1; min-height: 44px; padding: 9px 4px 8px; border-radius: 9px 9px 0 0; text-align: center; font-weight: 600; font-size: 15.5px; color: var(--ink2); } .tabs button[aria-selected=true] { background: var(--ink); color: #fff; }
+.tabs button { flex: 1; min-height: 44px; padding: 9px 4px 8px; border-radius: 9px 9px 0 0; text-align: center; font-weight: 600; font-size: 15.5px; color: var(--ink2); } .tabs button[aria-selected=true] { background: var(--ink); color: #fff; } .tabs .new { position: absolute; margin: -1px 0 0 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--redlite); }
 .tabs + .body { padding-top: 6px; height: min(560px, calc(100dvh - 150px)); }      /* the same for every tab, so the tabs stay under your thumb */
 .deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 6px; } .deck.nums { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
 .deck button { padding: 7px 10px 8px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; font-size: 15px; line-height: 1.2; } .deck small { display: block; font-size: 13px; font-weight: 500; color: var(--mute); }
@@ -174,7 +174,7 @@ canvas.drag { cursor: grabbing; }
 .known { display: flex; gap: 12px; padding: 11px 0; border-top: 1.5px solid var(--line); } .known:first-child { border-top: 0; } .sheet h3 + .known { padding-top: 6px; border-top: 0; }
 .known img { flex: none; width: 50px; height: 50px; border-radius: 10px; } .known strong { font-size: 17px; } .known p { font-size: 15px; color: var(--ink2); } .known .told { color: #7a5700; } .known .friend { color: var(--teal); font-weight: 600; } .known .hot { color: var(--red); font-weight: 600; }
 .lines li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; border-top: 1.5px solid var(--line); font-size: 15.5px; } .lines li:first-child { border-top: 0; } .lines time { color: var(--mute); font-variant-numeric: tabular-nums; } .lines b { font-variant-numeric: tabular-nums; }
-.lines li.past { color: #85778f; } .lines li.off b { color: var(--teal); }
+.lines small { display: block; font-size: 13.5px; font-weight: 600; } .lines time small { font-weight: 400; } .lines span small { color: var(--teal); } .lines li.past { color: #85778f; } .lines li.off b { color: var(--teal); }
 .steps li { position: relative; padding: 5px 0 5px 30px; } .steps li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 17px; height: 17px; border-radius: 5px; box-shadow: inset 0 0 0 2px var(--ink); } .steps li.done { color: var(--mute); } .steps li.done::before { background: var(--teal); box-shadow: none; } .steps li.done::after { content: ''; position: absolute; left: 8px; top: 9px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2.4px 2.4px 0; transform: rotate(42deg); }
 .steps li.gone { color: var(--mute); text-decoration: line-through; } .steps li.gone::before { background: linear-gradient(45deg, transparent 44%, var(--mute) 45% 56%, transparent 57%); box-shadow: inset 0 0 0 2px var(--mute); }
 .steps li.have::before { background: var(--teal); box-shadow: none; } .steps li.have::after { content: ''; position: absolute; left: 8px; top: 9px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2.4px 2.4px 0; transform: rotate(42deg); }
@@ -183,6 +183,7 @@ canvas.drag { cursor: grabbing; }
 .fold { margin-top: 10px; padding: 0 13px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 16px; line-height: 1.34; } .fold summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; } .fold[open] { padding-bottom: 10px; } .fold p + p { margin-top: 6px; }
 .dots li { padding: 6px 0; border-top: 1.5px solid var(--line); font-size: 15.5px; } .dots li:first-child { border-top: 0; }
 .quiet { color: var(--mute); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }      /* for reading aloud, and not to be seen */
 .page { flex: 1 1 auto; min-height: 0; overflow: hidden auto; padding: 4px 18px 18px; border-radius: 0; overscroll-behavior: contain;
   /* a shadow along the bottom while there's more to scroll to, with the end of the paper to cover it, and the ruled lines */
   background: linear-gradient(transparent, #fbf6e4 60%) bottom / 100% 30px no-repeat local, linear-gradient(transparent, rgba(110, 70, 30, .34)) bottom / 100% 18px no-repeat scroll, #fbf6e4 repeating-linear-gradient(transparent 0 31px, #d5dfe8 31px 32px) local; }

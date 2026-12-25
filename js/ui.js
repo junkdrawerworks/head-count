@@ -3,7 +3,7 @@ import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship
 import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace } from './world.js';
-import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, endingText, won, gaveAway, lesson } from './goals.js';
+import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, tipTimes, tipsKept, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG, MEALS, wakeTime, shut, serving } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
@@ -141,39 +141,55 @@ export function placesSheet(G) {
 }
 
 const TABS = [['people', 'People'], ['today', 'Today'], ['why', 'Why'], ['count', 'Count']];
-export function notebook(G, tab, folded) {
-  const body = { people: peopleTab, today: todayTab, why: whyTab, count: countTab }[tab](G, folded);
-  return `${sheetHead('Notebook')}<div class="tabs" role="tablist">${TABS.map(([id, n]) => `<button type="button" role="tab" aria-selected="${id === tab}" data-do="tab" data-arg="${id}">${n}</button>`).join('')}</div><div class="body" role="tabpanel">${body}</div>`;
+// news is what's new since you last looked: { tabs } says which pages have something, and { tips } which tips they are.
+export function notebook(G, tab, folded, news = {}) {
+  const body = { people: peopleTab, today: todayTab, why: whyTab, count: countTab }[tab](G, folded, news.tips), dot = id => id !== tab && news.tabs?.includes(id) ? '<i class="new"><span class="sr">, something new</span></i>' : '';
+  return `${sheetHead('Notebook')}<div class="tabs" role="tablist">${TABS.map(([id, n]) => `<button type="button" role="tab" aria-selected="${id === tab}" data-do="tab" data-arg="${id}">${n}${dot(id)}</button>`).join('')}</div><div class="body" role="tabpanel">${body}</div>`;
 }
 const cluesHead = S => S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered';
 // People you've met come before people you've only heard about. While you're looking for somebody, the clues are at the top,
 // and people are in with whoever else it could or couldn't be.
 function peopleTab(G, folded) {
-  const S = G.S, g = S.goal, seek = g.clues && !g.done, ids = Object.keys(S.npc).filter(id => { const k = S.npc[id].know; return k.name || k.home || k.job; });
+  const S = G.S, g = S.goal, seek = g.clues && !g.done, named = id => { const k = S.npc[id].know; return k.name || k.home || k.job; }, told = id => typeof S.npc[id].told === 'number', ids = Object.keys(S.npc).filter(id => named(id) || told(id));
+  // Who you are, as far as anybody's concerned.
+  const say = S.id ? `You’re ${S.id.n}, cabin ${S.id.cabin}` : S.told ? `You’ve been telling people you’re in ${S.told}` : '', other = S.id ? ids.filter(id => told(id) && S.npc[id].told !== S.id.cabin).length : 0;
+  const you = say ? `<div class="known you"><img alt="" src="${portrait(myLook(S.me), '#f0dfae', 126)}"><div><strong>Your story</strong><p>${esc(say)}</p><p class="quiet">${S.id ? `The key card says so.${other ? ` You told ${other === 1 ? 'one person' : `${other} people`} something else.` : ''}` : 'Say the same number every time. They remember.'}</p></div></div>` : '';
   const clues = seek ? `<details class="fold"${folded ? '' : ' open'}><summary>${cluesHead(S)}</summary>${g.clues.map(c => `<p>${esc(c)}</p>`).join('')}</details>` : '';
-  if (!ids.length) return `${clues}<p style="margin-top:12px">You haven’t met anybody yet. What people tell you about themselves goes here, and so does what you’ve told them.</p>`;
+  if (!ids.length) return `${you}${clues}<p style="margin-top:12px">You haven’t met anybody yet. What people tell you about themselves goes here, and so does what you’ve told them.</p>`;
   const rank = id => (met(S.npc[id]) ? 1000 : 0) + (S.npc[id].mode ? 500 : 0) + (S.npc[id].ally ? 200 : 0) + S.npc[id].warm + S.npc[id].sus * .4 + (S.npc[id].last || 0) / 1e4;
   const row = (id, note = '') => {
     const p = G.P[id], n = S.npc[id], k = n.know, likes = p.t.filter((_, i) => k['t' + i]).map(t => TOPICS[t].toLowerCase());
-    const l = S.lost.find(l => l.who === id && l.asked && l.got !== 2), facts = [p.crew ? p.role : cap(p.d), k.home && p.home && !note.startsWith('From') && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
+    const l = S.lost.find(l => l.who === id && l.asked && l.got !== 2), facts = [p.crew ? p.role : named(id) ? cap(p.d) : '', k.home && p.home && !note.startsWith('From') && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
     const mood = n.sus > 40 && !n.ally ? '<p class="hot">Suspicious of you</p>' : `<p class="${n.ally || n.warm >= LIKES ? 'friend' : 'quiet'}">${[feeling(n), wouldDo(G, id)].filter(Boolean).join('. ')}</p>`;
-    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.n)}</strong><p>${esc(facts)}</p>${note ? `<p class="told">${esc(note)}</p>` : ''}${l ? `<p class="told">Lost: ${lostThing(l.id).a}${l.got ? `. ${lostThing(l.id).many ? 'They’re' : 'It’s'} in your bag` : ''}</p>` : ''}${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
+    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.crew || named(id) ? p.n : p.d)}</strong>${facts ? `<p>${esc(facts)}</p>` : ''}${note ? `<p class="told">${esc(note)}</p>` : ''}${l ? `<p class="told">Lost: ${lostThing(l.id).a}${l.got ? `. ${lostThing(l.id).many ? 'They’re' : 'It’s'} in your bag` : ''}</p>` : ''}${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
   };
-  ids.sort((a, b) => rank(b) - rank(a)); if (!seek) return ids.map(id => row(id)).join('');
+  ids.sort((a, b) => rank(b) - rank(a)); if (!seek) return you + ids.map(id => row(id)).join('');
   const at = {}; for (const id of ids) { const [k, note] = groupOf(G, id); (at[k] ||= []).push(row(id, note)); }
-  return clues + Object.entries(GROUPS[g.id]).filter(([k]) => at[k]).map(([k, n]) => `<h3>${n}</h3>${at[k].join('')}`).join('');
+  return you + clues + Object.entries(GROUPS[g.id]).filter(([k]) => at[k]).map(([k, n]) => `<h3>${n}</h3>${at[k].join('')}`).join('');
 }
-const hm = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
-function todayTab(G) {
-  const S = G.S, D = Math.floor(S.t / 1440), day = S.days[Math.max(0, dayOf(S))], h = hour(S) + (D > dayOf(S) ? 24 : 0), L = [];
+const hm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`; };
+function todayTab(G, _, news = []) {
+  const S = G.S, D = Math.floor(S.t / 1440), n = Math.max(0, dayOf(S)), day = S.days[n], h = hour(S) + (D > dayOf(S) ? 24 : 0), L = [], N = S.noshow, joins = S.flags.wire && N.joins;
   if (dayOf(S) === 0) L.push([16.5, 'Sail from ' + START_PORT], [17, 'Lifeboat drill. Every passenger out on deck']);
   if (day.port) L.push([7.75, `Arrive ${day.port}`], ...(day.last ? [[OFF.gangway[0], 'Passengers go ashore. Gangway in the Lobby', OFF.gangway[1]], [13, 'Crew go through every room'], [16, 'She sails. Be off her by then']] : [[17, `Sail from ${day.port}`]]));
-  if (!day.last) { if (dayOf(S)) L.push([7, 'Breakfast, in the Lido until ten', 10]); if (dayOf(S)) L.push([12, 'Lunch, in the Lido until half past two', 14.5]); if (dayOf(S)) L.push([16, 'Tea, in the Lido', 17.2]); L.push([19, 'Dinner in the Dining Room, by table', 20.3], [21, `${day.show}, in the Theatre`], [22, 'Late supper, in the Lido', 23.6]); if (day.formal) L.push([18.25, 'Formal night. Captain’s cocktails in the Lobby']); }
+  const guest = S.table === dayOf(S), host = guest && S.tableWith?.find(id => S.npc[id].know.name), dinner = guest ? `Dinner at ${host ? `${G.P[host].n}’s` : 'your friends’'} table, in the Dining Room` : 'Dinner in the Dining Room, by table';
+  if (!day.last) { if (dayOf(S)) L.push([7, 'Breakfast, in the Lido until ten', 10]); if (dayOf(S)) L.push([12, 'Lunch, in the Lido until half past two', 14.5]); if (dayOf(S)) L.push([16, 'Tea, in the Lido', 17.2]); L.push([19, dinner, 20.3], [21, `${day.show}, in the Theatre`], [22, 'Late supper, in the Lido', 23.6]); if (day.formal) L.push([18.25, 'Formal night. Captain’s cocktails in the Lobby']); }
   for (const e of day.events) L.push([e.h, `${e.n}, ${inThe(e.room)}`]);
   if (day.drill) L.push([10.5, 'Crew drill. Half the crew will be out on deck']);
+  if (joins === n) L.push([15 + 2 / 3, `${N.n} ${S.flags.joined ? 'came' : 'comes'} aboard at ${day.port}`]);
+  // What you've found out has its hours too. Whatever's open this minute goes at the top, with how long you've got.
+  const mine = S.tips.flatMap(id => tipTimes(S, id) || []), open = mine.filter(w => w.from <= h && h < w.to).sort((a, b) => a.to - b.to); for (const w of mine) if (!open.includes(w)) L.push([w.from, w.text, w.to, 1]);
+  if (S.sofa) open.unshift({ to: 9, text: `The sofa in ${S.sofa.cabin} is yours.` });
   L.sort((a, b) => a[0] - b[0]);
-  const next = S.days.slice(dayOf(S) + 1).map((d, i) => [dayOf(S) + 2 + i, d.last ? `${d.port}, the last port` : d.port ? `${d.port} until five` : d.formal ? 'At sea. Formal night' : 'At sea']);
-  return `${S.said?.length ? `<h3>What just happened</h3><ul class="lines">${S.said.slice().reverse().map(e => `<li><time>${clock(e.t)}</time><span>${esc(e.text)}</span>${e.n ? `<b>${e.n > 0 ? '+' : '−'}${Math.abs(e.n)}</b>` : ''}</li>`).join('')}</ul>` : ''}<h3>${dayName(S)} of ${S.days.length}${day.rough ? '. Rough weather. The open decks are empty, and walking is slower.' : ''}</h3><ul class="lines">${L.map(([t, x, end = t + .4]) => `<li class="${end < h ? 'past' : ''}"><time>${hm(t)}</time><span>${esc(x)}</span></li>`).join('')}</ul>${next.length ? `<h3>After that</h3><ul class="lines">${next.map(([d, x]) => `<li><time>Day ${d}</time><span>${esc(x)}</span></li>`).join('')}</ul>` : ''}<h3>What you’ve picked up</h3>${S.tips.length ? `<ul class="dots">${S.tips.slice().reverse().map(t => `<li>${esc(tipText(S, t))}</li>`).join('')}</ul>` : '<p class="quiet">Nothing yet. Look around rooms, and ask people if they’ve heard anything.</p>'}`;
+  const line = ([t, x, end = t + .4, found]) => `<li class="${end <= h ? 'past' : ''}"><time>${hm(t)}${found ? `<small>to ${hm(end)}</small>` : ''}</time><span>${found ? '<small>You found out</small>' : ''}${esc(x)}</span></li>`, dots = ids => `<ul class="dots">${ids.map(t => `<li>${esc(tipText(S, t))}</li>`).join('')}</ul>`;
+  const next = S.days.slice(n + 1).map((d, i) => [n + 2 + i, `${d.last ? `${d.port}, the last port` : d.port ? `${d.port} until five` : d.formal ? 'At sea. Formal night' : 'At sea'}${joins === n + 1 + i ? `. ${N.n} comes aboard at 15:40` : ''}`]);
+  const fresh = news.filter(id => S.tips.includes(id)).reverse(), kept = tipsKept(S).filter(id => !fresh.includes(id)).reverse(), h3 = (t, body) => body ? `<h3>${t}</h3>${body}` : '';
+  return h3('Just found out', fresh.length ? dots(fresh) : '')
+    + h3('Now', open.length ? `<ul class="lines now">${open.map(w => `<li><time><small>until</small>${hm(w.to)}</time><span>${esc(w.text)}</span></li>`).join('')}</ul>` : '')
+    + h3('What just happened', S.said?.length ? `<ul class="lines">${S.said.slice().reverse().map(e => `<li><time>${clock(e.t)}</time><span>${esc(e.text)}</span>${e.n ? `<b>${e.n > 0 ? '+' : '−'}${Math.abs(e.n)}</b>` : ''}</li>`).join('')}</ul>` : '')
+    + h3(`${dayName(S)} of ${S.days.length}${day.rough ? '. Rough weather. The open decks are empty, and walking is slower.' : ''}`, `<ul class="lines">${L.map(line).join('')}</ul>`)
+    + h3('After that', next.length ? `<ul class="lines">${next.map(([d, x]) => `<li><time>Day ${d}</time><span>${esc(x)}</span></li>`).join('')}</ul>` : '')
+    + h3('What you’ve picked up', kept.length ? dots(kept) : S.tips.length ? '' : '<p class="quiet">Nothing yet. Look around rooms, and ask people if they’ve heard anything.</p>');
 }
 function whyTab(G) {
   const S = G.S, g = GOALS[S.goal.id];

@@ -5,12 +5,12 @@ import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, 
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
-import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
+import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
 import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
-import { nameOf, tag, stopBusy, keepsake } from '../js/world.js';
+import { nameOf, tag, stopBusy, keepsake, nailed, awake } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
@@ -347,9 +347,47 @@ test('the timetable greys what’s over, and not what’s still on', () => {
 test('the bosun looks in the lifeboat when he’s said to, and the yellow box doesn’t send you to bed in it the night before', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const G = fresh({ seed, voyage: 'cruise', goal: 'passage' }), S = G.S, D = S.days.findIndex(d => d.boats); skip(G, D * 1440 - 130); let sent = 0;
-    for (const id in S.npc) S.npc[id].sus = 0; for (const r of ['laundry', 'lobby', 'prom', 'sun']) { put(G, r); Object.assign(S.me, { rest: 12, food: 95, neat: 90, hidden: false }); sent += guide(G).room === 'boat'; } assert.equal(sent, 0, 'sent to bed where he looks');
+    for (const id in S.npc) S.npc[id].sus = 0; S.nest = { linen3: 6 }; for (const r of ['laundry', 'lobby', 'prom', 'sun']) { put(G, r); Object.assign(S.me, { rest: 12, food: 95, neat: 90, hidden: false }); sent += guide(G).room === 'boat'; } assert.equal(sent, 0, 'sent to bed where he looks');
     skip(G, D * 1440 + 516); assert.equal(S.npc.gil.room, 'boat', `day ${D + 1}, 8:36`); skip(G, D * 1440 + 535); assert.notEqual(S.npc.gil.room, 'boat');
   }
+});
+
+test('every hour the notebook gives for something you’ve found out is when it’s really so', () => {
+  // Five minutes inside each end, because nobody aboard keeps better time than that.
+  const so = { trays: S => Object.keys(S.trays).length > 2, sauna: S => S.npc.vane.room === 'spa', passkey: S => nailed(S), bea: S => S.npc.bea.room === 'lobby' && S.npc.bea.what === 'desk', boat: S => S.npc.gil.room === 'boat', finch: (S, G) => S.npc.finch.room === 'office' && canEnter(G, 'office'),
+    pell: S => S.npc.pell.room === 'bridge' && !awake(S, S.npc.pell), mint: S => S.npc.odette.room !== 'laundry', trunk: (S, G) => { const at = { ...S.me }; put(G, 'bag'); S.me.hidden = false; const ok = actsHere(G).some(a => a.id === 'intrunk') && S.npc.gil.room !== 'bag'; Object.assign(S.me, at); return ok; }, dolphins: () => true }, hits = {};
+  for (let seed = 1; seed <= 20; seed++) {
+    const G = fresh({ seed, voyage: 'cruise', goal: 'log' }), S = G.S, end = (S.days.length - 1) * 1440 + 950;
+    while (S.t < end) { skip(G, S.t + 4); const D = Math.max(0, Math.floor((S.t - 240) / 1440)), h = (S.t - D * 1440) / 60; for (const id in so) for (const w of tipTimes(S, id) || []) if (h > w.from + 1 / 12 && h < w.to - 1 / 12) { hits[id] = (hits[id] || 0) + 1; assert.ok(so[id](S, G), `${id}, seed ${seed}, day ${D + 1} at ${h.toFixed(2)}`); } }
+  }
+  for (const id in so) assert.ok(hits[id] > 5, `${id} was never looked at`);
+  assert.deepEqual(Object.keys(TIPS).filter(id => tipTimes(fresh().S, id) === undefined).sort(), ['empty', 'gil', 'leak', 'mess', 'nohome', 'noshow', 'wardrobe']);      // the rest have no hour, or keep it to themselves
+});
+
+test('what you’ve found out goes in the day’s list, and at the top while it’s open', () => {
+  const G = fresh({ voyage: 'cruise', goal: 'log' }), S = G.S, page = t => { S.t = 1440 + t; return notebook(G, 'today'); }, part = (html, h) => html.split('<h3>').find(x => x.startsWith(h)) || '';
+  S.tips = ['sauna', 'leak']; let html = page(700); const day = part(html, 'Day 2'), at = x => day.indexOf(x); assert.ok(at('Tea, in the Lido') < at('Staff Captain') && at('Staff Captain') < at('Dinner'), 'in the order it happens'); assert.match(day, /17:15<small>to 18:00.*You found out.*Staff Captain’s in the sauna/);
+  assert.equal(part(html, 'Now'), ''); assert.match(part(html, 'What you’ve picked up'), /leaking pipe/); assert.doesNotMatch(part(html, 'What you’ve picked up'), /sauna/);
+  html = page(1050); assert.match(part(html, 'Now'), /until<\/small>18:00<\/time><span>The Staff Captain’s in the sauna/); assert.doesNotMatch(part(html, 'Day 2'), /Staff Captain/); assert.match(page(1090), /<li class="past"><time>17:15<small>/);
+  S.me.bag.push({ k: 'keys', n: 'Officer’s key ring' }); for (const t of [700, 1050]) assert.doesNotMatch(page(t), /sauna/, 'you’ve got the keys');
+  // Nothing you've picked up goes missing: a tip is in the day's list, or it's kept as a sentence, unless there's no more use in it.
+  S.tips = Object.keys(TIPS); S.me.bag = []; for (let D = 0; D < 5; D++) { S.t = D * 1440 + 1000 - (D === 4) * 400; html = notebook(G, 'today'); for (const id of S.tips) { const w = tipTimes(S, id); assert.ok(w?.length ? w.every(w => html.includes(w.text)) : html.includes(tipText(S, id)), `${id} on day ${D + 1}`); } }
+  S.flags.passkey = 1; assert.ok(!tipsKept(S).includes('passkey')); assert.doesNotMatch(notebook(G, 'today'), /on its nail|hangs on a nail/);
+  // After midnight it's still tonight.
+  S.flags.passkey = 0; S.t = 2 * 1440 + 90; assert.match(part(notebook(G, 'today'), 'Now'), /until<\/small>4:00<\/time><span>The stewards’ pass key/);
+  // What's new comes first, as you heard it.
+  html = notebook(G, 'today', false, { tabs: ['people'], tips: ['leak'] }); assert.ok(html.indexOf('Just found out') < html.indexOf('<h3>Now')); assert.equal(html.split('leaking pipe').length, 2); assert.match(html, /data-arg="people">People<i class="new">/);
+});
+
+test('the notebook has your story, whose table you’re at, whose sofa you’re on and who’s joining', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S, pax = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid), people = () => notebook(G, 'people'), today_ = () => notebook(G, 'today'); S.t = 1440 + 700;
+  assert.doesNotMatch(people(), /Your story/); S.told = 302; S.npc[pax[0]].told = 302; assert.match(people(), /Your story.*You’ve been telling people you’re in 302/); assert.match(people(), /You told them you’re in 302/); assert.ok(!people().includes(G.P[pax[0]].n), 'you don’t know their name'); assert.ok(people().includes(G.P[pax[0]].d));
+  S.id = { n: S.noshow.n, cabin: S.noshow.cabin, since: S.t }; S.npc[pax[1]].told = S.noshow.cabin; assert.match(people(), new RegExp(`You’re ${S.noshow.n}, cabin ${S.noshow.cabin}`)); assert.match(people(), /You told one person something else/); S.id = null;
+  assert.match(today_(), /Dinner in the Dining Room, by table/); S.table = 1; S.tableWith = [pax[0]]; assert.match(today_(), /Dinner at your friends’ table/); S.npc[pax[0]].know.name = 1; assert.ok(today_().includes(`Dinner at ${G.P[pax[0]].n}’s table, in the Dining Room`)); S.t += 1440; assert.match(today_(), /by table/); S.t -= 1440;
+  assert.doesNotMatch(today_(), /sofa/); S.sofa = { cabin: 303, until: 2 * 1440 + 540 }; assert.match(today_(), /<h3>Now<\/h3><ul class="lines now"><li><time><small>until<\/small>9:00<\/time><span>The sofa in 303 is yours/);
+  const D = S.noshow.joins = S.days.findIndex(d => d.port && !d.last); assert.ok(!today_().includes('aboard at')); S.flags.wire = 1; for (const d of [D - 1, D]) { S.t = d * 1440 + 600; assert.ok(today_().includes(`${S.noshow.n} comes aboard at ${d === D ? S.days[D].port : '15:40'}`), `day ${d + 1}`); }
+  // And that's when they do.
+  for (let seed = 1; seed < 9; seed++) { const G = fresh({ seed, voyage: 'cruise' }), S = G.S; if (!S.noshow.joins) continue; skip(G, S.noshow.joins * 1440 + 938); assert.ok(!S.flags.joined); skip(G, S.noshow.joins * 1440 + 944); assert.ok(S.flags.joined); }
 });
 
 test('the day has one number everywhere, and the small hours belong to the night before', () => {
@@ -882,7 +920,7 @@ test('a room says when it’s crew only, shut, or has a tray outside, before you
   for (const [room, h, says, act] of [['lido', 11, 'Nothing’s being served. Lunch is at 12:00.', 'buffet'], ['lido', 15, 'Nothing’s being served. Tea is at 16:00.', 'buffet'], ['lido', 18, 'Nothing’s being served. Supper is at 22:00.', 'buffet'], ['lido', 23.8, 'Nothing’s being served. Breakfast is at 7:00.', 'buffet'], ['lido', 5, 'Nothing’s being served. Breakfast is at 7:00.', 'buffet'], ['lido', 13, '', 'buffet'], ['spa', 5.5, 'The showers are off until 6:30.', 'shower'], ['spa', 22, 'The showers are off until 6:30.', 'shower'], ['spa', 12, '', 'shower'], ['dining', 15, 'Nothing’s being served. Dinner is at 19:00.', 'dinner'], ['dining', 21, 'Dinner’s over for tonight.', 'dinner'], ['dining', 19, '', 'dinner'], ['lobby', 15, 'Nobody’s on the desk.', 'desk'], ['library', 15, '', 'none']]) {
     const G = at(room, h); assert.equal(shutLine(G), says, `${room} at ${h}`); assert.equal(actsHere(G).some(a => a.id === act), !says && act !== 'none', `${room} at ${h}, and the button`); }
   assert.equal(shutLine(at('lido', 13, { used: { buffetlunch: 1 } })), 'You’ve had your lunch. Tea is at 16:00.');
-  { let G = at('lobby', 15, {}, ['bea']); assert.equal(shutLine(G), 'Nobody’s on the desk. Bea’s on it from 18:00 until 22:00.'); G = at('lobby', 15, { id: { n: 'x', cabin: G0.S.noshow.cabin } }); assert.equal(shutLine(G), ''); G = at('lobby', 19); Object.assign(G.S.npc.bea, { room: 'lobby', what: 'desk' }); assert.equal(shutLine(G), ''); for (const [d, h] of [[3, 23], [4, 7]]) { G = at('lobby', 0, {}, ['bea']); G.S.t = d * 1440 + h * 60; assert.equal(shutLine(G), 'Nobody’s on the desk.'); } }
+  { let G = at('lobby', 15, {}, ['bea']); assert.equal(shutLine(G), 'Nobody’s on the desk. Bea’s on it from 18:15 until 22:00.'); G = at('lobby', 15, { id: { n: 'x', cabin: G0.S.noshow.cabin } }); assert.equal(shutLine(G), ''); G = at('lobby', 19); Object.assign(G.S.npc.bea, { room: 'lobby', what: 'desk' }); assert.equal(shutLine(G), ''); for (const [d, h] of [[3, 23], [4, 7]]) { G = at('lobby', 0, {}, ['bea']); G.S.t = d * 1440 + h * 60; assert.equal(shutLine(G), 'Nobody’s on the desk.'); } }
   // The list again: what's on, until when, unless you've had it; and trays.
   { const G = at('library', 13), S = G.S; assert.match(tile(G, 'lido'), /^Lunch until 14:30/); S.used.buffetlunch = 1; assert.doesNotMatch(tile(G, 'lido'), /Lunch/); S.t = 1440 + 11 * 60; delete S.used.buffetlunch; assert.doesNotMatch(tile(G, 'lido'), /until/); S.trays = { 303: 'Half a sandwich' }; assert.match(tile(G, 'c303'), /[Tt]ray outside/); assert.doesNotMatch(tile(G, 'c304'), /tray/i); }
 });

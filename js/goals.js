@@ -1,7 +1,7 @@
 // Why you're aboard, what's left of it to do, what you might overhear, and how each voyage can end.
 import { pick } from './rng.js';
 import { TOPIC_CLUE, TOPICS } from './cast.js';
-import { today, docked, OUTFITS, formal } from './world.js';
+import { today, dayOf, docked, OUTFITS, formal } from './world.js';
 import { CABINS, inThe } from './ship.js';
 import { was, next } from './noticed.js';
 
@@ -109,9 +109,9 @@ export const TIPS = {
   empty: () => 'Nobody’s booked in 306. The stewards don’t like it. They look in every other morning.',
   wardrobe: () => 'There’s a rail of evening clothes backstage, and nobody counts them.',
   mess: () => 'The Crew Mess is open all night. If you’re dressed for it, nobody looks up.',
-  bea: () => 'Bea has the front desk from six in the evening until ten. She’ll print a key card for anyone who looks tired enough.',
+  bea: () => 'Bea has the front desk from just after six in the evening until ten. She’ll print a key card for anyone who looks tired enough.',
   boat: S => { const D = S.days.findIndex((d, i) => d.boats && i * 1440 > S.t - 600); return D > 0 ? `The bosun looks in the lifeboat at half past eight on day ${D + 1}.` : 'The bosun won’t look in the lifeboat again this trip.'; },
-  finch: () => 'Mr. Finch does the count in his office after nine every night. The ledger’s in there. The door locks behind him.',
+  finch: () => 'Mr. Finch does the count in his office every night, from twenty to ten until twenty past eleven. The ledger’s in there. The door locks behind him.',
   pell: () => 'Old Pell has the bridge from four in the morning, and from just after five until six he does his thinking with his eyes shut.',
   gil: S => `On the last morning the bosun has the gangway. He goes for his lunch at twenty to twelve and nobody covers.`,
   trunk: () => 'The bags in the hold go ashore first on the last morning. Climb into a trunk the night before, any time from nine: the bosun’s in there from six.',
@@ -119,6 +119,27 @@ export const TIPS = {
   dolphins: () => 'First thing in the morning, before anyone’s up, there are sometimes dolphins off the bow.',
 };
 export const tipText = (S, id) => TIPS[id](S);
+// The ones with an hour to them, for the day's list in the Notebook: from, to, and what's there then. The hours are the ship's
+// day's, which runs from four to four, so one in the morning is 25. An empty list is not today, and null is no more use to you.
+const T = (from, to, text) => ({ from, to, text });
+const TIMES = {
+  trays: ({ D, last }) => [...(D ? [T(8, 9, 'Breakfast trays are outside the cabins, on A Deck and B Deck.')] : []), ...(last ? [] : [T(22, 23.75, 'Supper trays are outside the cabins, on A Deck and B Deck.')])],
+  sauna: ({ S, last }) => S.me.bag.some(b => b.k === 'keys') ? null : last ? [] : [T(17.25, 18, 'The Staff Captain’s in the sauna. His keys are in a locker in the Spa.')],
+  passkey: ({ S }) => S.flags.passkey ? null : [T(4, 7, 'The stewards’ pass key is on its nail, in the A Deck Linen Locker.'), T(13.25, 18, 'The stewards’ pass key is on its nail, in the A Deck Linen Locker.'), T(21, 28, 'The stewards’ pass key is on its nail, in the A Deck Linen Locker.')],
+  bea: ({ S, base, last }) => S.id || S.flags.joined || S.flags.burnt > 1 ? null : last || S.used.desk > base + 1320 ? [] : [T(18.25, 22, 'Bea has the front desk, in the Lobby. She’ll print a key card for anyone who looks tired enough.')],
+  boat: ({ day }) => day.boats ? [T(8.5, 8.75, 'The bosun looks in the lifeboat.')] : [],
+  finch: ({ S, last }) => S.flags.manifest && S.used.ledger !== undefined && (S.goal.id !== 'log' || S.goal.shots.office) ? null : last ? [] : [T(21.75, 23.25, 'Mr. Finch is in his office with the ledger, and the door’s unlocked.')],
+  pell: ({ S, D }) => S.goal.id === 'log' && S.goal.shots.bridge ? null : D ? [T(5 + 1 / 6, 6, 'Old Pell’s asleep on the Bridge, sitting up.')] : [],
+  trunk: ({ S, D, last }) => last ? [T(4, 6, 'You can climb into a trunk in the Baggage Hold. The bosun’s in there from six.')] : D === S.days.length - 2 ? [T(OFF.trunk[0], 28, 'You can climb into a trunk in the Baggage Hold. They go ashore in the morning.')] : [],
+  mint: ({ D, last }) => [...(D ? [T(12.25, 12 + 2 / 3, 'Odette’s at lunch, and out of the Laundry.')] : []), ...(last ? [] : [T(16.75, 28, 'Odette’s finished in the Laundry for the day.')])],
+  dolphins: ({ D, day }) => D && !day.port && !day.rough ? [T(5, 6.5, 'Dolphins, off the bow.')] : [],
+};
+// What a tip comes to today: its hours, each marked with the tip it came from. On the last day the ship sails at four.
+export function tipTimes(S, id) {
+  const D = Math.max(0, dayOf(S)), day = S.days[D], got = TIMES[id]?.({ S, D, day, last: day.last, base: D * 1440 }); return got && got.filter(w => !(day.last && w.from >= OFF.gangway[1])).map(w => ({ ...w, to: day.last ? Math.min(w.to, OFF.gangway[1]) : w.to, id }));
+}
+// The sentences that aren't in the day's list today, and are still some use. Undefined is a tip with no hour at all.
+export const tipsKept = S => S.tips.filter(id => { const w = tipTimes(S, id); return w === undefined || w && !w.length; });
 
 // ---------- endings ----------
 export const ENDINGS = {
