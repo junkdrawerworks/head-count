@@ -194,11 +194,11 @@ function frame(now) {
     const c = S.npc.coral; piano(dt, c.pose === 'piano' && !c.wp.length && m.room === 'obs' && !paused && !sheet.open);
   }
 }
-// An arrow at the edge of the picture when the place the box names is out of sight.
+// An arrow at the edge of the picture when the place the box names is out of sight. It keeps off the captions.
 function point() {
   const p = $('point'), s = view === 'game' && !G.S.over && V.hint, off = s && s.do && !there(G, s) && ROOMS[s.room]; if (!off) { p.hidden = true; return; }
   const [x, y] = V.toScreen(off.cx, floorY(off.d) - 34), out = x < 0 || y < 0 || x > V.w || y > V.h; p.hidden = !out; if (!out) return;
-  const px = Math.max(26, Math.min(V.w - 26, x)), py = Math.max(26, Math.min(V.h - 26, y)); p.style.transform = `translate(${Math.round(px - 22)}px, ${Math.round(py - 22)}px)`; p.firstElementChild.style.transform = `rotate(${Math.round(Math.atan2(y - py, x - px) * 180 / Math.PI)}deg)`;
+  const px = Math.max(26, Math.min(V.w - 26, x)), py = Math.max(26, Math.min(V.h - 26 - (px < 490 && feedTall ? feedTall + 8 : 0), y)); p.style.transform = `translate(${Math.round(px - 22)}px, ${Math.round(py - 22)}px)`; p.firstElementChild.style.transform = `rotate(${Math.round(Math.atan2(y - py, x - px) * 180 / Math.PI)}deg)`;
 }
 function ambient() { const m = G.S.me, r = m.room && ROOMS[m.room], d = Math.round(m.d); ambience(r?.out ? 1 : d < 2 ? .1 : .3, d === 0 ? 1 : d === 1 ? .62 : d === 2 ? .3 : .1); }
 
