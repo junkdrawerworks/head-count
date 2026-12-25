@@ -179,8 +179,9 @@ canvas.drag { cursor: grabbing; }
 .deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 6px; } .deck.nums { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
 .deck button { padding: 7px 10px 8px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; font-size: 15px; line-height: 1.2; } .deck small { display: block; font-size: 13px; font-weight: 500; color: var(--mute); }
 .deck.nums button { padding-inline: 6px; } .deck i { display: block; font-size: 13px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck button.next { box-shadow: inset 0 0 0 2.5px var(--brass); } .deck .means { color: #7a5700; font-weight: 600; }
 .deck button.here { background: var(--ink); color: #fff; } .deck button.here small { color: #d9cbe2; }
-@media (hover: hover) { .deck button:hover { box-shadow: inset 0 0 0 1.5px var(--ink); } }
+@media (hover: hover) { .deck button:not(.next):hover { box-shadow: inset 0 0 0 1.5px var(--ink); } }
 .known { display: flex; gap: 12px; padding: 11px 0; border-top: 1.5px solid var(--line); } .known:first-child { border-top: 0; } .sheet h3 + .known { padding-top: 6px; border-top: 0; }
 .known img { flex: none; width: 50px; height: 50px; border-radius: 10px; } .known strong { font-size: 17px; } .known p { font-size: 15px; color: var(--ink2); } .known .told { color: #7a5700; } .known .friend { color: var(--teal); font-weight: 600; } .known .hot { color: var(--red); font-weight: 600; }
 .lines li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; border-top: 1.5px solid var(--line); font-size: 15.5px; } .lines li:first-child { border-top: 0; } .lines time { color: var(--mute); font-variant-numeric: tabular-nums; } .lines b { font-variant-numeric: tabular-nums; }

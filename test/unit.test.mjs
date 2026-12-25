@@ -1235,6 +1235,17 @@ test('meals finish on a five, wherever it says so', () => {
   assert.deepEqual([...seen].sort(), ['until 10:00', 'until 14:30', 'until 17:10', 'until 23:35']);
 });
 
+test('the list of rooms marks the one the box means, and says which bed is yours', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 700);
+  const small = n => placesSheet(G).split('<button').find(b => b.includes(`data-arg="c${n}"`)).match(/<small>(.*?)<\/small>/)[1], clear = n => { for (const p of Object.values(S.npc)) if (p.room === 'c' + n) p.room = 'sun'; }, own = S.noshow.cabin, lent = [301, 302, 303].find(n => n !== own); S.t = 1440 + 700; S.trays = {}; clear(own); clear(lent); assert.equal(small(own), 'Locked');
+  S.id = { n: S.noshow.n, cabin: own }; assert.equal(small(own), 'Your cabin'); S.npc.odette.room = 'c' + own; assert.equal(small(own), 'Your cabin, 1\u00a0there');
+  S.sofa = { cabin: lent, until: 2 * 1440 + 540 }; assert.equal(small(lent), 'Your sofa until 9:00'); S.trays[lent] = 'Toast'; assert.equal(small(lent), 'Your sofa until 9:00, tray outside'); S.sofa = null; assert.equal(small(lent), 'Tray outside'); put(G, 'c' + own); assert.equal(small(own), 'You’re here');
+  // One room marked, and it's the box's. None if you're in it, or it hasn't got one, or somebody's asking you something.
+  const marked = () => placesSheet(G).split('<button').filter(b => /class="next"/.test(b)).map(b => [b.match(/data-arg="(\w+)"/)[1], /<small class="means">The yellow box means here<\/small>/.test(b)]), box = (room, o) => { put(G, room); Object.assign(S.me, { food: 90, rest: 90, neat: 90, bag: [], ...o }); for (const n of Object.values(S.npc)) Object.assign(n, { sus: 0, mode: null }); G.hint = null; return guide(G).room; };
+  S.t = 1440 + 760; for (const [room, o, to] of [['library', { food: 40 }, 'lido'], ['prom', { neat: 30 }, 'c' + own]]) { assert.equal(box(room, o), to); assert.deepEqual(marked(), [[to, true]]); assert.equal(placesSheet(G).split('The yellow box means here').length, 2); }
+  box('lido', { food: 40 }); assert.deepEqual(marked(), []); box('library', { food: 40 }); G.scene = challenge(G, 'odette'); assert.deepEqual(marked(), []); G.scene = null; assert.equal(marked().length, 1);
+});
+
 test('nobody describes home the way somebody else has, till it’s all been said, and hello is never the wrong time of day', () => {
   const G = fresh({ voyage: 'cruise' }), S = G.S, said = []; skip(G, 1440 + 700);
   for (const id of Object.keys(S.npc).filter(id => !G.P[id].crew)) { put(G, 'library'); Object.assign(S.npc[id], { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 10, told: 'vague', what: 'sit', pose: 'sit' }); let c = talk(G, id); const o = c.opts.find(o => o.t === '“Where’s home?”') || c.opts[0].f()?.opts.find(o => o.t === '“Where’s home?”'); if (!o) continue; c = o.f(); const a = c.text.split('\n').find(t => t.includes(G.P[id].home)); said.push(a.slice(a.indexOf(G.P[id].home) + G.P[id].home.length + 2)); }

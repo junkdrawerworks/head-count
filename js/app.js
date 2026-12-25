@@ -286,7 +286,9 @@ const DO = {
   giveup: b => { if (!sure(b, 'Press again to hand yourself in')) return; shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
   pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; slowed = null; paused = false; refresh(); },
   wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); }, findme: () => { follow = true; },
-  places: () => { if (G.scene) return; show('places', placesSheet(G)); if (keys) sheet.querySelector('.here')?.focus(); }, go: (b, arg) => { sheet.close(); go(arg); },
+  places: () => { if (G.scene) return; show('places', placesSheet(G));
+    // Opens at the room the box means, or the one you're in, or your deck: the list is three screens long.
+    const m = G.S.me, b = sheet.querySelector('.body'), on = sheet.querySelector('.next') || sheet.querySelector('.here') || sheet.querySelector(`[data-arg="${m.at}"]`), at = on || b.querySelectorAll('h3')[7 - Math.round(m.d)], r = at.getBoundingClientRect(), o = b.getBoundingClientRect(); b.scrollTop = r.top - o.top - (on ? (b.clientHeight - r.height) / 2 : 0); if (keys) on?.focus({ preventScroll: true }); }, go: (b, arg) => { sheet.close(); go(arg); },
   // The yellow box: to the room or the person, and once you're there, to the button it names. Pressing that is up to you.
   step: () => {
     const m = G.S.me; if (G.scene || G.S.over || m.busy || m.asleep) return;

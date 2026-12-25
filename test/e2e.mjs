@@ -96,6 +96,12 @@ for (const [width, height] of [[390, 844], [390, 664], [360, 640]]) {
   await scene({ t: 1440 + 660, me: { food: 20 } }); await tap('#pause'); assert.deepEqual(await under(), ok('use'), `the sandwich at ${width} by ${height}`);
 }
 await page.setViewportSize({ width: 390, height: 844 });
+// “Go to…” opens at the room the box means, marked, wherever that is on the list, or at the one you're in.
+for (const [width, height] of [[360, 640], [390, 844], [844, 390]]) for (const [room, at, o, means] of [['library', 1440 + 768, {}, 'lido'], ['library', 1440 + 840, { neat: 20, food: 90 }, 'spa'], ['library', 1440 + 1380, { food: 90, rest: 30, card: 1 }, 'card'], ['bag', 1440 + 768, { hidden: true, food: 90, card: 1 }, null]]) {
+  await page.setViewportSize({ width, height }); await scene({ t: at, room, goal: 'passage', me: { food: 41, rest: 70, neat: 83, ...o } }); if (o.card) await page.evaluate(() => { const { S } = headcount.G; S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; S.stats.met = 12; headcount.G.hint = null; headcount.refresh(true); }); await tap('#pause'); await tap('[data-do=places]');
+  const got = await page.evaluate(() => { const b = document.querySelector('.sheet .body').getBoundingClientRect(), m = document.querySelector('.sheet .next'), e = m || document.querySelector('.sheet .here'), r = e.getBoundingClientRect(); return { means: m?.dataset.arg.replace('c' + headcount.G.S.noshow.cabin, 'card') ?? null, says: m && m.textContent.endsWith('The yellow box means here'), seen: r.top >= b.top && r.bottom <= b.bottom, box: !!headcount.V.hint.room }; });
+  assert.equal(got.seen, true, `it’s off the screen at ${width} by ${height}: ${JSON.stringify(got)}`); assert.equal(got.means, means, `at ${width}`); assert.equal(got.says, means ? true : null); await fits('the list of rooms, marked'); await page.keyboard.press('Escape');
+}
 // Stopped at a locked door, you see why before you see anything else, and without scrolling.
 for (const [width, height] of [[844, 390], [390, 844], [360, 640]]) {
   await page.setViewportSize({ width, height }); await scene({ t: 1440 + 660, room: 'lobby', me: { food: 90 } }); await page.evaluate(() => { const { G, rooms } = headcount, r = rooms.office; Object.assign(G.S.me, { room: null, at: 'office', d: r.d, x: r.cx, lane: 0, wp: [] }); headcount.refresh(true); }); await tap('#pause');

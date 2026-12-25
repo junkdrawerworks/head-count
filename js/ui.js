@@ -151,13 +151,14 @@ export function needsBar(G) {
 // ---------- sheets ----------
 export const sheetHead = t => `<header><h2>${t}</h2><button type="button" class="close" data-do="close" aria-label="Close">×</button></header>`;
 
+// The room the yellow box means is marked, the way the button it names is.
 export function placesSheet(G) {
-  const S = G.S, row = r => {
+  const S = G.S, me = S.me, means = G.scene || me.busy || me.asleep ? null : guide(G).room, row = r => {
     const n = inside(G, r.id).length, here = S.me.room === r.id, locked = r.lock && !canEnter(G, r.id);
-    const tray = r.num && S.trays[r.num] && 'Tray outside', off = !r.num && !locked && outOfPlace(S, r.id), on = r.id === 'lido' && serving(S), first = tray || (locked ? 'Locked' : off) || on;
-    const sub = here ? 'You’re here' : S.chase && r.hide && !locked && !n ? 'Empty. You can hide here' : [first, n ? `${n}\u00a0there` : tray || locked ? '' : first ? 'empty' : 'Empty'].filter(Boolean).join(', ');
+    const tray = r.num && S.trays[r.num] && 'Tray outside', yours = r.num && (S.id?.cabin === r.num ? 'Your cabin' : S.sofa?.cabin === r.num ? `Your sofa until ${clock(S.sofa.until)}` : ''), off = !r.num && !locked && outOfPlace(S, r.id), on = r.id === 'lido' && serving(S), first = yours && tray ? `${yours}, tray outside` : yours || tray || (locked ? 'Locked' : off) || on;
+    const sub = here ? 'You’re here' : S.chase && r.hide && !locked && !n ? 'Empty. You can hide here' : [first, n ? `${n}\u00a0there` : yours || tray || locked ? '' : first ? 'empty' : 'Empty'].filter(Boolean).join(', ');
     const lives = r.num && Object.keys(S.npc).find(id => G.P[id].cabin === r.num && S.npc[id].know.cabin && S.npc[id].know.name);      // whose it is, once you know
-    return `<button type="button" class="${here ? 'here' : ''}" data-do="go" data-arg="${r.id}"${here ? ' aria-current="true"' : ''}>${r.num ? '<span class="sr">Cabin </span>' : ''}${esc(r.num || r.name.replace(/, [AB] Deck$/, ''))}${lives ? `<i>${esc(G.P[lives].n.split(' ').pop())}</i>` : ''}<small>${sub}</small></button>`;
+    return `<button type="button" class="${here ? 'here' : r.id === means ? 'next' : ''}" data-do="go" data-arg="${r.id}"${here ? ' aria-current="true"' : ''}>${r.num ? '<span class="sr">Cabin </span>' : ''}${esc(r.num || r.name.replace(/, [AB] Deck$/, ''))}${lives ? `<i>${esc(G.P[lives].n.split(' ').pop())}</i>` : ''}<small>${sub}</small>${r.id === means && !here ? '<small class="means">The yellow box means here</small>' : ''}</button>`;
   };
   let h = '';
   for (let d = 7; d >= 0; d--) { const rs = ROOM_LIST.filter(r => r.d === d).sort((a, b) => a.x0 - b.x0), big = rs.filter(r => !r.num), nums = rs.filter(r => r.num); h += `<h3>${DECK_NAMES[d]}</h3>${big.length ? `<div class="deck">${big.map(row).join('')}</div>` : ''}${nums.length ? `<div class="deck nums" style="margin-top:6px">${nums.map(row).join('')}</div>` : ''}`; }
