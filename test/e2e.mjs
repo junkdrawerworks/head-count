@@ -19,7 +19,7 @@ assert.deepEqual(await S('[S.me.face, S.voyage, S.goal.id, S.me.room]'), [3, 'we
 await fits('the game');
 // The first voyage has a tour in the yellow box. It's still there after a reload, and still counting.
 const tourAt = async () => (await page.textContent('#panel')).match(/First voyage, (\d) of 6/)?.[1] ?? null; assert.equal(await tourAt(), '1'); assert.ok(await page.isVisible('.step .idea'));
-await page.evaluate(() => { const { G } = headcount; G.S.flags.trunk = 4; headcount.refresh(true); }); assert.equal(await tourAt(), '2'); await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); assert.equal(await tourAt(), '2', 'the tour was lost, or started again');
+await page.evaluate(() => { const { G } = headcount; G.S.flags.trunk = 4; headcount.refresh(true); }); assert.equal(await tourAt(), '2'); await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); await tap('[data-do=resume]'); assert.equal(await tourAt(), '2', 'the tour was lost, or started again');
 await page.evaluate(() => { headcount.G.S.flags.trunk = 0; headcount.refresh(true); }); assert.equal(await tourAt(), null, 'an idea you’ve had came round again');
 
 // What you're doing stays on one line whatever it is and however small the phone, and opens the page that says more.
@@ -51,7 +51,7 @@ await tap('[data-do=notebook]'); for (const t of ['people', 'today', 'why', 'cou
 // Paused is paused; then leave and come back to the same place.
 await tap('#pause'); const at = await S('S.t'); await page.waitForTimeout(300); assert.equal(await S('S.t'), at, 'pausing didn’t');
 await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); assert.ok(await page.isVisible('[data-do=continue]'), 'the voyage wasn’t kept');
-await page.reload(); await tap('[data-do=continue]'); assert.ok(Math.abs(await S('S.t') - at) < 5 && await S('S.goal.id') === 'letter', 'came back to a different voyage');
+await page.reload(); await tap('[data-do=continue]'); await tap('[data-do=resume]'); assert.ok(Math.abs(await S('S.t') - at) < 5 && await S('S.goal.id') === 'letter', 'came back to a different voyage');
 
 // The purser's page at eleven at night, and an ending: a postcard, and nothing left to carry on with.
 await page.evaluate(() => { const { G } = headcount; G.scene = null; Object.assign(G.S.me, { room: 'bag', d: 1, x: 1300, hidden: true, wp: [], asleep: null, busy: null }); for (const id in G.S.npc) Object.assign(G.S.npc[id], { mode: null, sus: 0 }); while (G.S.t % 1440 < 1378) { G.S.me.food = G.S.me.rest = 90; headcount.tick(G, 2); G.scene = null; } headcount.evidence(G, 9, 'Laundry: a jacket short.'); });
@@ -164,7 +164,7 @@ const aboard = async () => { await tap('[data-do=new]'); await tap('[data-do=sta
 for (const how of ['skipped', 'left alone']) {
   await page.evaluate(() => localStorage.clear()); await page.reload(); await page.evaluate(() => localStorage.clear()); await aboard(); assert.equal(await tourAt(), '1', how); const t = await S('S.t'); await wait(`S.t > ${t}`, 'the tour stopped the clock'); assert.equal(await page.locator('.act:disabled').count(), 0);
   if (how === 'skipped') { await tap('[data-do=skip]'); assert.equal(await tourAt(), null); assert.ok(await page.isVisible('.step')); }
-  await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); assert.equal(await tourAt(), how === 'skipped' ? null : '1', how);
+  await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); await tap('[data-do=resume]'); assert.equal(await tourAt(), how === 'skipped' ? null : '1', how);
   await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await aboard(); assert.equal(await tourAt(), null, `${how}: a second voyage had a tour`);
 }
 

@@ -6,7 +6,8 @@ import { phone, base, until, sail, server } from './serve.mjs';
 const { browser, ctx, page, problems } = await phone();
 const S = (f, p = page) => p.evaluate(`(S => ${f})(headcount.G.S)`), has = (q, p = page) => p.isVisible(q);
 const saved = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem('head-count.v1'))?.S ?? null), prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('head-count.prefs')));
-const back = async (p = page) => { await p.reload(); await p.click('[data-do=continue]'); };
+const go = (p = page) => p.evaluate(() => document.querySelector('[data-do=resume]')?.click());      // the card you come back to, unless something's already come up
+const back = async (p = page) => { await p.reload(); await p.click('[data-do=continue]'); await go(p); };
 const settle = (p = page) => p.waitForTimeout(500);                   // a question, or a page that opens by itself, takes no taps at first
 // Somebody walks up to you in whatever room you're in: beside you, and not believing a word of it.
 const comes = (id, o = {}, p = page) => p.evaluate(([id, o]) => { const { G } = headcount, m = G.S.me; Object.assign(G.S.npc[id], { room: m.room, d: m.d, x: m.x + 18, lane: m.lane, wp: [], mode: 'approach', since: G.S.t, follow: 0, hold: 0, sus: 90, cool: 0, warm: 0, ...o }); }, [id, o]);
@@ -19,7 +20,7 @@ for (const how of ['reload', 'menu', 'crash']) {
   assert.ok(Math.abs((await saved()).t - t) < .1, `${how}: not saved when the question came up`);
   if (how === 'reload') await page.reload(); else if (how === 'menu') { await page.click('[data-do=menu]'); await page.click('.sheet [data-do=home]'); }
   else { await page.evaluate(() => { headcount.G.S.t += 300; }); const kept = await page.evaluate(() => localStorage.getItem('head-count.v1')); await page.goto('about:blank'); await page.goto(base + '?test'); await page.evaluate(k => localStorage.setItem('head-count.v1', k), kept); await page.reload(); }
-  await page.click('[data-do=continue]'); assert.ok(Math.abs(await S('S.t') - t) < 2, `${how}: came back ${t - await S('S.t')} minutes earlier`);
+  await page.click('[data-do=continue]'); await go(); assert.ok(Math.abs(await S('S.t') - t) < 2, `${how}: came back ${t - await S('S.t')} minutes earlier`);
   await until(async () => (await asked())?.who === 'dragan', 5000, `${how}: leaving got you out of the question`); assert.ok(await S('S.t') - t < 3, 'she took her time'); assert.equal(await S('S.stats.close'), close, 'counted twice'); assert.equal(await S('S.npc.dragan.challenged'), n, 'it’s a harder question the second time');
 }
 // Caught is still caught. Somebody on the way to the purser is still on the way. Somebody only chatting gets on with it.
@@ -33,6 +34,16 @@ await page.click(`[data-do=talk][data-arg=${pal}]`); for (let i = 0; i < 6 && !a
 assert.ok(await S('S.goal.done')); const given = await S('S.t'); await back(); assert.ok(await S('S.goal.done') && await S('S.t') >= given, 'the letter came back'); await page.waitForTimeout(400); assert.equal(await asked(), null); assert.ok(await S(`(S.npc.${pal}.hold || 0) <= S.t`), 'they’d stand there for an hour');
 await sail(page, { goal: 'passage' }); await page.evaluate(() => { const { G } = headcount, id = Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid), m = G.S.me; Object.assign(G.S.npc[id], { room: m.room, d: m.d, x: m.x + 18, lane: m.lane, mode: 'report', dest: 'lobby', hold: 0, wp: [['x', m.x + 500], ['d', 4]] }); headcount.refresh(true); }); await page.click('.person.hot'); assert.ok((await asked()).tense); await back(); await page.waitForTimeout(300);
 assert.equal(await S("Object.values(S.npc).filter(n => n.mode === 'report').length"), 1, 'they forgot what they were going to say'); assert.equal(await S("Object.values(S.npc).filter(n => n.mode === 'approach').length"), 0);
+
+// You come back to a short card, and nothing moves until you say: Carry on, or a room you tap.
+for (const [how, o, says] of [['in a room', { room: 'bag' }, /You’re in the Baggage Hold in day clothes\./], ['asleep', { room: 'bag', me: { hidden: true, asleep: { q: 8.5, dirt: 1, until: 1440 + 1300 }, rest: 30 } }, /You’re asleep in the Baggage Hold\. You’ll wake about \d+:\d\d/], ['chased', { room: 'laundry' }, /Security is after you\..*You’re in the Laundry/], ['walking', { room: 'bag' }, /You’re on your way to the Lido Buffet/]]) {
+  await sail(page, { goal: 'passage', t: 1440 + 700, ...o }); if (how === 'chased') await page.evaluate(() => { const { G } = headcount; G.S.chase = 'dragan'; Object.assign(G.S.npc.dragan, { room: null, d: 1, x: 1500, mode: 'chase', since: G.S.t, follow: 0, hold: G.S.t + 9, sus: 95 }); }); if (how === 'walking') await page.evaluate(() => headcount.go('lido'));
+  await page.evaluate(() => dispatchEvent(new Event('pagehide'))); await page.reload(); await page.click('[data-do=continue]'); const t = await S('S.t'), card = await page.textContent('#panel'); assert.match(card, says, how); assert.match(card, /^Day 2, \d+:\d\d.*Get off at Port Amity on day 5, by 16:00.*Carry on$/, how); assert.equal(await page.locator('#panel button').count(), 1);
+  await page.waitForTimeout(400); assert.equal(await S('S.t'), t, `${how}: the ship went on without you`); if (how === 'in a room') await page.evaluate(() => headcount.go('prom')); else await page.click('[data-do=resume]'); await until(() => S(`S.t > ${t}`), 3000, `${how}: it never started again`); assert.equal(await has('[data-do=resume]'), false);
+}
+// Put the phone away and she waits. Nothing's lost, and it's the ordinary pause you come back to.
+await sail(page, { goal: 'passage', t: 1440 + 700 }); await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); const put = await S('S.t'); assert.ok(Math.abs((await saved()).t - put) < .1); await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+await page.waitForTimeout(400); assert.equal(await S('S.t'), put, 'she sailed on by herself'); assert.equal(await page.getAttribute('#pause', 'aria-label'), 'Carry on'); await page.click('#pause'); await until(() => S(`S.t > ${put}`), 3000, 'she never started again');
 
 // The purser's page is there again if you left before you'd read it, and the next one starts where it stopped.
 await sail(page, { goal: 'passage', room: 'bag', t: 1440 + 1377, me: { hidden: true } }); await page.evaluate(() => headcount.evidence(headcount.G, 9, 'Laundry: a jacket short.')); await until(() => has('.ledger'), 9000, 'no page');

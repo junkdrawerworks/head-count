@@ -280,6 +280,15 @@ test('the first voyage has a tour of six ideas on the box’s own steps, one at 
   for (const s of Object.values(TOUR)) assert.ok(s.length < 105 && /^[A-Z].*\.$/.test(s), s);
 });
 
+test('asleep, the page says when you’ll wake and what’s worth getting up for, and it’s true', () => {
+  const lie = (G, o = {}) => { Object.assign(G.S.me, { hidden: true, food: 80, rest: 20, ...o }); start(G, 'sleep'); return herePanel(G, {}); };
+  let G = fresh({ voyage: 'cruise' }); skip(G, 1440 + 1400); put(G, 'bag'); let h = lie(G); const at = h.match(/You’ll wake about (\d+):(\d+), or if somebody finds you\./); assert.ok(at, h); assert.match(h, /Breakfast is on in the Lido Buffet from 7:00 until 10:00\./);
+  for (const id in G.S.npc) G.S.npc[id].room = 'ashore'; const from = G.S.t; while (G.S.me.asleep && G.S.t < from + 700) { tick(G, 1); for (const id in G.S.npc) G.S.npc[id].room = 'ashore'; G.scene = null; G.S.audit = false; } assert.ok(Math.abs(G.S.t % 1440 - at[1] * 60 - at[2]) < 8, `said ${at[1]}:${at[2]}, woke ${G.S.t % 1440 / 60}`);
+  G = fresh({ voyage: 'cruise', goal: 'log' }); skip(G, 1440 + 1400); put(G, 'bag'); assert.match(lie(G), /Old Pell shuts his eyes on the Bridge/); G.S.goal.shots.bridge = 1; assert.match(herePanel(G, {}), /Breakfast is on/);
+  G = fresh({ voyage: 'cruise' }); skip(G, last(G) - 100); put(G, 'bag'); assert.match(lie(G), /The gangway opens at 8:30\./); skip(G, last(G) + 800); put(G, 'bag'); assert.match(lie(G, { rest: 5 }), /sleep past 16:00.*The gangway’s open until 16:00\./);
+  G = fresh({ voyage: 'cruise' }); skip(G, 1440 + 780); put(G, 'bag'); assert.match(lie(G), /Lunch is on in the Lido Buffet until 14:30\./);
+});
+
 test('the day has one number everywhere, and the small hours belong to the night before', () => {
   const G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }), S = G.S;
   for (const [t, says, n] of [[1439, 'Day 1, 23:59', 1], [1441, 'Night 1, 0:01', 1], [1485, 'Night 1, 0:45', 1], [1679, 'Night 1, 3:59', 1], [1681, 'Day 2, 4:01', 2], [2 * 1440 + 200, 'Night 2, 3:20', 2]]) {

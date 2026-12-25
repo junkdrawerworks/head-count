@@ -1,10 +1,10 @@
 // What the page says: everything here turns the state of the voyage into HTML and changes nothing.
-import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the } from './ship.js';
+import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship.js';
 import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won, gaveAway, lesson } from './goals.js';
-import { actsHere, full, BAG } from './acts.js';
+import { actsHere, full, BAG, MEALS, wakeTime } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
 import { canTalk, feeling, oddsWord } from './talk.js';
@@ -75,12 +75,27 @@ function stepBox(G, s) {
   const t = tour(G, s), head = t ? `<div class="tour"><span>First voyage, ${t.n} of 6</span><button type="button" data-do="skip">Skip the tour</button></div>` : '';
   return `${head}<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}${t ? `<small class="idea">${esc(t.idea)}</small>` : ''}</button>`;
 }
+// Asleep: when you'll wake, and the one thing worth getting up for.
+function sleeping(G) {
+  const S = G.S, r = ROOMS[S.me.room], h = hour(S), wakes = wakeTime(G), last = (S.days.length - 1) * 1440, five = x => clock(Math.floor(x * 12) * 5), safe = r?.id === 'medical' || r?.num && [S.id?.cabin, S.sofa?.cabin].includes(r.num);
+  const m = h >= 21 || h < 10 ? MEALS[0] : MEALS.find(m => m[2] > h), up = S.goal.id === 'log' && !S.goal.shots.bridge && (h >= 20 || h < 5.8) ? 'Old Pell shuts his eyes on the Bridge from just after 5:00 until 6:00.'
+    : S.t > last - 240 ? S.t < last + 510 ? 'The gangway opens at 8:30.' : 'The gangway’s open until 16:00.' : r?.num && r.num === S.sofa?.cabin && r.num !== S.id?.cabin ? 'The sofa’s yours until 9:00.'
+    : m && `${cap(m[0])} is on in the Lido Buffet ${h >= m[1] && h < m[2] ? '' : `from ${five(m[1])} `}until ${five(m[2])}.`;
+  return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake about ${clock(Math.round(wakes / 5) * 5)}${safe ? '' : ', or if somebody finds you'}.`, up];
+}
+// Coming back to a voyage: where you are, what you came for and what's next. Nothing moves until you say.
+export function backPanel(G) {
+  const S = G.S, me = S.me, s = me.busy || me.asleep ? {} : guide(G), where = me.room ? inThe(me.room) : me.at ? `outside ${the(me.at)}` : me.d % 1 ? 'on the stairs' : `in a passage on ${DECK_NAMES[Math.round(me.d)]}`;
+  const now = me.asleep ? [`You’re asleep ${where}.`, sleeping(G)[0]] : [me.wp.length && me.goal ? `You’re on your way to ${the(me.goal)} in ${OUTFITS[me.out].a}.` : `You’re ${where} in ${OUTFITS[me.out].a}.`, me.busy ? `Half done: ${low(me.busy.label)}.` : ''];
+  const next = me.asleep ? sleeping(G)[1] : s.do;
+  return `<h2>${esc(dayAndTime(S))}</h2>${S.chase ? '<p class="state seen">Security is after you.</p>' : ''}<p class="state">${esc(now.filter(Boolean).join(' '))}</p><p class="state what">${esc(goalLine(G))}.</p>${next ? `<p class="lesson${s.hot ? ' hot' : ''}">${esc(next)}</p>` : ''}<button type="button" class="big" data-do="resume">Carry on</button>`;
+}
 export function herePanel(G, ui) {
   const S = G.S, me = S.me, [st, cls] = stateLine(G), s = me.busy || me.asleep ? {} : guide(G), first = (a, is) => a.sort((x, y) => is(y) - is(x)), nextAct = a => a.id === s.act && a.arg === s.arg;
   const folk = ui.folk || first(around(G), id => id === s.who), acts = first(actsHere(G), nextAct);
   let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}">${esc(st)}</p>`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
-  else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><button type="button" class="act" data-do="getup">Get up</button></div>`;
+  else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><p>${esc(sleeping(G)[0])}</p><button type="button" class="act" data-do="getup">Get up</button>${sleeping(G)[1] ? `<p>${esc(sleeping(G)[1])}</p>` : ''}</div>`;
   else h += stepBox(G, s);
   if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked. ${ROOMS[me.at].num ? 'You’d need a pass key, or their card.' : `An officer’s key ring opens it. ${S.tips.includes('sauna') ? 'Staff Captain Vane leaves his in the Spa from about 17:15 to 18:00.' : 'Officers carry them.'}`}</p>`;
   if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act${nextAct(a) ? ' next' : ''}" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;

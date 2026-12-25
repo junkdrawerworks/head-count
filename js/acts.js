@@ -150,6 +150,8 @@ function bed(G) {
 }
 // When you'd wake if you lay down now: rested, hungry, ten hours on, or when they want their sofa back, whichever comes first.
 export function wakesAt(G, q = bed(G)?.[0] ?? 8.5) { const { t, me, sofa } = G.S, till = sofa && ROOMS[me.room]?.num === sofa.cabin && G.S.id?.cabin !== sofa.cabin ? sofa.until - t : 600; return t + Math.max(0, Math.min(600, till, (100 - me.rest) / q * 60, (me.food - 6) / 1.5 * 60)); }
+// Once you're asleep there's a longest you'll sleep for, as well.
+export const wakeTime = G => Math.min(wakesAt(G, G.S.me.asleep.q), G.S.me.asleep.until);
 function wakeLine(G) {
   const S = G.S, t = wakesAt(G), last = (S.days.length - 1) * 1440, at = clock(Math.round(t / 5) * 5);
   return t > last + 960 ? 'You’d sleep past 16:00, and she sails' : t > last + 510 ? `Until about ${at}, after the gangway opens` : `Until about ${at}`;

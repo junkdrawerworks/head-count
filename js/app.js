@@ -1,6 +1,6 @@
 // Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
 import { ROOMS, floorY } from './ship.js';
-import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, today, dayName, level, tag as called, awake } from './world.js';
+import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, level, tag as called, awake } from './world.js';
 import { won } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
@@ -9,7 +9,7 @@ import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, around, steady, herePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, around, steady, herePanel, backPanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -23,7 +23,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
-let G = null, view = 'title', speed = 1, paused = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
+let G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
 let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false;
 
 setSound(prefs.sound);
@@ -134,7 +134,7 @@ const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3
 const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
 const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function refresh(force) {
-  const S = G.S, m = S.me;
+  const S = G.S, m = S.me; if (!paused) back = false;
   text($('clock'), dayAndTime(S));
   text($('level'), levelLine(S)); $('level').className = level(S) > 1 ? 'hot' : '';
   const t = $('tally'); if (!t.firstChild) t.innerHTML = tally(S.count); t.querySelector('.strip').style.transform = `translateY(${(-S.count / 2).toFixed(1)}%)`; t.setAttribute('aria-label', `The purser’s count: ${Math.round(S.count)}% sure there’s one too many. Open his ledger`);
@@ -153,7 +153,7 @@ function refresh(force) {
   if (held && !force) return;                                  // don't move a button that's being pressed
   // The people here keep the order they were in when you came in.
   const at = m.room || m.at || ''; if (row.G !== G || row.at !== at) row = { G, at, ids: s.who ? [s.who] : [] }; if (!G.scene) row.ids = steady(row.ids, around(G), id => !!S.npc[id].mode);
-  const html = G.scene ? scenePanel(G) : herePanel(G, { allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '');
+  const html = G.scene ? scenePanel(G) : back ? backPanel(G) : herePanel(G, { allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '');
   if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); return; }
   shown = sig; const had = panel.contains(document.activeElement) ? document.activeElement.dataset : null;
   panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
@@ -207,7 +207,8 @@ function go(id) {
 const step = next => { if (G.S.over) { G.scene = null; } else G.scene = next || null; happened(); refresh(true); save(); };
 const DO = {
   new: () => show('setup', setupSheet(prefs, voyage())), start: fresh, home: () => home(),
-  continue: () => { const S = voyage(); if (S) { begin(restore(S)); banner(dayName(S), today(S).port || 'At sea'); } else home(); },
+  continue: () => { const S = voyage(); if (!S) { home(); return; } begin(restore(S)); if (G.scene || S.over) return; paused = back = true; refresh(true); if (keys) panel.querySelector('.big').focus(); },
+  resume: () => { paused = false; refresh(true); },
   how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found)); }, close: () => sheet.close(),
   menu: () => show('menu', menuSheet(prefs.sound, true, kept)),
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
@@ -292,7 +293,8 @@ addEventListener('keydown', e => {
   else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; paused = false; refresh(); }
   else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 't') DO.step(); else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', () => save());
+// Put the phone away and the ship waits, until you press Carry on.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (view === 'game' && !G.scene && !G.S.over) { paused = true; refresh(); } save(); }); addEventListener('pagehide', () => save());
 new ResizeObserver(() => { if (view === 'title') frameTitle(); else V.size(); }).observe(canvas);
 guardEdges({ surfaces: [canvas] });
 if (new URLSearchParams(location.search).has('test')) window.headcount = { get G() { return G; }, V, go, refresh, begin, newGame, tick, end, evidence, challenge, caught: caughtScene, rooms: ROOMS };   // for the tests and the pictures in docs/
