@@ -26,6 +26,7 @@ await Promise.all([
   }),
   make('question', async page => {
     await sail(page, { t: 1440 + 880, room: 'library', out: 'casual' });
+    for (let i = 0; i < 2; i++) await page.tap('#pause');      // so it's drawn for a finger, without the ring that shows the keyboard where it is
     await page.evaluate(() => { const h = headcount, { G } = h, m = G.S.me; G.S.told = 306; G.S.count = 44; Object.assign(G.S.npc.dragan, { room: 'library', d: m.d, x: m.x - 34, lane: .75, wp: [], mode: null, f: 1, pose: 'stand', sus: 72 }); G.scene = h.challenge(G, 'dragan'); });
     await page.waitForTimeout(700);
   }),
