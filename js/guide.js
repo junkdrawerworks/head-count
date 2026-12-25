@@ -377,6 +377,8 @@ function plan(G) {
   const late = day.last || lastNight(S) && h > 21, oversleeps = () => late && wakesAt(G) > (S.days.length - 1) * DAY + 690;
   if (me.food < 25) return step('food', starving(G), 1);
   if (me.rest < 25 && !oversleeps() && (s = bed(G, falls(S, 'Sleep')))) return step('sleep', s, 1);
+  // On a first voyage the first trunk waits for you. After that, or on any other, the first hour goes by the clock.
+  if (S.tour && !S.flags.trunk && S.t < 1320 && !barred(G, 'bag') && (s = at(G, 'bag', 'trunk', { why: 'There’s a clean shirt in the first one.' }))) return step('first', s);
   // The first hour.
   if (S.t < 1020) {
     const k = S.flags.trunk || 0; s = k < 4 && S.t < 1012 && !barred(G, 'bag') && at(G, 'bag', 'trunk', { why: k ? 'Some of these belong to people who’ll want their things back, and one was never collected.' : 'There’s a clean shirt in the first one. Look like someone with a ticket.' });
@@ -444,17 +446,26 @@ export function guide(G) {
 // Whether you're where the box wants you, so that all that's left is the button.
 export const there = (G, s) => { const { me, npc } = G.S; return s.who ? canTalk(G, s.who) || !!me.room && npc[s.who].room === me.room : !s.room || me.room === s.room || me.at === s.room; };
 // The first voyage's tour: six ideas, each hung on the first of the box's own steps that needs it. S.tour is the ones
-// you've had so far, in order, and it's only there on a first voyage. An idea shows until the box moves on to the next.
+// you've had so far, in order, and it's only there on a first voyage. S.learnt is how many of them are done with. An idea
+// shows until the box moves on to something else, and stays up while something that can't wait gets in the way.
 export const TOUR = {
   shirt: 'People judge you by your clothes. Look as if you belong, and fewer of them wonder.', drill: 'An empty room is a safe one. There’s nobody in it to ask who you are.',
   key: 'Keys, names and gossip are lying about all over the ship. Take what you need while nobody can see you.', eat: 'The whole ship keeps to a timetable, and so do the people. It’s in the Notebook, under Today.',
   talk: 'Find out what somebody likes, and talk about that. Friends will say you’re with them.', sleep: 'Nobody can question somebody they can’t see. Sleep out of sight, or behind a door.',
 };
 const LESSON = { drill: 'key', papers: 'key', eat: 'eat', food: 'eat', dinner: 'eat', meet: 'talk', friend: 'talk', night: 'sleep', sleep: 'sleep' };
+// Which idea goes with a step, or how many you've done if none does. The first trunk is the one with the shirt in it, and
+// you don't tell the front desk a name while nobody can see you.
 export function tour(G, s) {
-  const had = G.S.tour, k = s.id === 'first' ? s.wait ? 'drill' : 'shirt' : s.id === 'goal' && (s.who || s.some) ? 'talk' : LESSON[s.id], i = had && k ? had.indexOf(k) : -1;
-  if (!had || !k || s.hot || i >= 0 && i < had.length - 1) return null;
-  return { k, fresh: i < 0, n: k === 'sleep' ? 6 : i < 0 ? had.length + 1 : i + 1, idea: TOUR[k] };
+  const S = G.S, had = S.tour, done = S.learnt || 0, k = s.act === 'desk' ? null : s.id === 'first' ? s.wait ? 'drill' : S.flags.trunk ? null : 'shirt' : s.id === 'goal' && (s.who || s.some) ? 'talk' : LESSON[s.id], i = had && k ? had.indexOf(k) : -1;
+  if (!had) return null;
+  if (!k || s.hot || i >= 0 && (i < had.length - 1 || i < done)) return { done };
+  return { k, fresh: i < 0, n: k === 'sleep' ? 6 : i < 0 ? had.length + 1 : i + 1, idea: TOUR[k], done };
+}
+// Keeps S.tour and S.learnt up with the box. It gives the number of an idea you've just done with.
+export function onTour(G, s) {
+  const S = G.S, t = s.do && tour(G, s); if (!t) return 0;
+  const n = S.tour.length, over = n > t.done && (t.fresh || !t.k && !s.hot); if (over) S.learnt = n; if (t.fresh) S.tour.push(t.k); return over ? n : 0;
 }
 // Why the box has stopped you waiting, for the line over the picture. A step can say so itself.
 export function stopped(G, s) {

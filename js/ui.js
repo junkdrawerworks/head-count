@@ -75,10 +75,11 @@ function bagList(G, next, leaving) {
 // How likely something is to come off, in a word.
 const odds = p => p === undefined ? '' : `<em class="o${p >= .7 ? 3 : p >= .5 ? 2 : p >= .32 ? 1 : 0}">${oddsWord(p)}</em>`;
 // The yellow box. Pressing it takes you there, or shows you the button once you're there. It never presses that for you.
-function stepBox(G, s) {
+function stepBox(G, s, ticked) {
   const me = G.S.me, on = there(G, s), go = on ? s.tab ? 'Open the Notebook' : s.who ? 'Show me who' : s.use !== undefined || s.act === 'eatitem' ? 'Show me' : '' : me.goal === s.room && me.wp.length ? 'On your way' : 'Take me there';
-  const t = tour(G, s), head = t ? `<div class="tour"><span>First voyage, ${t.n} of 6</span><button type="button" data-do="skip">Skip the tour</button></div>` : '';
-  return `${head}<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}${t ? `<small class="idea">${esc(t.idea)}</small>` : ''}</button>`;
+  // The tour's line stays up between one idea and the next. ticked is the one you've just done with, for a moment.
+  const t = tour(G, s), idea = !ticked && t?.idea, head = t ? `<div class="tour"><span>${ticked ? `Done: ${ticked} of 6` : t.k ? `First voyage, ${t.n} of 6` : t.done ? `First voyage, ${t.done} of 6 done` : 'First voyage'}</span><button type="button" data-do="skip">Skip the tour</button></div>` : '';
+  return `${head}<button type="button" class="step${s.hot ? ' hot' : ''}" data-do="step">${esc(s.do)}${s.why ? `<small>${esc(s.why)}</small>` : ''}${go ? `<b${go === 'On your way' ? ' class="going"' : ''}>${go}</b>` : ''}${idea ? `<small class="idea">${esc(idea)}</small>` : ''}${G.S.waits ? '<small class="starts">The clock starts when you do.</small>' : ''}</button>`;
 }
 // Asleep: when you'll wake, and the one thing worth getting up for.
 function sleeping(G) {
@@ -108,7 +109,7 @@ export function herePanel(G, ui) {
   let h = `<h2>${esc(whereName(G))}</h2><p class="state ${cls}" data-live="seen">${esc(st)}</p>${no ? `<p class="state">${esc(no)}</p>` : ''}`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
   else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><p>${esc(sleeping(G)[0])}</p><button type="button" class="act" data-do="getup">Get up</button>${sleeping(G)[1] ? `<p>${esc(sleeping(G)[1])}</p>` : ''}</div>`;
-  else h += stepBox(G, s);
+  else h += stepBox(G, s, ui.ticked);
   if (me.at && !canEnter(G, me.at)) h += `<p class="state" style="margin-top:9px">It’s locked. ${ROOMS[me.at].num ? 'You’d need a pass key, or their card.' : `An officer’s key ring opens it. ${S.tips.includes('sauna') ? 'Staff Captain Vane leaves his in the Spa from about 17:15 to 18:00.' : 'Officers carry them.'}`}</p>`;
   if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act${nextAct(a) ? ' next' : ''}" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}><span>${esc(a.label)}${a.cost && (ui.counted ?? S.ledger.length) ? ` <b title="What it adds to the purser’s count">+${a.cost}</b>` : ''}</span><small data-live="${a.id}${a.arg ?? ''}">${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;
   // The first six, and whoever the yellow box means if they're further down than that.

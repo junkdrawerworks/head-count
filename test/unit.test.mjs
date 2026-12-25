@@ -6,7 +6,7 @@ import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
-import { advice, guide, gate, fits, cabins, tour, stopped, TOUR } from '../js/guide.js';
+import { advice, guide, gate, fits, cabins, tour, onTour, stopped, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
@@ -284,13 +284,21 @@ test('a passenger you haven’t met is a man or a woman, and the crew go by thei
 
 test('the first voyage has a tour of six ideas on the box’s own steps, one at a time, and it’s over the first night', () => {
   for (const goal of ['passage', 'letter', 'ring', 'log']) for (const seed of [3, 21]) {
-    let t = null, at = 0; const shown = [], check = G => { const S = G.S; if (!t) t = S.tour = []; if (!S.tour) return; if (S.me.asleep && S.tour.includes('sleep') || S.t > 1440 + 240) { delete S.tour; at = S.t; return; }
-      if (G.scene || S.me.busy || S.me.asleep) return; const s = guide(G), was = JSON.stringify(s), l = tour(G, s); assert.equal(JSON.stringify(s), was); if (!l) { assert.ok(!/First voyage/.test(herePanel(G, {}))); return; }
-      const html = herePanel(G, {}); assert.ok(html.includes(`First voyage, ${l.n} of 6`) && html.includes('Skip the tour') && html.includes(TOUR[l.k])); if (l.fresh) { S.tour.push(l.k); shown.push([l.k, l.n]); } };
+    let t = null, at = 0, done = 0; const shown = [], check = G => { const S = G.S; if (!t) { t = S.tour = []; const l = tour(G, { id: 'first', do: 'x' }); shown.push([l.k, l.n]); onTour(G, { id: 'first', do: 'x' }); } if (!S.tour) return;      // the player's on the first trunk before anybody's looked
+      if (S.me.asleep && S.tour.includes('sleep') || S.t > 1440 + 240) { delete S.tour; at = S.t; return; }
+      if (G.scene || S.me.busy || S.me.asleep) return; const s = guide(G), was = JSON.stringify(s), l = tour(G, s); assert.equal(JSON.stringify(s), was); const html = herePanel(G, {}); assert.ok(html.includes('Skip the tour')); assert.doesNotMatch(html, /clock starts/);
+      // Between one idea and the next the line says how many you've done, and it only ever goes up.
+      if (l.k) assert.ok(html.includes(`<span>First voyage, ${l.n} of 6</span>`) && html.includes(TOUR[l.k])); else assert.ok(html.includes(l.done ? `<span>First voyage, ${l.done} of 6 done</span>` : '<span>First voyage</span>') && !/class="idea"/.test(html), html);
+      if (l.fresh) shown.push([l.k, l.n]); if (s.act === 'desk') assert.ok(!l.k, 'nobody can see you, at the front desk'); const n = onTour(G, s); if (n) { assert.equal(n, done + 1); done = n; assert.ok(herePanel(G, { ticked: n }).includes(`<span>Done: ${n} of 6</span>`)); } assert.equal(tour(G, s).done, done); };
     play({ seed, voyage: 'weekend', goal, style: 'box', check });
     assert.deepEqual(shown.slice(0, 3), [['shirt', 1], ['drill', 2], ['key', 3]], `${goal} ${seed}`); assert.equal(new Set(shown.map(s => s[0])).size, shown.length); assert.deepEqual(shown.at(-1), ['sleep', 6]); if (goal !== 'log') assert.equal(shown.length, 6, `${goal} ${seed}: ${shown}`); assert.ok(at > 0 && at < 1440 + 241, 'it went on after the first night');
   }
   const G = fresh(); assert.equal(tour(G, guide(G)), null); assert.doesNotMatch(herePanel(G, {}), /First voyage/);
+  // Something that can't wait doesn't finish an idea, and the box moving on does. One you've finished with doesn't come round again.
+  const B = fresh(), S = B.S; S.tour = []; const first = { id: 'first', do: 'x' }, hot = { id: 'stared', do: 'x', hot: 1 }, other = { id: 'idle', do: 'x', wait: 1 }; assert.deepEqual([onTour(B, first), tour(B, first).n, onTour(B, hot), tour(B, hot).k, onTour(B, {}), tour(B, first).k, onTour(B, other), tour(B, other).done, tour(B, first).k, onTour(B, other)], [0, 1, 0, undefined, 0, 'shirt', 1, 1, undefined, 0]);
+  S.flags.trunk = 1; S.tour = []; S.learnt = 0; assert.equal(tour(B, first).k, undefined, 'the shirt’s out of the trunk'); S.waits = 1; assert.match(herePanel(B, {}), />The clock starts when you do\.</);
+  // The first trunk waits for you, on a first voyage. The others don't, and on any other voyage it doesn't either.
+  for (const [t, trunk, on, yes] of [[1014, 0, 1, true], [1100, 0, 1, true], [1014, 1, 1, false], [1014, 0, 0, false], [1100, 0, 0, false]]) { const C = fresh(); skip(C, t); C.scene = null; for (const id in C.S.npc) if (C.S.npc[id].room === 'bag') C.S.npc[id].room = 'ashore'; if (on) C.S.tour = []; C.S.flags.trunk = trunk; Object.assign(C.S.me, { food: 90, rest: 90, neat: 90 }); put(C, 'theatre'); assert.equal(guide(C).act === 'trunk', yes, `${t} ${trunk} ${on}: ${guide(C).do}`); }
   for (const s of Object.values(TOUR)) assert.ok(s.length < 105 && /^[A-Z].*\.$/.test(s), s);
 });
 

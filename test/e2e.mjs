@@ -17,10 +17,12 @@ await tap('[data-do=new]'); await fits('the first form');
 await tap('label:has([name=face][value="3"])'); await tap('label:has([name=goal][value=letter])'); await tap('[data-do=start]');
 assert.deepEqual(await S('[S.me.face, S.voyage, S.goal.id, S.me.room]'), [3, 'weekend', 'letter', 'bag']);
 await fits('the game');
-// The first voyage has a tour in the yellow box. It's still there after a reload, and still counting.
-const tourAt = async () => (await page.textContent('#panel')).match(/First voyage, (\d) of 6/)?.[1] ?? null; assert.equal(await tourAt(), '1'); assert.ok(await page.isVisible('.step .idea'));
-await page.evaluate(() => { const { G } = headcount; G.S.flags.trunk = 4; headcount.refresh(true); }); assert.equal(await tourAt(), '2'); await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); await tap('[data-do=resume]'); assert.equal(await tourAt(), '2', 'the tour was lost, or started again');
-await page.evaluate(() => { headcount.G.S.flags.trunk = 0; headcount.refresh(true); }); assert.equal(await tourAt(), null, 'an idea you’ve had came round again');
+// The first voyage has a tour in the yellow box. It's still there after a reload, and still counting. When you've done with an idea
+// it says so for a moment, and between one and the next it says how many you've done.
+const tourAt = async () => (await page.textContent('#panel')).match(/First voyage, (\d) of 6(?! done)/)?.[1] ?? null; assert.equal(await tourAt(), '1'); assert.ok(await page.isVisible('.step .idea'));
+await settle(); await tap('.step'); const line = async (re, what) => until(async () => re.test(await page.textContent('.tour')), 5000, what);
+await page.evaluate(() => { const { G } = headcount; G.S.flags.trunk = 4; headcount.refresh(true); }); await line(/^Done: 1 of 6/, 'never said it was done'); await until(async () => await tourAt() === '2', 5000, 'never got to the second idea'); await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); await tap('[data-do=resume]'); assert.equal(await tourAt(), '2', 'the tour was lost, or started again');
+await page.evaluate(() => { headcount.G.S.flags.trunk = 0; headcount.refresh(true); }); assert.equal(await tourAt(), null, 'an idea you’ve had came round again'); await line(/^First voyage, 2 of 6 done/, 'the line went between ideas');
 
 // What you're doing stays on one line whatever it is and however small the phone, and opens the page that says more.
 for (const [width, height] of [[390, 844], [360, 640], [844, 390], [667, 375], [1280, 800]]) {
@@ -219,13 +221,18 @@ const small = where => page.evaluate(() => [...document.querySelectorAll('button
 for (const width of [390, 360]) { await page.setViewportSize({ width, height: 740 }); await scene({ room: 'lido', t: 1440 + 760 }); await page.waitForTimeout(100); await small(`in the Lido, ${width} wide`); await tap('[data-do=notebook]'); await small(`in the notebook, ${width} wide`); await tap('.close'); }
 await page.setViewportSize({ width: 390, height: 844 });
 
-// Skipping the tour ends it for good, and so does starting a second voyage. Neither the clock nor any button waits for it.
+// Skipping the tour ends it for good, and so does starting a second voyage. On the first voyage the clock waits for the first
+// thing you tap, or the first key, and nothing waits after that. Leaving isn't starting, and it doesn't look paused.
 const aboard = async () => { await tap('[data-do=new]'); await tap('[data-do=start]'); if (await page.isVisible('[data-do=start]')) { await settle(); await tap('[data-do=start]'); } await until(() => page.isVisible('.step'), 3000, 'never got aboard'); };
-for (const how of ['skipped', 'left alone']) {
-  await page.evaluate(() => localStorage.clear()); await page.reload(); await page.evaluate(() => localStorage.clear()); await aboard(); assert.equal(await tourAt(), '1', how); const t = await S('S.t'); await wait(`S.t > ${t}`, 'the tour stopped the clock'); assert.equal(await page.locator('.act:disabled').count(), 0);
-  if (how === 'skipped') { await tap('[data-do=skip]'); assert.equal(await tourAt(), null); assert.ok(await page.isVisible('.step')); }
-  await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); await tap('[data-do=resume]'); assert.equal(await tourAt(), how === 'skipped' ? null : '1', how);
-  await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await aboard(); assert.equal(await tourAt(), null, `${how}: a second voyage had a tour`);
+const leave = async () => { await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await page.reload(); await tap('[data-do=continue]'); };
+for (const how of ['skipped', 'left alone', 'pause', 'a key', 'the ship']) {
+  await page.evaluate(() => localStorage.clear()); await page.reload(); await page.evaluate(() => localStorage.clear()); await aboard(); const t = await S('S.t');
+  const held = async when => { assert.equal(await S('S.t'), t, `${how}: the clock started by itself, ${when}`); assert.equal(await tourAt(), '1', how); assert.match(await page.textContent('.step'), /The clock starts when you do\.$/); assert.equal(await page.getAttribute('#pause', 'aria-label'), 'Pause', 'it looks paused'); assert.equal(await page.locator('#pause.on, .act:disabled, [data-do=resume]').count(), 0); };
+  await page.waitForTimeout(how === 'left alone' ? 3000 : 600); await held('after six of the ship’s minutes'); await leave(); await page.waitForTimeout(600); await held('when you came back');
+  if (how === 'skipped') { await tap('[data-do=skip]'); assert.equal(await tourAt(), null); assert.ok(await page.isVisible('.step')); } else if (how === 'pause') await tap('#pause'); else if (how === 'a key') await page.keyboard.press('Space'); else if (how === 'the ship') await press('bag'); else await tap('.step');
+  await wait(`S.t > ${t}`, `${how}: the clock never started`, 4000); assert.equal((await now()).paused, false, `${how} paused it`); await until(async () => !/The clock starts/.test(await page.textContent('#panel')), 2000, `${how}: it still says so`); if (how !== 'skipped' && how !== 'left alone') continue;
+  await leave(); await tap('[data-do=resume]'); assert.equal(await tourAt(), how === 'skipped' ? null : '1', how);
+  await tap('[data-do=menu]'); await tap('.sheet [data-do=home]'); await aboard(); assert.equal(await tourAt(), null, `${how}: a second voyage had a tour`); await wait(`S.t > ${t}`, 'the second voyage waited', 4000);
 }
 
 assert.deepEqual(problems, [], 'problems while playing');
