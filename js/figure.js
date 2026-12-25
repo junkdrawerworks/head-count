@@ -3,8 +3,8 @@ export const SKIN = ['#f7dac8', '#f1c9ab', '#e2ae88', '#c88d64', '#a0683f', '#6d
 export const INK = '#2b1b33';
 // Who you can be. The same person whatever they're wearing.
 export const YOU = [
-  { s: 1, h: 'short', hc: '#6b3f2a' }, { s: 4, h: 'curly', hc: '#241a20' }, { s: 2, h: 'long', hc: '#2c2030' },
-  { s: 5, h: 'bun', hc: '#241a20' }, { s: 1, h: 'bob', hc: '#c4562f' }, { s: 3, h: 'buzz', hc: '#33262a', be: 1 },
+  { n: 'Short brown hair', s: 1, h: 'short', hc: '#6b3f2a' }, { n: 'Dark curls', s: 4, h: 'curly', hc: '#241a20' }, { n: 'Long dark hair', s: 2, h: 'long', hc: '#2c2030' },
+  { n: 'Hair in a bun', s: 5, h: 'bun', hc: '#241a20' }, { n: 'Red bob', s: 1, h: 'bob', hc: '#c4562f' }, { n: 'Cropped hair and a beard', s: 3, h: 'buzz', hc: '#33262a', be: 1 },
 ];
 const WEAR = {
   casual: { top: '#2b858a', bot: '#54476a' }, swim: { top: '#f7f4fa', bot: '#f7f4fa', robe: 1 }, formal: { top: '#2a2338', bot: '#2a2338', tie: 1 },

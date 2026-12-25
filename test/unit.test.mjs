@@ -423,7 +423,7 @@ test('the line under the needs says what you came to do, where and by when', () 
 test('the ways out through the hold say how likely they are, and the trunk is there while you hide', () => {
   const G = fresh(), S = G.S; skip(G, last(G) - 120); put(G, 'bag'); S.me.hidden = true;
   const trunk = () => actsHere(G).find(a => a.id === 'intrunk'); assert.ok(trunk(), 'hidden behind the trunks, you can’t climb into one'); assert.equal(trunk().p, .9); assert.match(trunk().sub, /Ends the voyage/);
-  assert.match(herePanel(G, {}), /Empty a trunk and climb in<\/span><small>[^<]*<\/small><em class="o3">Very likely</); S.count = 60; assert.equal(trunk().p, .5); assert.match(herePanel(G, {}), /<em class="o2">Better than even</);
+  assert.match(herePanel(G, {}), /Empty a trunk and climb in<\/span><small[^>]*>[^<]*<\/small><em class="o3">Very likely</); S.count = 60; assert.equal(trunk().p, .5); assert.match(herePanel(G, {}), /<em class="o2">Better than even</);
   // What the button says is what happens.
   for (const [count, p] of [[0, .9], [60, .5]]) { let off = 0; for (let seed = 1; seed <= 300; seed++) { const G = fresh({ seed }); G.S.count = count; G.S.r = seed * 7919; G.S.t = last(G) - 60; put(G, 'bag'); for (const id in G.S.npc) G.S.npc[id].room = 'ashore'; start(G, 'intrunk'); tick(G, 9); off += G.S.over?.kind === 'trunk'; } assert.ok(Math.abs(off / 300 - p) < .08, `said ${p}, came off ${off} times in 300`); }
   skip(G, last(G) + 475); S.me.out = 'steward'; put(G, 'bag'); assert.equal(actsHere(G).find(a => a.id === 'porter').p, porterOdds(S)); assert.ok(trunkOdds(S) > 0);

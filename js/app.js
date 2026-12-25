@@ -24,7 +24,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, news = { tabs: [], tips: [] };      // news: the pages of the Notebook with something you haven't seen, and which tips are new
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false, flash = null;      // flash: what's just gone in your bag
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false, asked = 0, flash = null;      // flash: what's just gone in your bag
 
 setSound(prefs.sound);
 
@@ -55,7 +55,7 @@ function home() {
   // The ship goes about its evening behind the title. Getting there takes a slow phone a while, so the title comes up first,
   // on an evening sky, and frame() sails her there a bit at a time.
   G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }); canvas.classList.add('wait');
-  V.demo = true; V.hover = V.sel = null; frameTitle();
+  V.demo = true; V.hover = V.sel = null; frameTitle(); canvas.tabIndex = -1; canvas.setAttribute('aria-hidden', 'true'); if (keys) $('title').querySelector('button').focus();
   setTimeout(() => { if (five()) play('click'); }, 1100);
 }
 const DUSK = 1440 + 1082;
@@ -69,7 +69,7 @@ function frameTitle() {
 function begin(S) {
   shut(); away = false; canvas.classList.remove('wait');
   G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; slowed = null; minds = { sus: null, rang: {}, last: 0 }; thump = 0; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; V.leave = null; V.busy = false; glad = false;
-  $('feed').innerHTML = ''; panel.scrollTop = 0; $('app').classList.remove('asking');
+  $('feed').innerHTML = $('aloud').textContent = ''; voice = { say: new Map(), at: 0, step: '', low: {} }; panel.scrollTop = 0; $('app').classList.remove('asking'); canvas.tabIndex = 0; canvas.removeAttribute('aria-hidden');
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
 }
@@ -98,7 +98,7 @@ const fade = dt => { for (const p of [...$('feed').children]) { p.life -= dt * 1
 const caption = e => [...$('feed').children].find(p => { const r = p.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
 // Things that are only explained the first time they happen to you, ever. prefs.seen remembers which.
 const once = (k, text, tone) => { if (prefs.seen[k]) return; prefs.seen[k] = 1; keep(); feedLine(text, tone, 0, true); };
-function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
+function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; aloud('banner', t, sub); clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
 const NIGHTS = ['', 'One night', 'Two nights', 'Three nights', 'Four nights', 'Five nights', 'Six nights'];
 function happened() {
   const S = G.S, all = G.out.splice(0), tune = all.some(e => e.type === 'goal'), hear = k => { if (!tune || k === 'goal') play(k); };      // nothing plays over the tune you've waited for
@@ -110,7 +110,7 @@ function happened() {
     else if (e.type === 'goal') { waiting = 0; speed = 1; slowed = null; glad = true; }
     else if (e.type === 'tip' || e.type === 'ally') { const t = e.type === 'tip' ? 'today' : 'people'; news.tabs = [...news.tabs.filter(x => x !== t), t]; if (e.type === 'tip') news.tips.push(e.id); }
     else if (e.type === 'newday') { delete S.tour; const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : `${d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'}. ${NIGHTS[S.days.length - 1 - e.D]} to go`); }
-    else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; if (e.at) { feedLine('Locked.', '', 0, false, false); hear('lock'); } }
+    else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; voice.here = true; if (e.at) { feedLine('Locked.', '', 0, false, false); hear('lock'); } }
     else if (e.type === 'bag' && e.item) flash = { item: e.item, from: performance.now() };
     else if (e.type === 'over') record();
     if (HEAR[e.type]) hear(HEAR[e.type]);
@@ -133,11 +133,22 @@ function finish() {
   show('end', endSheet(G, first), true); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught' && !V.leave) play('horn');
 }
 
+// For anybody listening to the page: where you've got to, what to do next when that changes, a gauge running low, and the
+// banners. Once every three seconds at most, all in one go, and not over somebody's question or behind the Notebook.
+let voice = { say: new Map(), at: 0, step: '', low: {} };
+const aloud = (k, ...t) => voice.say.set(k, t.filter(Boolean).map(t => t.replace(/[.?!]?$/, m => m || '.')).join(' '));
+function listen(s) {
+  const m = G.S.me; if (voice.here) { voice.here = false; aloud('here', panel.querySelector('h2')?.textContent, panel.querySelector('[data-live=seen]')?.textContent); }
+  for (const [n, v] of [['Food', m.food], ['Sleep', m.rest], ['Neat', m.neat]]) { if (v < 25 && !voice.low[n]) aloud(n, `${n} is low`); voice.low[n] = v < (voice.low[n] ? 35 : 25); }
+  if (s.do && s.do !== voice.step) { voice.step = s.do; aloud('step', s.do); }
+  if (!voice.say.size || G.scene || sheet.open || last - voice.at < 3000) return; voice.at = last; text($('aloud'), [...voice.say.values()].join(' ')); voice.say.clear();
+}
+
 // ---------- drawing the page ----------
 // Something that comes up by itself can land under a thumb that was on its way to something else. So for a moment it takes
-// no taps and no number keys, and its buttons fade in over that moment. early is a finger that was already down.
-const hush = () => { quiet = performance.now() + 450; early = held; }, hushed = () => early || performance.now() < quiet;
-function show(name, html, itself) { if (itself) hush(); else quiet = early = 0; open = name; sheet.className = 'sheet' + (itself ? ' fresh' : ''); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); if (!keys) sheet.focus({ preventScroll: true }); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
+// no taps, and its buttons fade in over that moment. Number keys wait twice as long, as 3 is also a speed. early is a finger that was already down.
+const hush = () => { quiet = performance.now() + 450; asked = quiet + 450; early = held; }, hushed = () => early || performance.now() < quiet;
+function show(name, html, itself) { if (itself) hush(); else quiet = early = 0; open = name; sheet.className = 'sheet' + (itself ? ' fresh' : ''); sheet.innerHTML = html; const h = sheet.querySelector('h2'); h.id = 'sheet-name'; h.tabIndex = -1; if (!sheet.open) sheet.showModal(); if (!keys) sheet.focus({ preventScroll: true }); else if (itself) h.focus(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
 // Closes it because something else is happening, so nothing follows from its being closed.
 function shut() { open = null; if (sheet.open) sheet.close(); }
 sheet.addEventListener('cancel', e => { if (hushed()) e.preventDefault(); });
@@ -145,13 +156,29 @@ sheet.addEventListener('close', () => {
   if (sheet.open) return;                                        // another one is up already
   const was = open; open = null; sheet.innerHTML = ''; if (was === 'notebook' && !news.tabs.includes('today')) news.tips = [];
   if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away' || was === 'end') home();      // there's no ship to go back to
+  if (keys && document.activeElement === document.body) if (view === 'game') heading(); else $('title').querySelector('button').focus();
 });
 sheet.addEventListener('toggle', e => { if (e.target.matches('.fold:not(.before)')) folded = !e.target.open; }, true);      // the clues stay folded once you've folded them
+// The pages of the Notebook, with the arrows.
+sheet.addEventListener('keydown', e => {
+  const on = e.target.closest('[role=tab]'); if (!on) return; const all = [...on.parentElement.children], i = all.indexOf(on), to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: all.length - 1 }[e.key]; if (to === undefined) return;
+  e.preventDefault(); DO.tab(on, all[(to + all.length) % all.length].dataset.arg);
+});
 sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end' && open !== 'away' && !hushed()) sheet.close(); });
 
 const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3.6v14H5zM11.4 3H15v14h-3.6z"/></svg>', play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.8 16.6 10 5 17.2z"/></svg>' };
 const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
 const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+// What changes with the clock, or with everybody who walks past, is changed where it is, so the rest of the panel stays put.
+const LIVE = /<(\w+)[^>]*? data-live="([^"]*)".*?<\/\1>/g; let live = {};
+function inPlace(html) {
+  for (const [now, , k] of html.matchAll(LIVE)) {
+    const el = live[k] !== now && panel.querySelector(`[data-live="${k}"]`); if (!el) continue; live[k] = now;
+    const t = document.createElement('template'); t.innerHTML = now; const to = t.content.firstChild; for (const a of to.attributes) el.setAttribute(a.name, a.value); el.innerHTML = to.innerHTML;
+  }
+}
+// Where somebody using the keyboard carries on from when the button they pressed has gone.
+function heading() { const h = keys && panel.querySelector('h2'); if (h) h.tabIndex = -1; (h || panel).focus({ preventScroll: true }); }
 function refresh(force) {
   const S = G.S, m = S.me; if (!paused) back = false;
   text($('clock'), dayAndTime(S));
@@ -161,7 +188,7 @@ function refresh(force) {
   // While somebody's talking to you the ship waits, so there's nothing to pause, nowhere to go and no hour to wait.
   $('app').classList.toggle('asking', !!G.scene); $('app').classList.toggle('leaving', !!V.leave); $('app').classList.toggle('chased', !!S.chase && !S.over); for (const b of [$('pause'), $('places')]) b.disabled = !!G.scene;
   put($('pause'), paused ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
-  text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed: ${speed} of 3`);
+  text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed ${['', '1×', '3×', '9×'][speed]}`);
   text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep || !!G.scene;
   // Where the box is pointing. If it said to wait, waiting stops as soon as it has something better.
   const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (waiting > 0 && idle && s.do && !s.wait) waiting = 0;
@@ -172,12 +199,12 @@ function refresh(force) {
   if (held && !force) return;                                  // don't move a button that's being pressed
   // The people here keep the order they were in when you came in.
   const at = m.room || m.at || ''; if (row.G !== G || row.at !== at) row = { G, at, ids: s.who ? [s.who] : [] }; if (!G.scene) row.ids = steady(row.ids, around(G), id => !!S.npc[id].mode);
-  const html = V.leave ? leavePanel(G) : G.scene ? scenePanel(G) : back ? backPanel(G) : herePanel(G, { counted: !!prefs.seen.count || S.ledger.length, allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '');
-  if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); return; }
-  shown = sig; const had = panel.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const html = V.leave ? leavePanel(G) : G.scene ? scenePanel(G) : back ? backPanel(G) : herePanel(G, { counted: !!prefs.seen.count || S.ledger.length, allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '').replace(LIVE, '');
+  if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); inPlace(html); return; }
+  shown = sig; const on = document.activeElement, had = panel.contains(on) ? on : null;
   panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
-  const top = panel.scrollTop; panel.innerHTML = html;
-  if (G.scene !== wasScene) { panel.scrollTop = 0; wasScene = G.scene; if (had || G.scene) (keys && panel.querySelector('.opt:not(:disabled), .act:not(:disabled)') || panel).focus({ preventScroll: true }); } else { panel.scrollTop = top; if (had?.do) [...panel.querySelectorAll(`[data-do="${had.do}"]`)].find(b => b.dataset.arg === had.arg && b.dataset.id === had.id)?.focus({ preventScroll: true }); }
+  const top = panel.scrollTop; panel.innerHTML = html; live = {};
+  if (G.scene !== wasScene) { panel.scrollTop = 0; wasScene = G.scene; if (G.scene) panel.querySelector('.ask').focus({ preventScroll: true }); else if (had) heading(); } else { panel.scrollTop = top; if (had && had !== panel) { const { do: what, arg, id } = had.dataset, same = what && [...panel.querySelectorAll(`[data-do="${what}"]:not(:disabled)`)].find(b => b.dataset.arg === arg && b.dataset.id === id) || had.matches('.ask') && panel.querySelector('.ask') || panel.querySelector('.doing button'); if (same) same.focus({ preventScroll: true }); else heading(); } }
   more(); light();
 }
 // Whatever's just gone in the bag lights up once, however often the panel's drawn again meanwhile.
@@ -222,7 +249,7 @@ function frame(now) {
   V.draw(G, dt); point(); if (view === 'game' && !$('label').hidden && !V.hover) place();
   if (view === 'game') {
     if (toEnd && now > toEnd) finish();
-    if ((beat += dt) > .14) { beat = 0; feedTall = $('feed').childElementCount ? $('feed').offsetHeight : 0; refresh(); ambient(); }
+    if ((beat += dt) > .14) { beat = 0; feedTall = $('feed').childElementCount ? $('feed').offsetHeight : 0; refresh(); listen(V.hint); ambient(); }
     const c = S.npc.coral; piano(dt, c.pose === 'piano' && !c.wp.length && m.room === 'obs' && !paused && !sheet.open);
   }
 }
@@ -259,7 +286,7 @@ const DO = {
   giveup: b => { if (!sure(b, 'Press again to hand yourself in')) return; shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
   pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; slowed = null; paused = false; refresh(); },
   wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); }, findme: () => { follow = true; },
-  places: () => { if (!G.scene) show('places', placesSheet(G)); }, go: (b, arg) => { sheet.close(); go(arg); },
+  places: () => { if (G.scene) return; show('places', placesSheet(G)); if (keys) sheet.querySelector('.here')?.focus(); }, go: (b, arg) => { sheet.close(); go(arg); },
   // The yellow box: to the room or the person, and once you're there, to the button it names. Pressing that is up to you.
   step: () => {
     const m = G.S.me; if (G.scene || G.S.over || m.busy || m.asleep) return;
@@ -284,7 +311,7 @@ const DO = {
 function speak(id) { if (!canTalk(G, id)) return; paused = false; follow = true; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
 // Whether you're getting about with Tab. If you are, the focus stays where you put it and Space presses what's there. If you
 // pressed something with a mouse or a finger, it lets go, so that Space goes on pausing the ship and not pressing it again.
-addEventListener('keydown', e => { if (e.key === 'Tab') keys = true; }, true); addEventListener('pointerdown', () => { keys = false; }, true);
+addEventListener('keydown', e => { if (e.key === 'Tab') keys = true; if (e.repeat && e.key === 'Enter' && e.target.closest?.('button')) e.preventDefault(); }, true);      // held down, Enter is one press addEventListener('pointerdown', () => { keys = false; }, true);
 document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (e.detail) { if (b && !b.closest('.sheet')) b.blur(); } else keys = true; if (b && !b.disabled && !(V.leave && toEnd) && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
 panel.addEventListener('pointerdown', () => { held = true; }); addEventListener('pointerdown', () => { if (performance.now() < quiet) early = true; });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = early = false; }, 60));
@@ -338,7 +365,7 @@ function hover(p) { const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r
 addEventListener('keydown', e => {
   if (view !== 'game' || sheet.open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase(), on = e.target.closest?.('button, a'), idle = !on || !keys;
-  if (G.scene) { if (/^[1-9]$/.test(k) && G.scene.opts[k - 1] && !hushed()) DO.say(null, k - 1); return; }
+  if (G.scene) { if (/^[1-9]$/.test(k) && G.scene.opts[k - 1] && !hushed() && !e.repeat && performance.now() > asked) DO.say(null, k - 1); return; }
   const pan = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
   if (pan && (idle || !panel.contains(on))) { follow = false; V.x += pan[0] * 90 / V.z; V.y += pan[1] * 72 / V.z; V.clamp(); e.preventDefault(); }
   else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; slowed = null; paused = false; refresh(); }

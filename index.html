@@ -38,6 +38,7 @@
     <button id="point" class="point" data-do="step" type="button" aria-label="Take me there" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3.5 17 10 4 16.5 7.4 10z"/></svg></button>
     <button id="findme" class="findme" data-do="findme" type="button" hidden>Find me</button>
   </main>
+  <p class="sr" id="aloud" role="status"></p>
   <section class="panel" id="panel" tabindex="-1" aria-label="Where you are"></section>
   <nav class="dock" aria-label="Always here">
     <button type="button" data-do="places" id="places">Go to…</button>
@@ -46,7 +47,7 @@
   </nav>
   <section class="title" id="title"></section>
 </div>
-<dialog id="sheet" class="sheet" tabindex="-1"></dialog>
+<dialog id="sheet" class="sheet" tabindex="-1" aria-labelledby="sheet-name"></dialog>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

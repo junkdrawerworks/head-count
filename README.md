@@ -22,7 +22,7 @@
 - **Friends help.** Find out what someone likes and talk about it. They'll bring you a plate, lend you a shower or a sofa, and if you tell them the truth, some of them will lie for you.
 - **The purser is counting.** Every missing sandwich goes in his ledger, and the counter in the corner rolls from 54 towards 55. When he's sure, there's a full muster and a search.
 - **Four reasons to be aboard,** three lengths of voyage, and twelve ways it can end. You get a postcard for each. Every voyage deals a different set of passengers into different cabins.
-- On a computer: Space pauses, 1 to 3 set the speed, the arrow keys look around, G lists the rooms, T takes you where the yellow box says, N opens the notebook, W waits an hour and F finds you.
+- On a computer: Space pauses, 1 to 3 set the speed, or answer when somebody's asking, the arrow keys look around, + and - go closer and further away, G lists the rooms, T takes you where the yellow box says, N opens the notebook, W waits an hour and F finds you.
 - No account and no server. Your voyage and postcards stay in your browser, and if you leave in the middle of a question, they're still asking when you come back. Put the phone away and the ship is paused when you come back. With the game open in two tabs, the one you opened last has the voyage. It works offline and installs to a phone's home screen.
 
 ## Running it
