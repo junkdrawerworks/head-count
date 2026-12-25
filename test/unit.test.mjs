@@ -468,6 +468,21 @@ test('the box keeps to one thing while you walk to it, and looking at it changes
   while (G.S.me.wp.length) tick(G, .5); assert.match(guide(G).do, /^Press “Have lunch”/);
 });
 
+test('stand still and the box keeps to the person it’s named, until you’ve talked or they can’t be', () => {
+  let long = 0;
+  for (const [seed, goal, t, room] of [[3, 'passage', 2 * 1440 + 1275, 'casino'], [4, 'letter', 1440 + 1275, 'casino'], [5, 'ring', 1440 + 640, 'library'], [6, 'passage', 1440 + 700, 'lido'], [7, 'letter', 2 * 1440 + 620, 'sun'], [8, 'passage', 1440 + 1290, 'obs']]) {
+    const G = fresh({ seed, voyage: 'cruise', goal }), S = G.S, me = S.me; skip(G, t); Object.assign(S, { id: { n: 'x', cabin: 301 }, count: 0 }); put(G, room); G.hint = null; let was = null, since = S.t;
+    for (let i = 0; i < 240; i++) {
+      Object.assign(me, { food: 90, rest: 90, neat: 90, bag: me.bag.filter(b => b.k !== 'food') }); for (const k in S.npc) if (G.P[k].crew) S.npc[k].sus = 0; if (G.scene) G.scene = null; tick(G, .25); if (me.room !== room) break;
+      const s = guide(G), who = ['meet', 'friend', 'goal'].includes(s.id) && s.who || null, n = S.npc[was]; if (who === was) { if (was && S.t - since > 10) { long++; since = S.t; } continue; }
+      if (was && who) assert.ok(n.room !== room || n.mode || n.sus >= 40 || !canTalk(G, was), `${G.P[was].n} to ${G.P[who].n} after ${(S.t - since).toFixed(2)} minutes, in the ${room}`); was = who; since = S.t;
+    }
+    // Talking to them is the other thing that moves it on.
+    if (was) { S.npc[was].spoke = S.t; assert.notEqual(guide(G).who, was); }
+  }
+  assert.ok(long > 5, `${long}`);
+});
+
 test('it doesn’t send you on to talk to somebody you’ve just talked to on the way', () => {
   for (const seed of [3, 4, 5]) {
     const G = fresh({ seed, voyage: 'cruise' }), S = G.S; skip(G, 1440 + 700); Object.assign(S, { id: { n: 'x', cabin: 301 }, count: 0 }); S.stats.met = 12; const id = pal(G), n = S.npc[id], me = S.me; for (const k in S.npc) Object.assign(S.npc[k], { sus: 0, mode: null, know: {} });
