@@ -8,7 +8,7 @@ import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, OFF, PORTER } from './goals.js';
-import { gangwayScene, canTalk, met } from './talk.js';
+import { gangwayScene, canTalk, met, OPENS } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
 import { reason } from './noticed.js';
 
@@ -192,7 +192,7 @@ function friend(G) {
   const likes = id => G.P[id].t.find((t, i) => S.npc[id].know['t' + i] && !S.npc[id].used.includes(t));
   const id = Object.keys(S.npc).filter(id => { const n = S.npc[id], p = G.P[id]; return !p.crew && !p.kid && !n.ally && !n.mode && n.sus < 40 && up(G, id) && CHAT.includes(n.room) && !wary(G, n.room) && !chatted(G, id) && likes(id) && (n.room !== me.room || canTalk(G, id)); }).sort((a, b) => (S.npc[b].room === me.room) - (S.npc[a].room === me.room) || S.npc[b].warm - S.npc[a].warm || walk(G, S.npc[a].room) - walk(G, S.npc[b].room))[0];
   if (!id) return null;
-  const n = S.npc[id], here = n.room === me.room, tell = n.warm >= 66, topic = low(TOPICS[likes(id)]);
+  const n = S.npc[id], here = n.room === me.room, tell = n.warm >= OPENS.truth.at, topic = low(TOPICS[likes(id)]);
   return { who: id, room: here ? undefined : n.room, do: `${here ? 'Tap' : `Go to ${the(n.room)}, tap`} ${whom(G, id)} and press “Talk about ${topic}”.`, why: tell ? 'They like you enough to be told the truth, and somebody who knows will walk you off on the last day.' : 'You know they like it. Friends bring you food, lend you a sofa and vouch for you.' };
 }
 

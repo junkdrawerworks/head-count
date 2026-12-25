@@ -7,7 +7,7 @@ import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GR
 import { actsHere, full, BAG, MEALS, wakeTime } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
-import { canTalk, feeling, met, oddsWord } from './talk.js';
+import { canTalk, feeling, met, oddsWord, wouldDo, LIKES } from './talk.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = s => s[0].toUpperCase() + s.slice(1), low = s => s[0].toLowerCase() + s.slice(1);
@@ -46,7 +46,7 @@ function personRow(G, id, next) {
   // What's wrong, for anybody who's thinking about it hard enough to do something.
   const why = !n.ally && (n.mode || n.sus > 40) ? ` ${reason(n.mode && n.odd || odd(G, id))}` : '', dark = me.room && darkRoom(S, me.room);
   const mood = n.mode === 'report' ? 'On the way to report you' : n.mode ? `Coming for you.${why}` : zed ? 'Asleep' : dark ? S.dark > S.t ? 'Can’t see you' : n.what === 'stage' ? 'On stage' : 'Watching the show' : n.sus >= 70 ? `Doesn’t believe you.${why}` : n.sus > 40 && !n.ally ? `Suspicious.${why}` : n.sus > 14 ? 'Wondering about you' : !p.crew && OUTFITS[S.me.out].k === 'crew' && !n.ally ? 'Hasn’t looked up' : feeling(n);
-  const cls = zed ? '' : n.mode || n.sus > 40 ? 'hot' : n.sus > 14 ? 'wary' : n.ally || n.warm >= 35 ? 'friend' : '';
+  const cls = zed ? '' : n.mode || n.sus > 40 ? 'hot' : n.sus > 14 ? 'wary' : n.ally || n.warm >= LIKES ? 'friend' : '';
   const role = p.crew && n.know.name ? `<small>${esc(p.role)}</small>` : '';
   return `<button type="button" class="person ${cls}${next ? ' next' : ''}" data-do="talk" data-arg="${id}" ${ok ? '' : 'disabled'}><img alt="" src="${face(G, id)}"><span>${esc(tag(G, id))}<small>${ok && !cls && !n.know.name ? 'Talk to them' : mood}</small></span></button>`;
 }
@@ -111,7 +111,7 @@ export function herePanel(G, ui) {
 export function scenePanel(G) {
   const s = G.scene, opts = s.opts.length ? s.opts : [{ t: 'Go' }], p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
   const who = p ? `<div class="who"><img alt="" src="${face(G, s.who, 186)}"><div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p>${s.saw ? `<p class="saw">Why they’re asking: ${esc(low(s.saw))}</p>` : ''}</div></div>` : `<h2>The gangway</h2>`;
-  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
+  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}${s.good ? `<p class="good">${esc(s.good)}</p>` : ''}</div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
 export const aimLine = G => esc(goalLine(G));
@@ -151,7 +151,7 @@ function peopleTab(G, folded) {
   const row = (id, note = '') => {
     const p = G.P[id], n = S.npc[id], k = n.know, likes = p.t.filter((_, i) => k['t' + i]).map(t => TOPICS[t].toLowerCase());
     const facts = [p.crew ? p.role : cap(p.d), k.home && p.home && !note.startsWith('From') && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
-    const mood = n.sus > 40 && !n.ally ? '<p class="hot">Suspicious of you</p>' : `<p class="${n.ally || n.warm >= 35 ? 'friend' : 'quiet'}">${feeling(n)}</p>`;
+    const mood = n.sus > 40 && !n.ally ? '<p class="hot">Suspicious of you</p>' : `<p class="${n.ally || n.warm >= LIKES ? 'friend' : 'quiet'}">${[feeling(n), wouldDo(G, id)].filter(Boolean).join('. ')}</p>`;
     return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.n)}</strong><p>${esc(facts)}</p>${note ? `<p class="told">${esc(note)}</p>` : ''}${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
   };
   ids.sort((a, b) => rank(b) - rank(a)); if (!seek) return ids.map(id => row(id)).join('');

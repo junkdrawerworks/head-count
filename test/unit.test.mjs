@@ -8,7 +8,7 @@ import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, des
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
 import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
-import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
+import { PORTS, START_PORT, HOME_PORT, TOPICS } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { nameOf, tag } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet } from '../js/ui.js';
@@ -702,4 +702,32 @@ test('hearing about somebody isn’t meeting them: they still introduce themselv
   // The yellow box counts the people you haven't met, and not the ones you have.
   const G = restore(JSON.parse(kept)), S = G.S; Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); S.flags.passkey = 1; S.id = { n: 'x', cabin: 301 }; put(G, 'laundry'); let s = guide(G); assert.equal(s.id, 'meet'); const k = +s.do.match(/There are (\d+) people there you haven’t met\.$/)[1], ids = inside(G, s.room);
   for (const id of ids.slice(0, 3)) S.npc[id].met = 1; G.hint = null; assert.ok(guide(G).do.includes(`There are ${k - 3} people`), guide(G).do); for (const id in S.npc) S.npc[id].met = 1; G.hint = null; assert.match(guide(G).do, /There’s somebody there you don’t know much about\.$/);
+});
+
+test('what a friend will do for you is in the Notebook, you’re told as they get there, once, and it’s always what you can ask them for', () => {
+  const SAYS = [[/bring you a plate/, 'plate'], [/chair at dinner/, 'table'], [/shower/, 'shower'], [/sofa/, 'sofa'], [/tell .* the truth/, 'truth'], [/something to eat/, 'spare']], named = s => SAYS.filter(([re]) => re.test(s)).map(([, k]) => k);
+  const line = (G, id) => notebook(G, 'people').split('<div class="known">').find(r => r.includes(`<strong>${G.P[id].n}<`)), seen = new Set();
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 480); const kept = JSON.stringify(G0.S), ids = Object.keys(G0.P).filter(id => G0.S.npc[id].room !== 'ashore'), pax = id => !G0.P[id].crew && !G0.P[id].kid;
+  // While there's food out, before dinner, scruffy: everything they'd do, they can be asked for.
+  for (const t of [1440 + 990, last(G0) + 500]) for (const id of ids) for (const warm of [0, 20, 33, 34, 39, 40, 45, 46, 57, 58, 65, 66, 100]) {
+    const G = restore(JSON.parse(kept)), S = G.S; S.t = t; S.me.neat = 40; S.me.bag = []; beside(G, id, { warm }); S.npc[id].know.name = S.npc[id].met = 1; const says = line(G, id), k = named(says), can = asks(talk(G, id)).map(o => o.t), at = `${G.P[id].n} at ${warm}`;
+    assert.ok(k.length <= 1, says); for (const x of k) { seen.add(x); assert.ok(can.some(t => FAVOURS[x].test(t)), `${x}: ${at}`); } if (pax(id)) assert.equal(k.length, +(warm >= 34), at); assert.equal(/Likes you|A friend/.test(says), warm >= 34, at);
+    assert.doesNotMatch(says.replace(/<img[^>]*>/, ''), /\d+%|\d+ (of|out of)/);
+  }
+  // Somebody on your side covers for you, and only a passenger can walk you off.
+  for (const id of ids) { const G = restore(JSON.parse(kept)), S = G.S; skip(G, last(G) + 520); Object.assign(S.npc[id], { ally: 1, warm: 100, met: 1 }); S.npc[id].know.name = 1; put(G, 'lobby'); assert.match(line(G, id), /Will cover for you/); assert.equal(/walk you off/.test(line(G, id)), pax(id)); assert.equal(gangwayScene(G).opts.some(o => o.t === `Walk down with ${G.P[id].n}`), pax(id), G.P[id].n); }
+  // Getting there a step at a time, and back, and there again: one line for each, the first time.
+  for (const id of ids) {
+    const G = restore(JSON.parse(kept)), S = G.S, n = S.npc[id], p = G.P[id], got = []; S.t = 1440 + 990; S.me.neat = 40; beside(G, id);
+    const dull = p => t => !p.t.some(x => t === `Talk about ${/^(The sea)$/.test(TOPICS[x]) ? 'the sea' : TOPICS[x].toLowerCase()}`);
+    for (const at of [20, 34, 40, 46, 58, 66, 20, 40, 60, 66]) {
+      n.warm = at - 1; n.used = []; S.me.bag = []; const c = talk(G, id).opts.find(o => o.topic && dull(p)(o.t)).f(); assert.equal(n.warm, at + 2); if (!c.good) continue;
+      got.push(c.good); const can = asks(c).map(o => o.t); for (const x of named(c.good)) assert.ok(can.some(t => FAVOURS[x].test(t)), `${p.n}: ${c.good}`); assert.ok(scenePanel({ ...G, scene: c }).includes(`<p class="good">${c.good}</p>`));
+    }
+    assert.equal(new Set(got).size, got.length, `twice: ${got}`); assert.ok(got.every(s => s.includes(p.n.split(' ')[0]) || s.includes(p.n)), got.join()); assert.match(got[0], /likes you now\./); assert.equal(got.filter(s => /is a friend now/.test(s)).length, 1);
+    if (pax(id)) assert.deepEqual(got.flatMap(named), ['plate', 'table', 'shower', 'sofa', 'truth'], p.n);
+  }
+  assert.deepEqual([...seen].sort(), ['plate', 'shower', 'sofa', 'spare', 'table', 'truth']);
+  // All of it at once, when you give somebody back what they'd lost: the best of it, and nothing twice.
+  { const G = restore(JSON.parse(kept)), S = G.S, l = S.lost.find(l => pax(l.who)), n = beside(G, l.who, { warm: 21 }); S.t = 1440 + 990; S.me.bag = [{ k: 'lost', id: l.id, n: 'It' }]; l.got = 1; const c = talk(G, l.who).opts[0].f(); assert.match(c.good, /is a friend now\. You could tell (him|her) the truth\. (He|She) might cover for you\.$/); assert.equal(n.warm, 67); }
 });
