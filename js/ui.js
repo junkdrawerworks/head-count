@@ -4,7 +4,7 @@ import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, nameOf } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won } from './goals.js';
-import { actsHere, BAG } from './acts.js';
+import { actsHere, full, BAG } from './acts.js';
 import { guide, there, the } from './guide.js';
 import { canTalk, feeling, oddsWord } from './talk.js';
 
@@ -56,10 +56,11 @@ export const around = G => {
 // Newcomers go at the end. Only somebody who starts coming over, or goes to report you, moves to the top.
 export const steady = (was, now, urgent) => { const ids = [...was.filter(id => now.includes(id)), ...now.filter(id => !was.includes(id))]; return [...ids.filter(urgent), ...ids.filter(id => !urgent(id))]; };
 
-function bagList(G, next) {
+// next is what the yellow box means, and leaving is what you've been asked about leaving behind.
+function bagList(G, next, leaving) {
   const S = G.S, me = S.me, use = b => b.k === 'food' ? 'Eat' : b.k === 'outfit' ? 'Wear' : '';
-  const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : `<span>${esc(b.n)}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind">×</button>`}</li>`).join('');
-  return `<h3>Wearing: ${esc(OUTFITS[me.out].n.toLowerCase())}${me.hat ? ', sunhat and dark glasses' : ''}</h3>${items ? `<ul class="bag">${items}</ul>` : ''}<h3>${me.bag.length ? `${me.bag.length} of ${BAG} in your bag` : 'There’s nothing in your bag'}</h3>`;
+  const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : `<span>${esc(b.n)}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x${b === leaving ? ' sure' : ''}" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind${b === leaving ? '? Press again to do it' : ''}">${b === leaving ? 'Leave it behind?' : '×'}</button>`}</li>`).join('');
+  return `<h3>Wearing: ${esc(OUTFITS[me.out].n.toLowerCase())}${me.hat ? ', sunhat and dark glasses' : ''}</h3>${items ? `<ul class="bag">${items}</ul>` : ''}<h3>${full(S) ? 'Your bag’s full' : me.bag.length ? `${me.bag.length} of ${BAG} in your bag` : 'There’s nothing in your bag'}</h3>`;
 }
 
 // How likely something is to come off, in a word.
@@ -80,13 +81,13 @@ export function herePanel(G, ui) {
   if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(a => `<button type="button" class="act${nextAct(a) ? ' next' : ''}" data-do="act" data-id="${a.id}" data-arg="${a.arg ?? ''}" ${a.off ? 'disabled' : ''}>${esc(a.label)}<small>${esc([a.sub, a.mins > 4 ? `${a.mins}\u00a0min` : ''].filter(Boolean).join('. ').replace('?.', '?'))}</small>${odds(a.p)}</button>`).join('')}</div>`;
   // The first six, and whoever the yellow box means if they're further down than that.
   if (folk.length && !me.asleep) { const some = folk.filter((id, i) => ui.allFolk || i < 6 || id === s.who); h += `<h3>${me.room ? 'In here' : 'Close by'}</h3><div class="folk">${some.map(id => personRow(G, id, id === s.who)).join('')}${folk.length > some.length ? `<button type="button" class="more" data-do="allfolk">and ${folk.length - some.length} more</button>` : ''}</div>`; }
-  return h + bagList(G, s.use ?? (s.act === 'eatitem' ? s.arg : undefined));
+  return h + bagList(G, s.use ?? (s.act === 'eatitem' ? s.arg : undefined), ui.leaving);
 }
 
 export function scenePanel(G) {
   const s = G.scene, opts = s.opts.length ? s.opts : [{ t: 'Go' }], p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
   const who = p ? `<div class="who"><img alt="" src="${face(G, s.who, 186)}"><div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p></div></div>` : `<h2>The gangway</h2>`;
-  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}"><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
+  return `${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
 export const aimLine = G => esc(goalLine(G));

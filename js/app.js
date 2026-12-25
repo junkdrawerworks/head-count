@@ -24,7 +24,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let G = null, view = 'title', speed = 1, paused = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {};
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null;
 
 setSound(prefs.sound);
 
@@ -147,7 +147,7 @@ function refresh(force) {
   if (held && !force) return;                                  // don't move a button that's being pressed
   // The people here keep the order they were in when you came in.
   const at = m.room || m.at || ''; if (row.G !== G || row.at !== at) row = { G, at, ids: s.who ? [s.who] : [] }; if (!G.scene) row.ids = steady(row.ids, around(G), id => !!S.npc[id].mode);
-  const html = G.scene ? scenePanel(G) : herePanel(G, { allFolk, folk: row.ids }), sig = html.replace(/--v:\d+/g, '');
+  const html = G.scene ? scenePanel(G) : herePanel(G, { allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '');
   if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); return; }
   shown = sig; const had = panel.contains(document.activeElement) ? document.activeElement.dataset : null;
   panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
@@ -213,9 +213,15 @@ const DO = {
     const b = s.wait ? $('wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
   },
   why: () => { tab = 'why'; show('notebook', notebook(G, tab)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
-  talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
+  talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o && !o.off || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
-  use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') start(G, 'eatitem', +i); else change(G, +i); happened(); refresh(true); }, drop: (b, i) => { drop(G, +i); happened(); refresh(true); },
+  use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') start(G, 'eatitem', +i); else change(G, +i); happened(); refresh(true); },
+  // The × is next to Eat or Wear, so it asks first, and a double tap isn't an answer.
+  drop: (b, i) => {
+    const it = G.S.me.bag[+i], now = performance.now(); if (!it) return;
+    if (leaving?.it !== it || now - leaving.t > 4000) { leaving = { it, t: now }; setTimeout(() => { if (leaving?.it === it && performance.now() - leaving.t > 3900) { leaving = null; if (view === 'game') refresh(true); } }, 4000); refresh(true); return; }
+    if (now - leaving.t < 350) return; leaving = null; drop(G, +i); happened(); refresh(true);
+  },
   stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
   share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; out.firstChild.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };

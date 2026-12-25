@@ -27,11 +27,13 @@ a { color: inherit; }
 .when span { display: block; font-size: 13px; color: #cdbdd8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .when span.hot { color: #ffb29f; font-weight: 600; }
 .key { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #453250; font-weight: 700; font-size: 15px; text-align: center; }
+/* a finger's worth of room round each, without looking any bigger */
+.key, .tally { position: relative; } :is(.key, .bar .tally)::after { content: ''; position: absolute; inset: -3px; } .bar .tally::after { inset: -5px 0; }
 .key svg { width: 19px; height: 19px; fill: currentColor; }
 .key.on { background: var(--brass); color: var(--ink); }
 @media (hover: hover) { .key:hover { background: #59426a; } .key.on:hover { background: #ecbd52; } }
 
-@media (max-width: 380px), (min-width: 700px) and (max-width: 1100px) { .bar { gap: 6px; padding: 8px; } .key { width: 34px; height: 36px; } .when strong { font-size: 16px; } }
+@media (max-width: 380px), (min-width: 700px) and (max-width: 1100px) { .bar { gap: 6px; padding: 8px; } .key { width: 34px; height: 36px; } .bar .key::after { inset: -4px -3px; } .when strong { font-size: 16px; } }
 
 /* The purser's counter. The last wheel creeps from 4 to 5 as he gets surer. */
 .tally { flex: none; display: flex; gap: 2px; padding: 4px 5px; border-radius: 9px; background: linear-gradient(#f4f1f6, #a79fae 46%, #857b8e 54%, #cfc8d5); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #150b1a; }
@@ -98,14 +100,14 @@ canvas.drag { cursor: grabbing; }
 .person img, .who img { flex: none; width: 42px; height: 42px; border-radius: 8px; }
 .person span { min-width: 0; overflow-wrap: anywhere; } .person small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; color: var(--mute); }
 .person.wary small { color: #8a5a00; font-weight: 600; } .person.hot small { color: var(--red); font-weight: 700; } .person.friend small { color: var(--teal); font-weight: 600; }
-.more { grid-column: 1 / -1; padding: 6px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
+.more { grid-column: 1 / -1; min-height: 44px; padding: 6px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
 .doing { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; }
 .doing i { display: block; height: 9px; margin: 8px 0 10px; border-radius: 5px; background: #e2d7e8; overflow: hidden; } .doing i::before { content: ''; display: block; height: 100%; width: calc(var(--v) * 1%); background: var(--teallite); }
 .bag { display: flex; flex-wrap: wrap; gap: 6px; }
-.bag li { display: flex; align-items: stretch; border-radius: 9px; background: #e4d9eb; font-size: 14.5px; font-weight: 600; overflow: hidden; }
-.bag li > span, .bag li > button:first-child { padding: 7px 10px; } .bag li > button:first-child { background: #d5c6df; } .bag em { font-style: normal; font-weight: 700; color: var(--teal); }
-.bag .x { width: 32px; text-align: center; color: var(--mute); font-size: 17px; }
-@media (hover: hover) { .bag button:hover { background: #c6b3d3; } }
+.bag li { display: flex; align-items: stretch; min-height: 44px; border-radius: 9px; background: #e4d9eb; font-size: 14.5px; font-weight: 600; overflow: hidden; }
+.bag li > span, .bag li > button:first-child { padding: 7px 10px; align-content: center; } .bag li > button:first-child { background: #d5c6df; } .bag em { font-style: normal; font-weight: 700; color: var(--teal); }
+.bag .x { min-width: 44px; text-align: center; color: var(--mute); font-size: 17px; } .bag .x.sure { padding: 0 11px; background: var(--red); color: #fff; font-size: 14.5px; font-weight: 600; }
+@media (hover: hover) { .bag button:not(.sure):hover { background: #c6b3d3; } }
 
 .dock { grid-area: dock; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #4a3856; padding-bottom: env(safe-area-inset-bottom); }
 .dock button { position: relative; min-height: 48px; background: var(--ink); color: #f7f0fa; text-align: center; font-weight: 600; font-size: 15.5px; }
@@ -126,8 +128,8 @@ canvas.drag { cursor: grabbing; }
 .opt em, .act em { padding: 2px 9px 3px; border-radius: 12px; font-size: 13px; font-style: normal; font-weight: 700; color: #fff; background: var(--teal); white-space: nowrap; }
 .opt em { grid-column: 2; grid-row: 1 / span 2; } .act em { align-self: flex-start; margin-top: 5px; }
 :is(.opt, .act) em.o2 { background: #7a5700; } :is(.opt, .act) em.o1 { background: #b04a12; } :is(.opt, .act) em.o0 { background: #a5281a; }
-.opt:active { transform: translateY(2px); box-shadow: inset 0 0 0 1.5px var(--ink); }
-@media (hover: hover) { .opt:hover { box-shadow: inset 0 0 0 1.5px var(--ink), 0 2px 0 var(--ink); } }
+.opt:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 0 0 1.5px var(--ink); } .opt:disabled { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--mute); }
+@media (hover: hover) { .opt:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--ink), 0 2px 0 var(--ink); } }
 
 /* Something that came up by itself: its buttons fade in while they aren't taking taps (see hush in app.js). */
 .panel.fresh .opts, .sheet.fresh > footer { animation: settle .45s ease-in; } @keyframes settle { from { opacity: .12; } 60% { opacity: .4; } }
@@ -138,7 +140,7 @@ canvas.drag { cursor: grabbing; }
 .sheet::backdrop { background: rgba(30, 14, 40, .62); }
 .sheet > header { display: flex; align-items: center; gap: 12px; padding: 14px 12px 10px 18px; } .sheet > header h2 { flex: 1; font-size: 25px; }
 @media (max-width: 380px) { .sheet > header h2 { font-size: 22px; } }
-.close { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #e0d4e8; text-align: center; font-size: 21px; line-height: 40px; }
+.close { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #e0d4e8; text-align: center; font-size: 21px; line-height: 44px; }
 .body { overflow: hidden auto; padding: 0 18px 20px; overscroll-behavior: contain; }
 .sheet > footer { padding: 12px 18px 16px; border-top: 1.5px solid var(--line); }
 .over { margin-bottom: 9px; font-weight: 600; line-height: 1.3; text-align: center; } .over:empty { margin: 0; }
@@ -146,7 +148,7 @@ canvas.drag { cursor: grabbing; }
 .big:active { transform: translateY(3px); box-shadow: none; } .big.alt { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line), 0 3px 0 var(--line); }
 @media (hover: hover) { .big:hover { background: #c5381f; } .big.alt:hover { background: #f4ecf8; } }
 .tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 2px solid var(--ink); }
-.tabs button { flex: 1; padding: 9px 4px 8px; border-radius: 9px 9px 0 0; text-align: center; font-weight: 600; font-size: 15.5px; color: var(--ink2); } .tabs button[aria-selected=true] { background: var(--ink); color: #fff; }
+.tabs button { flex: 1; min-height: 44px; padding: 9px 4px 8px; border-radius: 9px 9px 0 0; text-align: center; font-weight: 600; font-size: 15.5px; color: var(--ink2); } .tabs button[aria-selected=true] { background: var(--ink); color: #fff; }
 .tabs + .body { padding-top: 6px; min-height: min(440px, 60dvh); }
 .deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 6px; } .deck.nums { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
 .deck button { padding: 7px 10px 8px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; font-size: 15px; line-height: 1.2; } .deck small { display: block; font-size: 13px; font-weight: 500; color: var(--mute); }
@@ -175,8 +177,8 @@ canvas.drag { cursor: grabbing; }
 .name .tally { display: inline-flex; margin-top: 14px; padding: 7px 8px; gap: 4px; border-radius: 13px; } .name .wheel { width: 34px; height: 50px; font-size: 38px; line-height: 50px; border-radius: 5px; } .name .wheel b { height: 50px; }
 .name p { max-width: 21em; margin: 13px auto 0; text-wrap: balance; font-size: clamp(18px, 2.6vmin, 22px); font-weight: 600; line-height: 1.32; text-shadow: 0 1px 9px rgba(26, 12, 40, .85); }
 @media (min-width: 700px) { .name p { max-width: 27em; } }
-.gates { display: grid; gap: 9px; width: min(330px, 100%); } .gates .row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; } .gates .row .big { padding: 10px 8px; font-size: 16px; }
-.foot { margin-top: 8px; text-align: center; font-size: 14px; font-weight: 500; text-shadow: 0 1px 6px rgba(20, 10, 30, .9); } .foot a { text-underline-offset: 3px; } 
+.gates { display: grid; gap: 9px; width: min(330px, 100%); } .gates .row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; } .gates .row .big { min-height: 44px; padding: 10px 8px; font-size: 16px; }
+.foot { margin-top: 8px; text-align: center; font-size: 14px; font-weight: 500; text-shadow: 0 1px 6px rgba(20, 10, 30, .9); } .foot a { display: inline-block; padding: 12px 6px; text-underline-offset: 3px; } 
 @media (min-width: 700px) and (max-height: 560px) { .title { padding-top: 16px; } .name h1 { font-size: 54px; } .name p { max-width: 36em; margin-top: 4px; } .name .tally { transform: scale(.8); margin-top: 4px; } }
 
 .pick { display: grid; gap: 7px; } .pick.faces { grid-template-columns: repeat(6, 1fr); } .pick.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }

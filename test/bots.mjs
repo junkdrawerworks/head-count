@@ -22,7 +22,7 @@ function randomBot(G, R) {
 }
 const best = o => o.bye ? .01 : o.p ?? (/^Run/.test(o.t) ? .3 : /quietly/.test(o.t) ? .01 : .5);
 function pickOpt(G, R, style) {
-  const { opts, tense } = G.scene;
+  const { tense } = G.scene, opts = G.scene.opts.filter(o => !o.off);
   if (style === 'random') return opts[Math.floor(R() * opts.length)];
   if (G.scene.opts.some(o => o.t === 'Not yet')) { const o = opts.filter(o => o.t !== 'Not yet').sort((a, b) => best(b) - best(a))[0]; if (best(o) >= .5 || hour(G.S) > 13.5) return o; G.notyet = hour(G.S) < 11.7 ? 11.75 : hour(G.S) + .5; return opts.find(o => o.t === 'Not yet'); }
   G.turns = (G.turns || 0) + 1; if (G.turns > 14 && !tense) { const b = opts.find(o => o.bye); if (b) return b; }
@@ -141,7 +141,7 @@ function searcher(G) {
   if (me.wp.length || !doit(G, 'ransack')) tick(G, .5);
 }
 function boxOpt(G) {
-  const { opts, tense, who } = G.scene, S = G.S, f = re => opts.find(o => re.test(o.t));
+  const { tense, who } = G.scene, opts = G.scene.opts.filter(o => !o.off), S = G.S, f = re => opts.find(o => re.test(o.t));
   G.turns = (G.turns || 0) + 1;
   if (f(/^Not yet$/)) return opts.filter(o => o.t !== 'Not yet').sort((a, b) => best(b) - best(a))[0];
   const named = opts.find(o => o.s === 'You know this one' || o.s === 'Who booked, and never boarded'); if (named) return named;

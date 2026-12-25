@@ -7,7 +7,7 @@ import { TOPICS, LOST, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId } from './ship.js';
 import { stewardOf } from './plan.js';
 import { OUTFITS, hour, dayOf, today, level, docked, nameOf, lower, startReport, evidence, end, say, emit, darkRoom, awake } from './world.js';
-import { gossipTip, give, learn } from './acts.js';
+import { gossipTip, give, full, learn } from './acts.js';
 import { goalDone } from './goals.js';
 
 export const oddsWord = p => p >= .9 ? 'Safe' : p >= .7 ? 'Good odds' : p >= .5 ? 'Better than even' : p >= .32 ? 'Risky' : p >= .14 ? 'Long shot' : 'Desperate';
@@ -193,21 +193,21 @@ function menu(G, id, c, text) {
     if (!n.used.includes('tip')) opts.push({ t: '“Heard anything?”', f: () => { n.used.push('tip'); const t = chance(S, .5) ? null : gossipTip(G); const f = t || learnOther(G, id); return again(f ? `“${f}”` : '“Nothing I’d repeat.” They wait to be asked again, and then the moment’s gone.'); } });
   }
   // Favours
-  const fav = [];
+  const fav = [], gift = o => fav.push(full(S) ? { ...o, s: 'Your bag’s full', off: 1 } : o);
   if (!crewMe || p.crew) {
     if (!p.crew && !p.kid) {
-      if (n.warm >= 34 && n.plate !== dayOf(S)) fav.push({ t: '“Could you bring me something from the buffet?”', s: 'A plate, and no questions', f: () => { if (give(G, { k: 'food', n: 'A plate under a napkin', v: 48 })) { n.plate = dayOf(S); warm(n, -3); return again('They come back with far too much, and watch until you start.', 1); } return again('They come back with a plate, and you’ve nowhere to put it.', 1); } });
+      if (n.warm >= 34 && n.plate !== dayOf(S)) gift({ t: '“Could you bring me something from the buffet?”', s: 'A plate, and no questions', f: () => { give(G, { k: 'food', n: 'A plate under a napkin', v: 48 }); n.plate = dayOf(S); warm(n, -3); return again('They come back with far too much, and watch until you start.', 1); } });
       if (n.warm >= 40 && hour(S) > 9 && hour(S) < 20 && S.table !== dayOf(S)) fav.push({ t: '“Is there room at your table tonight?”', s: 'Dinner at seven, as their guest', f: () => { S.table = dayOf(S); S.tableWith = S.parties[p.party].ids.slice(); return again('“There’s always a chair. Seven o’clock. Wear something nice.”', 1); } });
       if (n.warm >= 46 && me.neat < 72) fav.push({ t: '“Could I possibly use your shower?”', s: `Cabin ${p.cabin}`, f: () => { me.neat = 100; n.know.cabin = 1; warm(n, -4); emit(G, 'washed', {}); c.n += 3; return again('“Is yours broken too?” Everyone’s is, apparently. There are little soaps.', 1); } });
       if (n.warm >= 58 && !S.sofa && !today(S).last && (hour(S) > 15 || hour(S) < 3)) fav.push({ t: '“Would you mind if I slept on your sofa?”', s: `Cabin ${p.cabin}, until nine`, f: () => { const D = Math.floor((S.t + 540) / 1440); S.sofa = { cabin: p.cabin, until: D * 1440 + 540 }; n.know.cabin = 1; warm(n, -4); return again(pick(S, ['“Is it the neighbours? It’s always the neighbours. Come whenever. I’ll leave it on the latch.”', '“Snoring?” they say, with deep sympathy.'])); } });
     }
-    if (p.crew && !p.sec && n.warm >= 40 && ['roux', 'sal', 'ivo', 'winston', 'anders', 'dee'].includes(id) && n.plate !== dayOf(S)) fav.push({ t: '“Anything going spare?”', s: 'Food, probably', f: () => { if (give(G, { k: 'food', n: id === 'anders' ? 'Three warm tomatoes' : id === 'winston' ? 'A bowl of club olives' : id === 'sal' ? 'A baked potato, enormous' : 'Leftovers, in foil', v: 34 })) n.plate = dayOf(S); return again('It appears from under the counter, and nobody mentions it.', 1); } });
+    if (p.crew && !p.sec && n.warm >= 40 && ['roux', 'sal', 'ivo', 'winston', 'anders', 'dee'].includes(id) && n.plate !== dayOf(S)) gift({ t: '“Anything going spare?”', s: 'Food, probably', f: () => { give(G, { k: 'food', n: id === 'anders' ? 'Three warm tomatoes' : id === 'winston' ? 'A bowl of club olives' : id === 'sal' ? 'A baked potato, enormous' : 'Leftovers, in foil', v: 34 }); n.plate = dayOf(S); return again('It appears from under the counter, and nobody mentions it.', 1); } });
     if (!p.kid && !n.ally && n.warm >= 66 && !(p.sec && p.id === 'dragan') && id !== 'finch') { const pp = clamp(p.strict < .25 ? .97 : 1.04 - p.strict * .85); fav.push({ t: 'Tell them the truth', s: 'You haven’t got a ticket', p: pp, f: () => {
       if (chance(S, pp)) { n.ally = 1; n.warm = 100; calm(n); emit(G, 'ally', { id }); if (id === 'santos') S.flags.job = 1; return { who: id, text: TRUE[p.n] || pick(S, YES), opts: [{ t: 'Thank them', s: 'They’ll cover for you from now on', f: () => leave(G, id, c) }] }; }
       n.sus = 100; n.warm = 10; startReport(G, id); return { who: id, text: pick(S, NO), opts: [{ t: 'Oh no', f() {} }] };
     } }); }
-    if (n.ally && !p.crew && !p.kid && !S.id && !me.bag.some(b => b.k === 'card')) fav.push({ t: '“Could I borrow your key card?”', s: `Opens ${p.cabin}, and gets you past most questions`, f: () => { if (give(G, { k: 'card', n: `${first(p)}’s key card`, cabin: p.cabin, who: id })) return again('“I’ll say I dropped it in the pool,” they say. “I do drop things in the pool.”', 1); return again('Your bag’s full.', 0); } });
-    if (n.ally && p.dept === 'steward' && !me.bag.some(b => b.k === 'passkey') && ['joon', 'marisol', 'keith', 'odette'].includes(id)) fav.push({ t: '“I need a key.”', s: 'The pass key', f: () => { if (give(G, { k: 'passkey', n: 'Pass key' })) S.flags.passkey = 1; return again(id === 'keith' ? '“Yeah.”' : '“I lose about two of these a month,” they say.', 1); } });
+    if (n.ally && !p.crew && !p.kid && !S.id && !me.bag.some(b => b.k === 'card')) fav.push({ t: '“Could I borrow your key card?”', s: `Opens ${p.cabin}, and gets you past most questions`, f: () => { give(G, { k: 'card', n: `${first(p)}’s key card`, cabin: p.cabin, who: id }); return again('“I’ll say I dropped it in the pool,” they say. “I do drop things in the pool.”', 1); } });
+    if (n.ally && p.dept === 'steward' && !me.bag.some(b => b.k === 'passkey') && ['joon', 'marisol', 'keith', 'odette'].includes(id)) gift({ t: '“I need a key.”', s: 'The pass key', f: () => { give(G, { k: 'passkey', n: 'Pass key' }); S.flags.passkey = 1; return again(id === 'keith' ? '“Yeah.”' : '“I lose about two of these a month,” they say.', 1); } });
     if (S.goal.id === 'ring' && !S.goal.done && S.goal.who === id && n.warm >= 40) fav.push({ t: '“You bought a ring from my grandmother.”', p: clamp(.12 + n.warm / 220), f: () => { const pp = clamp(.12 + n.warm / 220); if (chance(S, pp)) { S.goal.done = true; S.goal.found = 1; emit(G, 'goal', {}); return { who: id, text: 'A long look. Then they turn it round on their finger, twice, and it comes off.\n“I remember her,” they say. “I’ve remembered her more often than I’d like.”', opts: [{ t: 'Take it', f: () => leave(G, id, c) }] }; } n.sus = 100; n.warm = 0; startReport(G, id); return { who: id, text: '“I’m sure I don’t know what you mean,” they say, and they put that hand in their pocket. “Which cabin did you say you were in?”', opts: [{ t: 'Oh no', f() {} }] }; } });
   }
   opts.push(...fav.slice(0, 3));

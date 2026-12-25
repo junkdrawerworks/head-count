@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, level, hour, VOYAGES } from '../js/world.js';
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route } from '../js/ship.js';
-import { start, actsHere, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
-import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk } from '../js/talk.js';
+import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds } from '../js/acts.js';
+import { challenge, gangwayScene, collapseScene, caughtScene, canTalk, talk, deskScene } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText } from '../js/goals.js';
 import { advice, guide, fits } from '../js/guide.js';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
@@ -118,6 +118,31 @@ test('a tray’s there for the taking with the pass key or without, and so’s t
   // And when you're starving, with the key, the box sends you to one, but not into a cabin with somebody in it.
   const G = fresh(), S = G.S; skip(G, 1440 + 660); put(G, 'lobby'); S.me.bag = [{ k: 'passkey', n: 'Pass key' }]; S.me.food = 12; const busy = CABINS.find(c => inside(G, c.id).length), free = CABINS.find(c => !inside(G, c.id).length && !Object.values(S.npc).some(n => n.plan.slice(0, 3).some(p => p.room === c.id)));
   assert.ok(busy && free); S.trays = { [free.num]: 'Toast, with one bite gone' }; let s = guide(G); assert.equal(s.act, 'tray'); assert.equal(s.room, free.id); S.trays = { [busy.num]: 'Toast, with one bite gone' }; s = guide(G); assert.notEqual(s.act, 'tray');
+});
+
+test('a full bag costs you nothing: no chance used up, nothing promised you don’t get', () => {
+  const six = () => Array.from({ length: 6 }, (_, i) => ({ k: 'food', n: `Roll ${i + 1}`, v: 5 })), calm = G => { for (const n in G.S.npc) G.S.npc[n].sus = 0; };
+  const noon = fresh(); skip(noon, 1440 + 1050); const then = JSON.stringify(noon.S), seen = new Set();
+  for (const r of ROOM_LIST) for (const t of [0, 1]) {
+    const G = restore(JSON.parse(then)), S = G.S; if (t) S.t = 1440 + 780; if (r.id === 'bag') S.flags.trunk = 1; if (r.id === 'spa') Object.assign(S.npc.vane, { room: 'spa' }); if (r.num) S.trays[r.num] = 'Toast, with one bite gone'; put(G, r.id); S.me.bag = []; const free = actsHere(G).map(a => a.id + a.arg);
+    S.me.bag = six(); for (const a of actsHere(G)) { if (a.sub === 'Your bag’s full') { seen.add(a.id); assert.ok(a.off, a.id); } else if (ACTS[a.id].adds) assert.fail(`${a.id} in ${r.name} isn’t stopped`); assert.ok(free.includes(a.id + a.arg)); }
+    // Whatever you can still press either does something, or leaves everything as it was.
+    for (const a of actsHere(G).filter(a => ['look', 'trunk'].includes(a.id))) for (let seed = 1; seed < 9; seed++) {
+      const B = restore(JSON.parse(JSON.stringify(S))), s = B.S; s.r = seed * 991; s.lost.forEach((l, i) => { if (!i) l.room = r.id; }); if (seed > 4 && a.id === 'trunk') { s.flags.trunk = 2; s.flags.noshow = 1; } const was = s.flags.trunk; ACTS[a.id].done(B, a.arg, s.t); assert.equal(s.me.bag.length, 6);
+      const line = B.out.filter(e => e.type === 'say').at(-1)?.text || ''; if (!/still there/.test(line)) continue; seen.add(a.id + ' left'); assert.ok(a.id === 'look' ? s.used['look' + r.id] === undefined : s.flags.trunk === was, line);
+      const what = line.split(/[.,]/)[0]; s.me.bag = []; B.out.length = 0; ACTS[a.id].done(B, a.arg, s.t); assert.equal(s.me.bag.length, 1, `it said it was still there: ${line}`); assert.ok(B.out.some(e => e.text?.startsWith(what) || what === 'A fruitcake'), what);
+    }
+  }
+  for (const id of ['pocket', 'galley', 'tin', 'rack', 'costume', 'robe', 'passkey', 'sauna', 'borrow', 'tray', 'look left', 'trunk left']) assert.ok(seen.has(id), `never tried ${id}`);
+  // The desk's cards go in whatever you're carrying. A friend's plate waits till you've room, and says so.
+  let G = restore(JSON.parse(then)), S = G.S; put(G, 'lobby'); S.me.bag = six(); S.flags.noshow = S.flags.nohome = 1; for (let i = 1; i < 60 && !S.id; i++) { S.flags.burnt = 0; delete S.used.desk; S.r = i; const o = deskScene(G, 'bea').opts[0].f().opts.find(o => o.s === 'You know this one'); o.f(); } assert.ok(S.id && S.me.bag.some(b => b.k === 'idcard')); assert.match(herePanel(G, {}), /Your bag’s full/);
+  const id = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid); S.id = null; Object.assign(S.npc[id], { warm: 50, told: 'vague', sus: 0 }); S.npc[id].know.name = 1; const plate = o => /something from the buffet/.test(o.t); let q = talk(G, id).opts.find(plate); assert.ok(q.off && q.s === 'Your bag’s full'); S.me.bag = []; q = talk(G, id).opts.find(plate); assert.ok(!q.off); q.f(); assert.equal(S.me.bag.length, 1);
+});
+
+test('what you leave behind can be got back', () => {
+  const G = fresh(), S = G.S; skip(G, 1035); put(G, 'linen3'); assert.ok(actsHere(G).some(a => a.id === 'passkey')); ACTS.passkey.done(G); assert.ok(!actsHere(G).some(a => a.id === 'passkey')); const i = S.me.bag.findIndex(b => b.k === 'passkey');
+  G.out.length = 0; drop(G, i); assert.match(G.out.at(-1).text, /back on its nail, in the Linen Locker on A Deck/); assert.ok(actsHere(G).some(a => a.id === 'passkey'), 'the nail’s empty');
+  const l = S.lost[0]; put(G, l.room); ACTS.look.done(G); assert.equal(l.got, 1); put(G, 'casino'); S.used.lookcasino = S.t; drop(G, S.me.bag.findIndex(b => b.k === 'lost')); assert.ok(actsHere(G).some(a => a.id === 'look')); ACTS.look.done(G); assert.equal(l.got, 1); assert.ok(S.me.bag.some(b => b.id === l.id));
 });
 
 test('the same start and the same moves give the same voyage, and a save carries on where it left off', () => {

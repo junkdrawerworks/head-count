@@ -6,7 +6,7 @@
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
 import { ROOMS, cabinId, route, lengthOf } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf } from './world.js';
-import { ACTS, BAG, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
+import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone } from './goals.js';
 import { gangwayScene, canTalk } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
@@ -60,7 +60,7 @@ export function offer(G, room, act, arg) {
   try {
     S.me = { ...me, room: inn ? room : null, at: inn ? null : room, wp: [], hidden: false, busy: null, asleep: null, ...(here ? {} : { d: r.d, x: r.cx, lane: .55 }) };
     S.t = t + more;
-    return a.when(G, r, r.num) && (!a.args || a.args(G).includes(arg)) && !a.off?.(G) ? a.label(G, arg) : null;
+    return a.when(G, r, r.num) && (!a.args || a.args(G).includes(arg)) && !(a.adds && full(S)) && !a.off?.(G) ? a.label(G, arg) : null;
   } finally { S.me = me; S.t = t; }
 }
 const WHILE_HIDDEN = ['sleep', 'unhide', 'eatitem', 'intrunk'];
@@ -72,7 +72,7 @@ function at(G, room, act, o = {}) {
   return { room, act: out ? 'unhide' : act, arg: out ? undefined : o.arg, do: [here ? act ? press : '' : act ? `Go to ${the(room)} and press “${label}”.` : `Go to ${the(room)}.`, o.then].filter(Boolean).join(' '), why: o.why || '' };
 }
 const wait = (then, why) => ({ wait: 1, do: `${then ? then + ' ' : ''}Press “Wait an hour”.`, why });
-const roomy = S => S.me.bag.length < BAG;
+const roomy = S => !full(S);
 
 // ---------- places ----------
 const HIDES = ['laundry', 'stores', 'bag', 'linen3', 'linen2', 'engine', 'boat'];
