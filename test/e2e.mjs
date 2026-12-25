@@ -174,6 +174,12 @@ for (const [goal, says] of [['ring', 'You’ve got the ringNow get off the ship 
   await page.waitForTimeout(500); assert.deepEqual(await page.evaluate(() => seen), [says]);
 }
 
+// The letter in your bag, and the receipt, open the page they're on. The clues over the list of people stay folded once you've folded them.
+for (const goal of ['letter', 'ring']) {
+  await scene({ room: 'library', goal }); await page.locator('.bag button', { hasText: goal === 'letter' ? 'Read The letter' : 'Read The receipt' }).click(); assert.equal(await page.getAttribute('[role=tab][data-arg=why]', 'aria-selected'), 'true'); assert.equal(await page.locator('.clue small').count(), 3); await fits(`the ${goal}’s clues`);
+  await tap('[role=tab][data-arg=people]'); const open = () => page.evaluate(() => document.querySelector('.fold').open); assert.equal(await open(), goal === 'letter'); if (goal === 'letter') { await tap('.fold summary'); assert.equal(await open(), false); await tap('[role=tab][data-arg=why]'); await tap('[role=tab][data-arg=people]'); assert.equal(await open(), false, 'unfolded itself'); } await page.keyboard.press('Escape');
+}
+
 // The × asks first. A double tap is one tap, it stops asking after four seconds, and the other buttons still work meanwhile.
 await scene({ room: 'library', goal: 'letter' }); await page.evaluate(() => { headcount.G.S.me.bag = [{ k: 'letter', n: 'The letter' }, { k: 'food', n: 'Two bread rolls', v: 22 }, { k: 'passkey', n: 'Pass key' }]; headcount.refresh(true); }); const bag = () => page.evaluate(() => headcount.G.S.me.bag.map(b => b.n).join()), x = '.bag li:nth-child(3) .x';
 await page.locator(x).evaluate(b => { b.click(); document.querySelector('.bag li:nth-child(3) .x').click(); }); assert.match(await bag(), /Pass key/); assert.equal(await page.textContent(x), 'Leave it behind?'); await fits('being asked about the pass key'); await page.waitForTimeout(4300); assert.equal(await page.textContent(x), '×');
