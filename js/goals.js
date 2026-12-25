@@ -46,14 +46,19 @@ export function goalSteps(G) {
   if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Get it back', done: g.done }, ...off];
   return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k] })), ...off];
 }
+// The moment you've done it, across the picture: what you have, and what's left.
+export const GOT = { ring: ['You’ve got the ring', 'Now get off the ship with it'], letter: ['Birdie has the letter', 'Now get off the ship'], log: ['All three pages', 'Now get off the ship with them'] };
+// Who it turned out to be, for the page about why you're here, and for the end.
+export const whose = G => { const p = G.P[G.S.goal.who]; return `${p.n}, cabin ${p.cabin}`; };
 // The line that's always there: what you're doing, where it ends and by when. It has to fit on one line of a small phone.
 export function goalLine(G) {
   const S = G.S, g = S.goal, end = S.days.length, done = goalDone(S);
   const birdie = g.id === 'letter' && !done && today(S).last; if (birdie) return birdieGone(S) ? 'Birdie’s gone ashore. Get off by 16:00' : 'Give Birdie the letter before they go ashore';
   const todo = done ? '' : { letter: () => 'Give Birdie the letter', ring: () => 'Get the ring back', log: () => `Photograph 3 pages (${Object.values(g.shots).filter(Boolean).length} done)` }[g.id]();
-  if (today(S).last) return done ? 'Get off today. She sails at 16:00' : `${todo}, ${g.id === 'log' ? '' : 'and be '}off by 16:00`;
+  const have = { letter: 'Birdie has it', ring: 'You have the ring', log: 'You have the pages' }[g.id];
+  if (today(S).last) return done ? have ? `${have}. Get off today, by 16:00` : 'Get off today. She sails at 16:00' : `${todo}, ${g.id === 'log' ? '' : 'and be '}off by 16:00`;
   if (g.id === 'passage') return `Get off at ${S.days[end - 1].port} on day ${end}, by 16:00`;
-  if (done) return docked(S) ? `Done. Get off here, or by day ${end}` : 'Done. Now get off, at any port';
+  if (done) return docked(S) ? `${have}. Get off here, or by day ${end}` : `${have}. Now get off, at any port`;
   return g.id === 'log' ? `${todo}, then get off` : `${todo}, then get off by day ${end}`;
 }
 

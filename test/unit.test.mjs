@@ -361,8 +361,8 @@ test('the line under the needs says what you came to do, where and by when', () 
     if (goal === 'passage') assert.equal(at(sea), `Get off at ${HOME_PORT} on day ${end}, by 16:00`); else { assert.match(at(sea), new RegExp(`${{ letter: 'Birdie', ring: 'ring', log: '3 pages \\(0 done\\)' }[goal]}.*, then get off`)); if (goal === 'letter') assert.equal(at(last + 480), 'Give Birdie the letter before they go ashore'); else assert.match(at(last + 600), new RegExp(`${{ ring: 'ring', log: '3 pages' }[goal]}.*by 16:00`)); }
     if (goal === 'letter') { const b = S.npc[S.goal.who], was = b.room; b.room = 'ashore'; assert.equal(at(last + 600), 'Birdie’s gone ashore. Get off by 16:00'); assert.match(notebook(G, 'why'), /class="gone">Give them the letter\. They’ve gone ashore, so it’s too late</); b.room = was; assert.match(notebook(G, 'why'), new RegExp(`>Give them the letter before they go ashore\\. On day ${end} that’s any time from 8:30<`)); }
     if (goal === 'log') { S.goal.shots.control = 1; assert.match(at(sea), /1 done/); }
-    if (goal !== 'passage') { S.goal.done = true; assert.equal(at(port), `Done. Get off here, or by day ${end}`); assert.equal(at(sea), 'Done. Now get off, at any port'); }
-    assert.equal(at(last + 300), 'Get off today. She sails at 16:00');
+    if (goal !== 'passage') { S.goal.done = true; const has = { letter: 'Birdie has it', ring: 'You have the ring', log: 'You have the pages' }[goal]; assert.equal(at(port), `${has}. Get off here, or by day ${end}`); assert.equal(at(sea), `${has}. Now get off, at any port`); assert.equal(at(last + 300), `${has}. Get off today, by 16:00`); }
+    else assert.equal(at(last + 300), 'Get off today. She sails at 16:00');
     for (const l of seen) assert.ok(l.length <= 46, `too long for a phone: ${l}`);
     const steps = goalSteps(G); assert.match(steps.at(-1).t, new RegExp(`${HOME_PORT}, day ${end}, 8:30 to 16:00`));
     const past = () => goalSteps(G).find(s => /past the bosun/.test(s.t)).done; assert.equal(past(), false);
@@ -448,6 +448,24 @@ test('the letter has to be handed over before Birdie goes ashore for good, and y
   for (const known of [0, 1]) { const G = fresh({ goal: 'letter' }), S = G.S, w = S.npc[S.goal.who]; skip(G, last(G) + 500); if (known) Object.assign(w.know, { home: 1, job: 1 }); Object.assign(w, { room: 'lido', d: ROOMS.lido.d, x: ROOMS.lido.cx, what: 'eat', pose: 'sit' }); put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); const s = guide(G); assert.equal(s.tab, known ? 'people' : undefined); assert.match(s.why, /^Birdie goes ashore this morning, any time from half past eight\./); if (known) assert.match(s.why, /“I think this is for you\.”$/); }
   // And so does the bed you're in, the last night.
   const G = fresh({ goal: 'letter' }); skip(G, last(G) - 100); put(G, 'bag'); Object.assign(G.S.me, { hidden: true, food: 80, rest: 20 }); start(G, 'sleep'); assert.match(herePanel(G, {}), /Birdie goes ashore tomorrow, any time from 8:30\./);
+});
+
+test('doing what you came for is the first thing you’re told, before what it cost you, and you can see you’ve done it', () => {
+  const alone = (G, r) => { for (const id in G.S.npc) if (G.S.npc[id].room === r) Object.assign(G.S.npc[id], { room: 'dining', d: ROOMS.dining.d, x: ROOMS.dining.cx, wp: [] }); put(G, r); G.out.length = 0; }, bag = G => herePanel(G, {}).replace(/^[^]*(?=<h3>Wearing)/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const good = (G, text) => { const at = f => G.out.findIndex(f), t = at(e => e.type === 'goal'); assert.equal(G.out.filter(e => e.type === 'goal').length, 1); assert.equal(at(e => e.type === 'say' && text.test(e.text) && e.tone === 'good' && e.loud), t + 1, 'it isn’t the first thing you hear'); assert.ok(at(e => e.type === 'count' || e.tone === 'warn') > t + 1, 'what it cost came first'); };
+  for (let seed = 1; seed <= 8; seed++) {
+    // The ring: in her cabin, and then on you, not in the bag.
+    let G = fresh({ seed, goal: 'ring' }), S = G.S, p = G.P[S.goal.who]; skip(G, 1440 + 700); alone(G, 'c' + p.cabin); assert.doesNotMatch(bag(G), /your grandmother’s ring/); const had = S.me.bag.length; ACTS.ransack.done(G); good(G, /^It’s in a sock/); assert.equal(G.out.filter(e => e.type === 'count').length, 2);
+    assert.equal(S.me.bag.length, had); assert.match(bag(G), /^Wearing: day clothes, and your grandmother’s ring/); assert.ok(notebook(G, 'why').includes(`>It was ${p.n}, cabin ${p.cabin}.<`)); assert.doesNotMatch(notebook(G, 'why'), /What she remembered/);
+    // The letter: the last thing to press says what you've got out of it, and it's true.
+    G = fresh({ seed, goal: 'letter' }); S = G.S; p = G.P[S.goal.who]; const n = S.npc[p.id]; skip(G, 1440 + 700); put(G, 'library'); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 30, what: 'sit', pose: 'sit' }); let c = talk(G, p.id); for (let i = 0; i < 3 && !c.opts.some(o => /this is for you/.test(o.t)); i++) c = c.opts[0].f(); G.out.length = 0;
+    c = c.opts.find(o => /this is for you/.test(o.t)).f(); assert.deepEqual([G.out.filter(e => e.type === 'goal').length, c.opts.length, c.opts[0].s], [1, 1, 'They’ll walk down the gangway with you']); assert.ok(notebook(G, 'why').includes(`>Birdie is ${p.n}, cabin ${p.cabin}.<`)); assert.doesNotMatch(bag(G), /The letter/);
+    skip(G, last(G) + 520); for (const id in S.npc) if (id !== p.id) S.npc[id].warm = 0; put(G, 'lobby'); if (n.room !== 'ashore') assert.ok(gangwayScene(G).opts.some(o => o.t.includes(p.n.split(' ')[0]) || /Walk|with/.test(o.t)), 'they won’t');
+    // The photographs, with the officer on watch looking on: counted from the first one.
+    G = fresh({ seed, goal: 'log' }); S = G.S; skip(G, 1440 + 700); assert.doesNotMatch(bag(G), /Photographs/); let k = 0;
+    for (const r of ['control', 'capt', 'bridge']) { alone(G, r); if (r === 'bridge') Object.assign(S.npc.capt ?? S.npc.finch, { room: r, d: S.me.d, x: S.me.x + 10, wp: [], what: 'work', pose: 'stand', f: -1, ally: 0, warm: 0 }); const sack = S.me.bag.length; ACTS.shoot.done(G); k++; assert.match(bag(G), new RegExp(`Photographs: ${k} of 3`)); assert.equal(S.me.bag.length, sack); if (k < 3) assert.ok(!G.out.some(e => e.type === 'goal')); }
+    good(G, /^Got it\. That’s all three\.$/);
+  }
 });
 
 test('chased, the box sends you somewhere to hide that isn’t past whoever’s after you, and the list of rooms says where you can', () => {

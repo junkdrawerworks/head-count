@@ -3,7 +3,7 @@ import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship
 import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd } from './world.js';
-import { GOALS, ENDINGS, goalSteps, goalLine, tipText, endingText, won, gaveAway, lesson } from './goals.js';
+import { GOALS, ENDINGS, goalSteps, goalLine, whose, tipText, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG, MEALS, wakeTime } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
@@ -64,7 +64,9 @@ export const steady = (was, now, urgent) => { const ids = [...was.filter(id => n
 function bagList(G, next, leaving) {
   const S = G.S, me = S.me, use = b => b.k === 'food' ? 'Eat' : b.k === 'outfit' ? 'Wear' : '';
   const items = me.bag.map((b, i) => `<li${i === next ? ' class="next"' : ''}>${use(b) && !me.busy && !me.asleep ? `<button type="button" data-do="use" data-arg="${i}"><em>${use(b)}</em> ${esc(b.n)}</button>` : `<span>${esc(b.n)}</span>`}${b.k === 'letter' || b.k === 'idcard' ? '' : `<button type="button" class="x${b === leaving ? ' sure' : ''}" data-do="drop" data-arg="${i}" aria-label="Leave ${esc(b.n)} behind${b === leaving ? '? Press again to do it' : ''}">${b === leaving ? 'Leave it behind?' : '×'}</button>`}</li>`).join('');
-  return `<h3>Wearing: ${esc(OUTFITS[me.out].n.toLowerCase())}${me.hat ? ', sunhat and dark glasses' : ''}</h3>${items ? `<ul class="bag">${items}</ul>` : ''}<h3>${full(S) ? 'Your bag’s full' : me.bag.length ? `${me.bag.length} of ${BAG} in your bag` : 'There’s nothing in your bag'}</h3>`;
+  // What you came for is on you, not in the bag: it takes up no room, and you can't leave it behind.
+  const g = S.goal, shots = g.id === 'log' ? Object.values(g.shots).filter(Boolean).length : 0, kept = shots ? `<li><button type="button" data-do="why">Photographs: ${shots} of 3</button></li>` : '';
+  return `<h3>Wearing: ${esc(OUTFITS[me.out].n.toLowerCase())}${me.hat ? ', sunhat and dark glasses' : ''}${g.id === 'ring' && g.done ? ', and your grandmother’s ring' : ''}</h3>${kept || items ? `<ul class="bag">${kept}${items}</ul>` : ''}<h3>${full(S) ? 'Your bag’s full' : me.bag.length ? `${me.bag.length} of ${BAG} in your bag` : kept ? 'Nothing else in your bag' : 'There’s nothing in your bag'}</h3>`;
 }
 
 // How likely something is to come off, in a word.
@@ -160,7 +162,7 @@ function todayTab(G) {
 }
 function whyTab(G) {
   const S = G.S, g = GOALS[S.goal.id];
-  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues ? `<h3>${S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered'}</h3>${S.goal.clues.map(c => `<p class="clue">${esc(c)}</p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : s.gone ? 'gone' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off the ship on the last day</h3><ul class="dots"><li>The gangway opens in the Lobby at half past eight. The bosun checks cards against faces.</li><li>A card of your own, a borrowed one, or a friend’s arm will get you past him.</li><li>So might leaving with the luggage, or as one of the crew.</li><li>Crew search every room from one o’clock, and she sails again at four.</li></ul>`;
+  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues && S.goal.done ? `<p class="clue">${esc(S.goal.id === 'letter' ? `Birdie is ${whose(G)}` : `It was ${whose(G)}`)}.</p>` : S.goal.clues ? `<h3>${S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered'}</h3>${S.goal.clues.map(c => `<p class="clue">${esc(c)}</p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : s.gone ? 'gone' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off the ship on the last day</h3><ul class="dots"><li>The gangway opens in the Lobby at half past eight. The bosun checks cards against faces.</li><li>A card of your own, a borrowed one, or a friend’s arm will get you past him.</li><li>So might leaving with the luggage, or as one of the crew.</li><li>Crew search every room from one o’clock, and she sails again at four.</li></ul>`;
 }
 function countTab(G) {
   const S = G.S, lv = level(S), byDay = {};

@@ -19,6 +19,8 @@ export const meal = h => MEALS.find(([, a, b]) => h >= a && h < b)?.[0] ?? null;
 const once = (S, k) => S.used[k] === undefined;
 const mark = (S, k) => { S.used[k] = S.t; };
 const asPax = S => OUTFITS[S.me.out].k === 'pax';
+// You've done what you came for. The good news goes first, before anything it adds to the ledger, and there's a banner.
+const got = (G, text) => { G.S.goal.done = true; emit(G, 'goal', {}); emit(G, 'say', { text, tone: 'good', loud: 1 }); };
 // Everybody watching sees you do it. k is what it was, for when they come and ask.
 const nosy = (G, n, why, k = 'took') => { for (const id of watchers(G)) { const q = G.S.npc[id]; if (!q.ally && q.warm < 60) { const more = n * (.5 + G.P[id].nosy * .6); q.sus = Math.min(100, q.sus + more); saw(G, id, k, more); if (n > 25 && G.P[id].crew) q.cool = 0; } } if (why && watchers(G).length) say(G, why, 'warn'); };
 const crewIn = (G, room) => inside(G, room).filter(id => G.P[id].crew && awake(G.S, G.S.npc[id]));
@@ -125,7 +127,7 @@ export const ACTS = {
 
   // Why you're here
   shoot: { label: G => `Photograph ${SHOTS[G.S.me.room].n}`, sub: G => crewIn(G, G.S.me.room).length ? 'With someone in the room' : 'Nobody’s in here', mins: 4, when: (G, r) => G.S.goal.id === 'log' && r && SHOTS[r.id] && !G.S.goal.shots[r.id],
-    done(G) { const S = G.S, g = S.goal; if (crewIn(G, S.me.room).length && !(S.dark > S.t)) { nosy(G, 80, 'The shutter sounds like a door slamming.', 'camera'); } g.shots[S.me.room] = 1; const left = Object.values(g.shots).filter(x => !x).length; if (!left) { g.done = true; emit(G, 'goal', {}); } say(G, left ? `Got it. ${left === 2 ? 'Two' : 'One'} to go.` : 'That’s all three. Now get off the ship with them.', 'good'); } },
+    done(G) { const S = G.S, g = S.goal; g.shots[S.me.room] = 1; const left = Object.values(g.shots).filter(x => !x).length; if (left) say(G, `Got it. ${left === 2 ? 'Two' : 'One'} to go.`, 'good'); else got(G, 'Got it. That’s all three.'); if (crewIn(G, S.me.room).length && !(S.dark > S.t)) nosy(G, 80, 'The shutter sounds like a door slamming.', 'camera'); } },
 
   // Getting off
   desk: { label: () => 'Tell the desk you’ve lost your key card', sub: G => `${G.P[deskAt(G)]?.n} is on`, mins: 1, when: (G, r) => r?.id === 'lobby' && deskAt(G) && !G.S.id && asPax(G.S) && !(G.S.used.desk > G.S.t - 40), done(G) { const id = deskAt(G); mark(G.S, 'desk'); if (id) G.scene = deskScene(G, id); } },
@@ -188,14 +190,14 @@ function searchCabin(G, r) {
   const S = G.S, who = S.cabins[r.num].party || [], g = S.goal; S.cabins[r.num].searched = 1;      // what isn't here today won't be here tomorrow
   if (!who.length) { say(G, r.num === 306 ? 'Everything’s in its place. The bed’s made. There’s one chair, facing the door.' : 'Nothing but a Bible and a sewing kit.'); return; }
   for (const id of who) { const k = S.npc[id].know; k.name = 1; k.cabin = 1; k.home = 1; k.job = 1; }
-  evidence(G, 2, `Cabin ${r.num}: “someone’s been through my things”.`);
+  const been = () => evidence(G, 2, `Cabin ${r.num}: “someone’s been through my things”.`);
   if (g.id === 'ring' && !g.done && who.includes(g.who)) {
     const worn = today(S).formal && hour(S) > 17.5 && !who.some(id => S.npc[id].room === r.id);
     g.found = 1;
-    if (worn) { say(G, 'A ring box, open, empty. They’re wearing it. It’s formal night.', 'warn'); delete S.used['ransack' + r.num]; delete S.cabins[r.num].searched; return; }
-    g.done = true; evidence(G, 9, `Cabin ${r.num}: a ring missing. The owner’s vague about where they got it.`); emit(G, 'goal', {});
-    say(G, 'It’s in a sock, in a shoe, in a bag. Garnet, three small pearls, one gone. It’s hers.', 'good'); return;
+    if (worn) { been(); say(G, 'A ring box, open, empty. They’re wearing it. It’s formal night.', 'warn'); delete S.used['ransack' + r.num]; delete S.cabins[r.num].searched; return; }
+    got(G, 'It’s in a sock, in a shoe, in a bag. Garnet, three small pearls, one gone. It’s hers.'); been(); evidence(G, 9, `Cabin ${r.num}: a ring missing. The owner’s vague about where they got it.`); return;
   }
+  been();
   const names = who.map(id => G.P[id].n).join(' and ');
   if (chance(S, .4) && S.me.bag.length < BAG) { put(G, { k: 'food', n: 'A box of chocolates', v: 20 }); say(G, `${names}. Home town, family photographs, and a box of chocolates, which you take.`); } else say(G, `${names}. You know where they’re from now, and what they do, and that they fold their socks.`);
 }

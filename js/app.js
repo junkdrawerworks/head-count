@@ -1,7 +1,7 @@
 // Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
 import { ROOMS, floorY } from './ship.js';
 import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, level, tag as called, awake } from './world.js';
-import { won } from './goals.js';
+import { won, GOT } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
 import { guide, there, tour } from './guide.js';
@@ -24,7 +24,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false;
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false;
 
 setSound(prefs.sound);
 
@@ -68,7 +68,7 @@ function frameTitle() {
 
 function begin(S) {
   shut(); away = false; canvas.classList.remove('wait');
-  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; unread = 0; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0;
+  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; unread = 0; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; glad = false;
   $('feed').innerHTML = ''; panel.scrollTop = 0; $('app').classList.remove('asking');
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
@@ -97,19 +97,22 @@ const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9
 const once = (k, text, tone) => { if (prefs.seen[k]) return; prefs.seen[k] = 1; keep(); feedLine(text, tone, 0, true); };
 function banner(t, sub) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 4200); }
 const HEAR = { hid: 'hide', ate: 'eat', washed: 'water', changed: 'cloth', horn: 'horn', bells: 'bells', dark: 'dark', purr: 'purr', goal: 'goal', ally: 'good', id: 'good' };
+const NIGHTS = ['', 'One night', 'Two nights', 'Three nights', 'Four nights', 'Five nights', 'Six nights'];
 function happened() {
-  const S = G.S;
-  for (const e of G.out.splice(0)) {
+  const S = G.S, all = G.out.splice(0), tune = all.some(e => e.type === 'goal'), hear = k => { if (!tune || k === 'goal') play(k); };      // nothing plays over the tune you've waited for
+  for (const e of all) {
     if (view !== 'game') continue;
-    if (e.type === 'say') { feedLine(e.text, e.tone); if (e.tone === 'warn' || e.tone === 'bad') { waiting = 0; if (speed > 1) speed = 1; play(e.tone); } else if (e.tone === 'good') play('good'); }
-    else if (e.type === 'count') { play('click'); if (e.text) feedLine(e.text, '', e.n); if (!S.audit) once('count', 'Mr. Finch, the purser, writes down anything that doesn’t add up. At 100% he searches the ship.'); }
+    if (e.type === 'say') { feedLine(e.text, e.tone, 0, e.loud); if (e.tone === 'warn' || e.tone === 'bad') { waiting = 0; if (speed > 1) speed = 1; hear(e.tone); } else if (e.tone === 'good') hear('good'); }
+    else if (e.type === 'count') { hear('click'); if (e.text) feedLine(e.text, '', e.n); if (!S.audit) once('count', 'Mr. Finch, the purser, writes down anything that doesn’t add up. At 100% he searches the ship.'); }
     else if (e.type === 'bells') waiting = 0;
+    else if (e.type === 'goal') { waiting = 0; speed = 1; glad = true; }
     else if (e.type === 'tip' || e.type === 'ally') unread = 1;
-    else if (e.type === 'newday') { delete S.tour; const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'); }
+    else if (e.type === 'newday') { delete S.tour; const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : `${d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'}. ${NIGHTS[S.days.length - 1 - e.D]} to go`); }
     else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; }
     else if (e.type === 'over') record();
-    if (HEAR[e.type]) play(HEAR[e.type]);
+    if (HEAR[e.type]) hear(HEAR[e.type]);
   }
+  if (glad && !G.scene && !S.over && view === 'game') { glad = false; banner(...GOT[S.goal.id]); }      // if somebody's talking, once they've finished
 }
 // The voyage is over: the postcard is yours and there's nothing to carry on with, from this moment. The page about it
 // waits a breath.
@@ -196,9 +199,9 @@ function frame(now) {
     const c = S.npc.coral; piano(dt, c.pose === 'piano' && !c.wp.length && m.room === 'obs' && !paused && !sheet.open);
   }
 }
-// An arrow at the edge of the picture when the place the box names is out of sight. It keeps off the captions.
+// An arrow at the edge of the picture when the place the box names is out of sight. It keeps off the captions, and waits for a banner.
 function point() {
-  const p = $('point'), s = view === 'game' && !G.S.over && V.hint, off = s && s.do && !there(G, s) && ROOMS[s.room]; if (!off) { p.hidden = true; return; }
+  const p = $('point'), s = view === 'game' && !G.S.over && $('banner').hidden && V.hint, off = s && s.do && !there(G, s) && ROOMS[s.room]; if (!off) { p.hidden = true; return; }
   const [x, y] = V.toScreen(off.cx, floorY(off.d) - 34), out = x < 0 || y < 0 || x > V.w || y > V.h; p.hidden = !out; if (!out) return;
   const px = Math.max(26, Math.min(V.w - 26, x)), py = Math.max(26, Math.min(V.h - 26 - (px < 490 && feedTall ? feedTall + 8 : 0), y)); p.style.transform = `translate(${Math.round(px - 22)}px, ${Math.round(py - 22)}px)`; p.firstElementChild.style.transform = `rotate(${Math.round(Math.atan2(y - py, x - px) * 180 / Math.PI)}deg)`;
 }
