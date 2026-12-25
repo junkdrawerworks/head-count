@@ -140,7 +140,7 @@ const aloud = (k, ...t) => voice.say.set(k, t.filter(Boolean).map(t => t.replace
 function listen(s) {
   const m = G.S.me; if (voice.here) { voice.here = false; aloud('here', panel.querySelector('h2')?.textContent, panel.querySelector('[data-live=seen]')?.textContent); }
   for (const [n, v] of [['Food', m.food], ['Sleep', m.rest], ['Neat', m.neat]]) { if (v < 25 && !voice.low[n]) aloud(n, `${n} is low`); voice.low[n] = v < (voice.low[n] ? 35 : 25); }
-  if (s.do && s.do !== voice.step) { voice.step = s.do; aloud('step', s.do); }
+  if (s.do && s.do !== voice.step) { voice.step = s.do; aloud('step', s.do, G.S.waits && 'The clock starts when you do'); }
   if (!voice.say.size || G.scene || sheet.open || last - voice.at < 3000) return; voice.at = last; text($('aloud'), [...voice.say.values()].join(' ')); voice.say.clear();
 }
 
