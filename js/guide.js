@@ -5,7 +5,7 @@
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
 import { ROOMS, cabinId, route, lengthOf, zoneAt, the, inThe } from './ship.js';
-import { OUTFITS, hour, dayOf, today, docked, level, clock, at5, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace } from './world.js';
+import { OUTFITS, hour, dayOf, today, docked, level, clock, at5, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace, HUNGER } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, pastBosun, OFF, PORTER } from './goals.js';
 import { gangwayScene, canTalk, met, pleased, OPENS, LIKES, FRIEND } from './talk.js';
@@ -355,16 +355,23 @@ function standing(G) {
   if (lastNight(S) && !todo) return `Tomorrow from 8:30, go down the gangway in the Lobby and press “${gate(G, { manned: true, out: paxOut(S) || S.me.out }).t}”.`;
   return `${todo}${S.id ? 'You have a card and a cabin.' : has(S, 'card') ? 'You have a card to show the bosun.' : 'You have a friend to walk you off.'}${todo || !off ? '' : ` All that’s left is staying unnoticed until day ${off}, when you can get off.`}`;
 }
+// The next meal, and when. One that's on now is no use to you until you're hungry, but if that's before it's over, that's when
+// you'll be sent to it, whatever comes after.
+function mealtime(G) {
+  const S = G.S, h = hour(S), on = MEALS.find(m => m[0] === meal(h)), want = S.t + (S.me.food - 60) / HUNGER * 60, [name, t] = nextMeal(S);
+  if (on && want > S.t && want + walk(G, 'lido') * 1.2 < S.t + (on[2] - h) * 60 && !wary(G, 'lido') && table(G)) return [want, `about ${clock(Math.ceil(want / 5) * 5)}, when you’ll want ${on[0]}`];
+  return [t, `${name} at ${clock(t)}`];
+}
 // What's coming next: when, in a few words, and anything there is to say about it. by is when you'd have to be up for it.
 function next(G) {
-  const S = G.S, h = hour(S), f = S.flags, [name, t] = nextMeal(S), out = [];
+  const S = G.S, h = hour(S), f = S.flags, [t, meals] = mealtime(G), out = [];
   if (today(S).last && h < OFF.gangway[0]) return { by: S.t, till: 'the gangway opens at 8:30', why: standing(G) };
   if (S.goal.id === 'log' && !S.goal.done) out.push(...shots(G).filter(s => s.later));
   if (!S.id && f.nohome && f.wired && !f.wire && !f.joined && (f.burnt || 0) < 2 && !(S.used.desk > S.t) && h < 18.2 && !today(S).last) out.push({ later: Math.floor(S.t / DAY) * DAY + (h < 13 ? 785 : 1095), why: `Bea has the front desk from about ${h < 13 ? '13:05' : '18:15'}. Tell her you’re ${S.noshow.n} and you’ve lost your card.` });
   const own = out.sort((a, b) => a.later - b.later)[0], first = own && own.later < t, asks = !today(S).last && (finding(S) || company(G)), some = asks && gathers(G);
   if (S.dark > S.t && asks) return { by: own?.later, till: 'the lights come back on', why: 'It’s too dark to talk to anybody.' };
   if (some && some.t < (first ? own.later : t)) return { by: own?.later, till: `about ${at5(some.t)}, when there’ll be people ${inThe(some.room)}`, why: standing(G) };
-  return { by: own?.later, till: first ? `about ${at5(own.later)}` : `${name} at ${clock(t)}`, why: own?.why || standing(G) };
+  return { by: own?.later, till: first ? `about ${at5(own.later)}` : meals, why: own?.why || standing(G) };
 }
 // Waiting, somewhere it does you no harm: not where only the crew go, and with no card, not where there's anybody to see you.
 // Once you've done what you came for and she's in port, near the Lobby, so that you can still walk off.

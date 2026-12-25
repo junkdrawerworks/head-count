@@ -483,6 +483,8 @@ export function stopBusy(G, refused) {
 }
 // Where you get dirty just by being there.
 export const GRIMY = ['engine', 'boat', 'bag'];
+// What an hour on your feet takes off the Food bar.
+export const HUNGER = 4.1;
 function needs(G, dt) {
   const S = G.S, me = S.me, h = dt / 60;
   if (me.asleep) {
@@ -491,7 +493,7 @@ function needs(G, dt) {
     if (S.t >= me.asleep.until || (me.rest >= 100 && !me.asleep.lie)) wake(G, me.rest > 85 ? 'You wake up properly rested.' : 'You wake up.');
     else if (me.food < 6) wake(G, 'You wake up hungry.');
   } else {
-    me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(me.busy?.asked ? Math.min(me.food, .1) : 0, me.food - 4.1 * h);      // nobody starves with their dinner in front of them
+    me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(me.busy?.asked ? Math.min(me.food, .1) : 0, me.food - HUNGER * h);      // nobody starves with their dinner in front of them
     const was = me.neat, grimy = GRIMY.includes(me.room); me.neat = Math.max(0, was - 1.7 * h * (grimy ? 3 : 1));
     if (grimy && was >= 45 && me.neat < 45 && !S.flags.grimy) { S.flags.grimy = 1; say(G, 'It’s grimy in here. You get scruffy three times as fast.'); }
     if (me[S.flags.fell] > 60) delete S.flags.fell;      // you're over it
