@@ -904,7 +904,27 @@ test('you hear that the missing passenger is coming in time to do something abou
   assert.deepEqual(run((J - 1) * 1440 + 500), []); S.id = { n, cabin }; assert.deepEqual(run((J - 1) * 1440 + 700), [`A telegram for the front desk: ${n} is joining at ${port} tomorrow afternoon. Your card is no good after that.`]);
   assert.deepEqual(run(J * 1440 + 500), [`A telegram for the front desk: ${n} is joining here this afternoon. Your card is no good after that.`]);
   // Without the card, it only means something if you've heard the name; and then nobody tells you to use it.
-  for (const known of [0, 1]) { const G = fresh({ seed: S.seed, voyage: 'cruise' }), Q = G.S, said = []; skip(G, (J - 1) * 1440 + 500); Q.flags.noshow = known; while (Q.t < (J - 1) * 1440 + 640) { Object.assign(Q.me, { food: 90, rest: 90, hidden: true }); tick(G, 1); said.push(...G.out.splice(0).filter(e => e.text?.includes(n)).map(e => e.text)); G.scene = null; } assert.deepEqual(said, known ? [`${n} is joining the ship at ${port} tomorrow afternoon.`] : []); assert.equal(!!Q.flags.wire, !!known); }
+  for (const known of [0, 1]) { const G = fresh({ seed: S.seed, voyage: 'cruise' }), Q = G.S, said = []; skip(G, (J - 1) * 1440 + 500); Q.flags.noshow = known; while (Q.t < (J - 1) * 1440 + 640) { Object.assign(Q.me, { food: 90, rest: 90, hidden: true }); tick(G, 1); said.push(...G.out.splice(0).filter(e => e.text?.includes(n)).map(e => e.text)); G.scene = null; } assert.deepEqual(said, known ? [`${n} is joining the ship at ${port} tomorrow afternoon, so don’t use that name.`] : []); assert.equal(!!Q.flags.wire, !!known); }
+});
+
+test('the box promises a name for a card only if they aren’t on their way, and says so once when they are', () => {
+  const G0 = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(seed => fresh({ seed, voyage: 'cruise' })).find(G => G.S.noshow.joins > 1), J = G0.S.noshow.joins, { n } = G0.S.noshow, port = G0.S.days[J].port, NO = new RegExp(`${n}’s name is no good now`); skip(G0, (J - 1) * 1440 + 560); const kept = JSON.stringify(G0.S);
+  const at = (o = {}, f) => { const G = restore(JSON.parse(kept)), S = G.S; Object.assign(S.flags, { passkey: 1, trunk: 4 }); Object.assign(S.me, { food: 90, rest: 90, neat: 90, bag: [], ...o }); f?.(G); return G; }, tell = (t, G = at()) => { put(G, 'radio'); G.S.t = t; for (const n of Object.values(G.S.npc)) if (n.room === 'radio') n.room = 'sun'; G.out.length = 0; ACTS.wire.done(G); return G; }, said = G => G.out.find(e => /MISSED BOAT/.test(e.text)).text;
+  // The promise has an if in it.
+  { const G = at(); G.S.t = 1440 + 660; for (const n of Object.values(G.S.npc)) { if (n.room === 'radio') n.room = 'sun'; if (!n.warm) n.know.home = 1; } put(G, 'library'); let s; for (let i = 0; i < 40 && !(s?.act === 'wire'); i++) { G.S.t += 15; G.hint = null; s = guide(G); } assert.equal(s.act, 'wire', s.do); assert.equal(s.why, 'Somebody booked a cabin and never came. If they aren’t on their way, their name could get you a card and a bed.'); }
+  // The telegram says what it means for you, and when.
+  for (const [t, when] of [[(J - 1) * 1440 + 700, 'tomorrow'], [J * 1440 + 500, 'today'], [(J - 2) * 1440 + 700, `on day ${J + 1}`]]) assert.ok(said(tell(t)).endsWith(` So don’t use ${n}’s name. They come aboard at ${port} ${when}.`), said(tell(t)));
+  { const G = at(); G.S.id = { n, cabin: G.S.noshow.cabin }; assert.ok(said(tell((J - 1) * 1440 + 700, G)).endsWith(` They come aboard at ${port} tomorrow, and your card is no good after that.`)); }
+  // Then the next thing the box says to do carries it, for as long as that's the next thing, and nothing after that does.
+  for (const [o, id] of [[{}, 'meet'], [{ food: 50 }, 'eat'], [{ neat: 40 }, 'neat']]) {
+    const G = tell((J - 1) * 1440 + 740, at(o)), S = G.S, first = guide(G); assert.equal(first.id, id, first.do); assert.match(first.why, NO); assert.match(first.why, /friend/); assert.match(first.why, /walk you off/); assert.equal(first.why.match(/A friend can walk you off/g)?.length ?? 1, 1);
+    for (let i = 0; i < 5; i++) { S.t += 1; assert.match(guide(G).why, NO, 'gone before you could read it'); }
+    if (first.room) { put(G, first.room); const s = guide(G); assert.equal(s.id, id); assert.match(s.why, NO, 'gone when you got there'); }
+    const n = S.npc[guide(G).who]; if (n) { n.spoke = S.t; n.know.home = 1; } Object.assign(S.me, { food: 90, neat: 90 }); G.hint = null; let seen = 0; for (let i = 0; i < 30; i++) { S.t += 3; if (i % 4 === 3) G.hint = null; if (NO.test(guide(G).why)) seen++; } assert.equal(seen, 0, 'it said it again');
+  }
+  // Something that can't wait goes first. And it's no news to somebody with a card or a friend.
+  { const G = tell((J - 1) * 1440 + 740, at({ food: 5 })); assert.ok(guide(G).hot); assert.doesNotMatch(guide(G).why, NO); G.S.me.food = 90; G.hint = null; assert.match(guide(G).why, NO); }
+  for (const f of [G => { G.S.id = { n, cabin: G.S.noshow.cabin }; }, G => { G.S.npc[pal(G)].ally = 1; }, G => give(G, { k: 'card', n: 'Somebody’s key card', cabin: 301 })]) { const G = tell((J - 1) * 1440 + 740, at({}, f)); assert.doesNotMatch(guide(G).why, NO); }
 });
 
 test('starving, with nothing on, the box finds the nearest tray and names a button that’s there', () => {

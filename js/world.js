@@ -527,8 +527,10 @@ function theySay(told) {
 // Whoever never boarded is on their way after all. You're told if you're using their name, or if you know it.
 function joining(G, when) {
   const S = G.S, { n } = S.noshow; if (!S.id && !S.flags.noshow) return;
-  S.flags.wire = 1; say(G, S.id ? `A telegram for the front desk: ${n} is joining ${when(S)}. Your card is no good after that.` : `${n} is joining the ship ${when(S)}.`, S.id ? 'warn' : '');
+  S.flags.wire ||= S.t; say(G, S.id ? `A telegram for the front desk: ${n} is joining ${when(S)}. Your card is no good after that.` : `${n} is joining the ship ${when(S)}, so don’t use that name.`, S.id ? 'warn' : '');
 }
+// Where they come aboard, and when, for a line that isn't in the ship's own words.
+export const comesAboard = S => { const J = S.noshow.joins, d = J - Math.floor(S.t / DAY); return `at ${S.days[J].port} ${d < 1 ? 'today' : d < 2 ? 'tomorrow' : `on day ${J + 1}`}`; };
 
 // ---------- the ship's clock ----------
 const DUE = {

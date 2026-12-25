@@ -338,7 +338,7 @@ function goal(G) {
 function papers(G) {
   const S = G.S, h = hour(S), N = S.noshow, f = S.flags;
   if (S.id || f.joined || f.wire || (f.burnt || 0) > 1 || S.used.desk > S.t || h < 7 || h >= 22) return null;
-  if (!f.noshow) return empty(G, 'radio') ? at(G, 'radio', 'wire', { why: 'Somebody booked a cabin and never came. With their name you could have a card and a bed.' }) : null;
+  if (!f.noshow) return empty(G, 'radio') ? at(G, 'radio', 'wire', { why: 'Somebody booked a cabin and never came. If they aren’t on their way, their name could get you a card and a bed.' }) : null;
   if (!f.wired) { const s = empty(G, 'radio') && at(G, 'radio', 'wire', { why: `${N.n} booked a cabin and never came. Make sure they aren’t on their way before you use their name.` }); if (s) return s; }
   if (!f.nohome) return at(G, 'medical', 'look', { then: 'There are files.', why: `The desk will ask where ${N.n} is from. Guess wrong and you’re reported.` });
   if (!f.wired) return null;
@@ -482,11 +482,19 @@ function stands(G, s) {
   if (s.who) return S.npc[s.who].room === s.room && up(G, s.who) && !(s.id === 'friend' && chatted(G, s.who));      // you may have met them on the way
   return !s.some || inside(G, s.room).some(id => unmet(G, id)) || due(G, s.room).length > 0;
 }
+// The box may have sent you after somebody's name for a card. When you hear that they're on their way after all, the next thing it
+// tells you says so, and what to try instead: that one step, until it's done, and no other. Not if you've a card or a friend already.
+function missed(G, s) {
+  const S = G.S, at = S.flags.wire, c = G.missed; if (!(S.t < at + 120) || s.hot || s.id === 'still' || pastBosun(G)) return s;
+  if (c?.at === at) { if (c.id !== s.id || c.act !== s.act || c.who && c.who !== s.who) { c.id = null; return s; } c.who = s.who; } else G.missed = { at, id: s.id, act: s.act, who: s.who };
+  const n = S.noshow.n, off = 'A friend can walk you off.';
+  return { ...s, why: s.id === 'meet' ? `${n}’s name is no good now, so you’ll need a friend instead. ${off}` : s.id === 'friend' ? `${n}’s name is no good now, so you’ll need a friend instead. ${s.why.includes(off) ? off : s.why}` : `${s.why} Then find a friend to walk you off: ${n}’s name is no good now.`.trim() };
+}
 // Keeps to one step while you're on your way to it, so the box doesn't change its mind under you: until you're there, or
 // it's no good any more, or something that can't wait comes up, or it's been the best part of half an hour. A step
 // worded for being there already (“Press…”, “Tap…”) goes as soon as you leave.
 export function guide(G) {
-  const S = G.S, me = S.me, first = plan(G) || { id: 'idle', ...wait('Keep out of the way.', standing(G)) }, now = outside(G, first) || first, was = G.hint?.s, urgent = s => s.hot && s.id !== 'stared';
+  const S = G.S, me = S.me, first = plan(G) || { id: 'idle', ...wait('Keep out of the way.', standing(G)) }, now = missed(G, outside(G, first) || first), was = G.hint?.s, urgent = s => s.hot && s.id !== 'stared';
   if (was?.room && !G.hint.there && S.t >= G.hint.t && S.t < G.hint.t + 25 && me.room !== was.room && me.at !== was.room && now.room !== me.room) {
     const same = now.id === was.id && now.act === was.act && now.id !== 'report', walking = me.goal === was.room && !urgent(was) && !urgent(now);
     if ((same || walking) && stands(G, was)) return was;
