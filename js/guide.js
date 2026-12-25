@@ -460,10 +460,14 @@ function ashore(G, w) {
   const o = onArrival(G, lunch ? undefined : w.id); if (!o.open && !lunch && !pax(S)) return toShow(G);
   return o.open || !lunch && (o.p >= .5 || h >= LUNCH) ? down(G, o) : { slack: 1, ...waitHidden(G, lunch ? NOBODY : nothing(G)) };
 }
-// It was no good after all, or it's too late for it: for an hour and a half the box says so, before what to do instead.
+// It was no good after all, or it's too late for it: for an hour and a half the box says so, before what to do instead. The front
+// desk and Mr. Santos are there till she sails, so with those it's only that it's no good counting on them. And if whatever's
+// best is Mr. Santos after all, because you've run into him, there's nothing to say.
 function lapsed(G, s) {
-  const S = G.S; if (!S.aim || aimed(G)) { G.lapsed = null; return s; }
-  G.lapsed ||= { t: S.t }; return S.t > G.lapsed.t + 90 || S.t < G.lapsed.t || s.hot || s.id === 'still' ? s : { ...s, why: `${S.aim === 'borrowed' && S.id ? 'You’ve a card of your own now, so there’s no need to borrow one.' : S.aim === 'trunk' && packing(S) ? 'They’re looking for you now, and a trunk would be an even chance, so it’s back to whatever’s best.' : `${CHOSEN[S.aim]} won’t work now, so it’s back to whatever’s best.`} ${s.why}`.trim() };
+  const S = G.S, aim = S.aim; if (!aim || aimed(G)) { G.lapsed = null; return s; }
+  G.lapsed ||= { t: S.t }; if (S.t > G.lapsed.t + 90 || S.t < G.lapsed.t || s.hot || s.id === 'still' || !CHOSEN[aim] || aim === 'job' && s.act === 'signon') return s;
+  const best = 'so it’s back to whatever’s best.', row = waysOff(G).find(w => w.id === aim), could = row && !row.gone && (aim === 'job' || ['card', 'borrowed'].includes(aim) && !(S.used.desk > S.t) && !(aim === 'card' && S.flags.wire));
+  return { ...s, why: `${aim === 'borrowed' && S.id ? 'You’ve a card of your own now, so there’s no need to borrow one.' : aim === 'trunk' && packing(S) ? `They’re looking for you now, and a trunk would be an even chance, ${best}` : could ? `You’re running out of time for ${low(CHOSEN[aim])}, ${best}` : `${CHOSEN[aim]} won’t work now, ${best}`} ${s.why}`.trim() };
 }
 const CHOSEN = { card: 'A card of your own', family: 'A friend’s arm', borrowed: 'A borrowed card', trunk: 'Going with the luggage', porter: 'Carrying the bags', lunch: 'The bosun’s lunch', job: 'Signing on' };
 
@@ -530,10 +534,10 @@ function plan(G) {
   if (w && t && (h >= 21 || h < 6)) return step('trunk', t);
   const bridge = S.goal.id === 'log' && !S.goal.shots.bridge && !(day.last && h > 5.8), dark = h >= 22.5 || h < 6.5, soon = bridge && h >= 3.5 && h < 5.9;
   if (S.goal.id === 'log' && g && (dark || h >= 20) && me.rest >= 28) return step('goal', g);
-  if (dark || bridge && h >= 20.5 || bags) {
+  if (dark || bridge && h >= 20.5 || bags && h >= 21) {
     const rest = bridge && (h > 12 || h < 4.75) ? 'Old Pell shuts his eyes on the Bridge just after five. Be up by 4:45.' : bags, night = s => step('night', rest && s.why.includes(rest) ? { ...s, till: S.t + ((rest === bags ? 31.5 : 28.75) - h) % 24 * 60 } : s);      // and at 4:45 it stops saying so, even if you're still on the way there
     if (me.rest < 80 && !soon && !oversleeps() && (s = bed(G, rest))) return night(s);
-    const home = me.room && (S.id && ROOMS[me.room].num === S.id.cabin || S.sofa && ROOMS[me.room].num === S.sofa.cabin), why = soon && rest || (day.last || lastNight(S) && h < 4 ? 'The gangway opens at 8:30, in the Lobby.' : 'Hardly anybody’s up before breakfast, at 7:00. You’d stand out.');
+    const home = me.room && (S.id && ROOMS[me.room].num === S.id.cabin || S.sofa && ROOMS[me.room].num === S.sofa.cabin), why = soon && rest || (bags ? aiming(G, w) : day.last || lastNight(S) && h < 4 ? 'The gangway opens at 8:30, in the Lobby.' : 'Hardly anybody’s up before breakfast, at 7:00. You’d stand out.');
     if (dark) return night(me.hidden || home ? wait(home ? 'Stay in the cabin.' : 'Stay hidden.', why) : hideSpot(G, { why }) || wait('Keep out of the way.', why));
   }
   // Once you've collapsed, whatever ran out comes before a wash until there's enough of it, and it says why.
