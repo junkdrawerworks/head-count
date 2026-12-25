@@ -116,7 +116,7 @@ function finish() {
 // Something that comes up by itself can land under a thumb that was on its way to something else. So for a moment it takes
 // no taps and no number keys, and its buttons fade in over that moment. early is a finger that was already down.
 const hush = () => { quiet = performance.now() + 450; early = held; }, hushed = () => early || performance.now() < quiet;
-function show(name, html, itself) { if (itself) hush(); else quiet = early = 0; open = name; sheet.className = 'sheet' + (itself ? ' fresh' : ''); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
+function show(name, html, itself) { if (itself) hush(); else quiet = early = 0; open = name; sheet.className = 'sheet' + (itself ? ' fresh' : ''); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); if (!keys) sheet.focus({ preventScroll: true }); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
 // Closes it because something else is happening, so nothing follows from its being closed.
 function shut() { open = null; if (sheet.open) sheet.close(); }
 sheet.addEventListener('cancel', e => { if (hushed()) e.preventDefault(); });

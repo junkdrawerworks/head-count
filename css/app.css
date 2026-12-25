@@ -117,7 +117,7 @@ canvas.drag { cursor: grabbing; }
 .dock i { position: absolute; margin: -2px 0 0 5px; width: 9px; height: 9px; border-radius: 50%; background: #ff7a5e; }
 
 /* ---- somebody's talking to you ---- */
-.panel:focus { outline: 0; }
+:is(.panel, .sheet):focus { outline: 0; }
 .panel.scene { --under: var(--card); background: var(--card); }
 .panel.tense { --under: #fbeae4; background: #fbeae4; }
 .who { display: flex; align-items: center; gap: 11px; }
@@ -147,7 +147,7 @@ canvas.drag { cursor: grabbing; }
 .sheet::backdrop { background: rgba(30, 14, 40, .62); }
 .sheet > header { display: flex; align-items: center; gap: 12px; padding: 14px 12px 10px 18px; } .sheet > header h2 { flex: 1; font-size: 25px; }
 @media (max-width: 380px) { .sheet > header h2 { font-size: 22px; } }
-.close { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #e0d4e8; text-align: center; font-size: 21px; line-height: 44px; }
+.close { flex: none; margin: -2px -6px -2px 0; width: 44px; height: 44px; border-radius: 50%; background: #e0d4e8; text-align: center; font-size: 21px; line-height: 44px; }
 .body { overflow: hidden auto; padding: 0 18px 20px; overscroll-behavior: contain; }
 .sheet > footer { padding: 12px 18px 16px; border-top: 1.5px solid var(--line); }
 .over { margin-bottom: 9px; font-weight: 600; line-height: 1.3; text-align: center; } .over:empty { margin: 0; }
