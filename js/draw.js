@@ -23,7 +23,7 @@ export function makeView(canvas) {
   const stars = Array.from({ length: 90 }, (_, i) => [(i * 7919 % 1000) / 1000, (i * 104729 % 1000) / 1000 * .62, .5 + (i * 31 % 10) / 10]);
   const clouds = Array.from({ length: 7 }, (_, i) => [(i * 397 % 1000) / 1000, .08 + (i * 211 % 100) / 100 * .3, .7 + (i * 53 % 10) / 14]);
   const LX = 40, LY = -70, LW = 1680, LH = 790;
-  let layerQ = 0;
+  let layerQ = 0, drawn = 0;
 
   V.size = () => { const r = canvas.getBoundingClientRect(); V.dpr = Math.min(2, devicePixelRatio || 1); V.w = r.width; V.h = r.height; canvas.width = Math.round(r.width * V.dpr); canvas.height = Math.round(r.height * V.dpr); V.clamp(); };
   V.fit = () => Math.min(V.w / 1690, V.h / 800);
@@ -84,7 +84,9 @@ export function makeView(canvas) {
   function layer(G) {
     const S = G.S, lh = Math.floor(S.t / 24) * 24 / 60 % 24, [a, b] = skyAt(lh, today(S).rough), sky = mix(a, b, .5), night = 1 - daylight(lh), q = Math.min(V.z * V.dpr, 2.4, 8000 / LW), key = [q.toFixed(2), sky, night.toFixed(2), nailed(S) ? 1 : 0, S.vacant.length].join();
     if (V.key === key || (V.key && V.busy && layerQ)) return;
-    V.key = key; layerQ = q;
+    // When the hours fly past, the light in the windows can be a moment behind: a slow phone stumbles each time she's drawn.
+    if (V.key && V.fast && layerQ === q && performance.now() - drawn < 1500) return;
+    V.key = key; layerQ = q; drawn = performance.now();
     const L = V.layer; L.width = Math.round(LW * q); L.height = Math.round(LH * q);
     const g = L.getContext('2d'); g.scale(q, q); g.translate(-LX, -LY);
     funnel(g); hull(g);

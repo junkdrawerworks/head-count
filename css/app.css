@@ -186,7 +186,7 @@ canvas.drag { cursor: grabbing; }
 .title { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: max(26px, 6vh) 22px calc(14px + env(safe-area-inset-bottom)); pointer-events: none; color: var(--cream); }
 .title > * { pointer-events: auto; }
 [data-view=title] .title { display: flex; } [data-view=title] .stage { grid-area: 1 / 1 / -1 / -1; } [data-view=title] :is(.bar, .needs, .aim, .panel, .dock, .feed, .findme, .point) { display: none; }
-[data-view=title] canvas { cursor: default; }
+[data-view=title] canvas { cursor: default; transition: opacity .5s; } [data-view=title] canvas.wait { opacity: 0; transition: none; } [data-view=title] .stage { background: linear-gradient(#636b90 40%, #a3888f 78%, #1c4a63); }
 .name { text-align: center; } .name h1 { font-size: clamp(50px, 15vmin, 116px); letter-spacing: -.01em; text-shadow: 0 .035em 0 var(--ox), 0 .07em 0 var(--ox); }
 .name .tally { display: inline-flex; margin-top: 14px; padding: 7px 8px; gap: 4px; border-radius: 13px; } .name .wheel { width: 34px; height: 50px; font-size: 38px; line-height: 50px; border-radius: 5px; } .name .wheel b { height: 50px; }
 .name p { max-width: 21em; margin: 13px auto 0; text-wrap: balance; font-size: clamp(18px, 2.6vmin, 22px); font-weight: 600; line-height: 1.32; text-shadow: 0 1px 9px rgba(26, 12, 40, .85); }

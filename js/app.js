@@ -52,12 +52,13 @@ function home() {
   shut(); save({ quiet: true });
   view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; away = false; $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
   $('title').innerHTML = titleHTML(voyage());
-  // The ship goes about its evening behind the title.
-  G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }); G.S.me.food = G.S.me.rest = 100;
-  while (G.S.t < 1440 + 1082) { tick(G, 15); G.S.me.food = G.S.me.rest = 100; G.scene = null; }
+  // The ship goes about its evening behind the title. Getting there takes a slow phone a while, so the title comes up first,
+  // on an evening sky, and frame() sails her there a bit at a time.
+  G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }); canvas.classList.add('wait');
   V.demo = true; V.hover = V.sel = null; frameTitle();
   setTimeout(() => { if (five()) play('click'); }, 1100);
 }
+const DUSK = 1440 + 1082;
 function frameTitle() {
   V.size(); const box = $('title').querySelector('.name'), top = box.offsetTop + box.offsetHeight + 12, tall = V.h > V.w * 1.05;
   // The whole ship under the title on a wide screen; on a phone, her bow.
@@ -66,7 +67,7 @@ function frameTitle() {
 }
 
 function begin(S) {
-  shut(); away = false;
+  shut(); away = false; canvas.classList.remove('wait');
   G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; unread = 0; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0;
   $('feed').innerHTML = ''; panel.scrollTop = 0;
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
@@ -172,12 +173,12 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
   if (document.hidden || !G) return;
-  V.dtw = 0;
+  V.dtw = 0; V.fast = false;
   const S = G.S, m = S.me;
-  if (view === 'title') { V.dtw = dt * 1.4; tick(G, V.dtw); m.food = m.rest = 100; m.hidden = true; G.scene = null; if (S.t > 1440 + 1330) S.t = 1440 + 1330; } else {
+  if (view === 'title') { if (S.t < DUSK) { const from = performance.now(); do { tick(G, 15); m.food = m.rest = 100; G.scene = null; } while (S.t < DUSK && performance.now() - from < 24); G.out.length = 0; return; } canvas.classList.remove('wait'); V.dtw = dt * 1.4; tick(G, V.dtw); m.food = m.rest = 100; m.hidden = true; G.scene = null; if (S.t > 1440 + 1330) S.t = 1440 + 1330; } else {
     if (!paused && !sheet.open && !G.scene && !S.over) {
       const rate = m.asleep ? 50 : waiting > 0 ? 40 : m.busy ? Math.max(9, SPEED[speed]) : S.chase ? 1.6 : SPEED[speed], was = S.t;
-      tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw;
+      V.fast = rate > 8; tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw;
       if (S.t - saved > 45) save();
     }
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
