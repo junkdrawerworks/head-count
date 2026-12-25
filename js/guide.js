@@ -448,6 +448,11 @@ function plan(G) {
     const home = me.room && (S.id && ROOMS[me.room].num === S.id.cabin || S.sofa && ROOMS[me.room].num === S.sofa.cabin), why = soon && rest || (day.last || lastNight(S) && h < 4 ? 'The gangway opens at 8:30, in the Lobby.' : 'Hardly anybody’s up before breakfast, at 7:00. You’d stand out.');
     if (dark) return night(me.hidden || home ? wait(home ? 'Stay in the cabin.' : 'Stay hidden.', why) : hideSpot(G, { why }) || wait('Keep out of the way.', why));
   }
+  // Once you've collapsed, whatever ran out comes before a wash until there's enough of it, and it says why.
+  if (S.flags.fell && me[S.flags.fell] <= 60) {
+    const food = S.flags.fell === 'food', why = `You collapsed because ${food ? 'Food' : 'Sleep'} ran out. If it happens again they’ll hand you over.`; s = food ? !wary(G, 'lido') && table(G, why) || eatBag(G, why) : !oversleeps() && bed(G, why);
+    if (s) return step(food ? 'eat' : 'sleep', s.why === why ? s : { ...s, why: `${why} ${s.why}` });
+  }
   if (me.neat < 45 && (s = wash(G))) return step('neat', s);
   if (me.food < 60 && !wary(G, 'lido') && (s = table(G, 'One full meal lasts you most of a day.'))) return step('eat', s);
   if (me.food < 45 && (s = eatBag(G, meal(h) ? 'It’s quicker than going back to the Lido Buffet.' : 'There’s nothing on in the Lido Buffet at the moment.'))) return step('eat', s);

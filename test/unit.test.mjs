@@ -1170,6 +1170,19 @@ test('going under reads right, puts you in the Sick Bay while they ask, and says
   assert.match(howSheet(), /Collapse a second time and they’ll hand you over\./);
 });
 
+test('after you’ve collapsed, whatever ran out comes before a wash until there’s enough of it, and the box says why', () => {
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 730); const kept = JSON.stringify(G0.S);
+  for (const why of ['food', 'rest']) {
+    const G = restore(JSON.parse(kept)), S = G.S, me = S.me, bar = why === 'food' ? 'Food' : 'Sleep', says = `You collapsed because ${bar} ran out. If it happens again they’ll hand you over.`, calm = () => { for (const n of Object.values(S.npc)) Object.assign(n, { sus: 0, mode: null }); }, box = o => { put(G, 'medical'); Object.assign(me, o); calm(); G.hint = null; return guide(G); };
+    put(G, 'gym'); Object.assign(me, { food: 60, rest: 70, neat: 30, [why]: .001 }); calm(); tick(G, .5); let c = G.scene; while (c) c = c.opts[0].f(); G.scene = null; Object.assign(me, { neat: 30, bag: [] });
+    let s = box({}); assert.equal(s.id, why === 'food' ? 'eat' : 'sleep', s.do); assert.ok(s.why.startsWith(says), s.why); assert.equal(s.act, why === 'food' ? 'buffet' : 'sleep');
+    // Lunch over, with something in the bag, it's that. With the waiters checking cards, it still says why first.
+    if (why === 'food') { const t = S.t; S.t = 1440 + 900; give(G, { k: 'food', n: 'Roll', v: 9 }); s = box({}); assert.deepEqual([s.act, s.why], ['eatitem', says]); me.bag = []; assert.equal(box({}).id, 'neat'); S.t = t; S.count = 40; s = box({}); assert.equal(s.act, 'pocket'); assert.equal(s.why, `${says} The waiters are checking the cards of anyone who sits down to eat.`); S.count = 0; }
+    // Once it's over 60 that's done with, and it doesn't come back.
+    assert.ok(box({ [why]: 59 }).why.startsWith(says)); box({ [why]: 61 }); tick(G, .5); s = box({}); assert.equal(s.id, 'neat', s.do); s = box({ [why]: 50 }); assert.ok(!s.why.includes('You collapsed'), s.why); assert.equal(s.id, 'neat');
+  }
+});
+
 test('a room says when it’s crew only, shut, or has a tray outside, before you get there and once you have, and only when it’s so', () => {
   const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 720); const kept = JSON.stringify(G0.S), KIND = { zone: 'Crew only', misfit: 'Wrong uniform' };
   const tile = (G, id) => placesSheet(G).split('<button').find(b => b.includes(`data-arg="${id}"`)).match(/<small>(.*?)<\/small>/)[1], lines = G => [...herePanel(G, {}).matchAll(/<p class="state[^>]*>(.*?)<\/p>/g)].map(m => `|${m[1]}`).join('');
