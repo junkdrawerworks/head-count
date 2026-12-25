@@ -199,7 +199,7 @@ function refresh(force) {
   if (held && !force) return;                                  // don't move a button that's being pressed
   // The people here keep the order they were in when you came in.
   const at = m.room || m.at || ''; if (row.G !== G || row.at !== at) row = { G, at, ids: s.who ? [s.who] : [] }; if (!G.scene) row.ids = steady(row.ids, around(G), id => !!S.npc[id].mode);
-  const html = V.leave ? leavePanel(G) : G.scene ? scenePanel(G) : back ? backPanel(G) : herePanel(G, { counted: !!prefs.seen.count || S.ledger.length, allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '').replace(LIVE, '');
+  const html = V.leave ? leavePanel(G) : G.scene ? scenePanel(G) : back ? backPanel(G) : herePanel(G, { counted: !!prefs.seen.count || S.ledger.length, allFolk, folk: row.ids, leaving: leaving?.it }), sig = html.replace(/--v:\d+/g, '').replace(LIVE, '<$2>');
   if (sig === shown && !force) { const v = html.match(/--v:(\d+)/), i = panel.querySelector('.doing i'); if (v && i) i.style.setProperty('--v', v[1]); inPlace(html); return; }
   shown = sig; const on = document.activeElement, had = panel.contains(on) ? on : null;
   panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
