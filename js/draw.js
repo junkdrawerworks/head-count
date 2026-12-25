@@ -43,7 +43,14 @@ export function makeView(canvas) {
   V.roomAt = (x, y) => { let best = null; for (const r of ROOM_LIST) { const f = floorY(r.d); if (y <= f + 2 && y > f - H + 2 && x >= r.x0 - 1 && x <= r.x1 + 1) best = r; } return best; };
   const footY = a => floorY(a.d) - 1.4 - a.lane * 8;
   V.footY = footY;
-  V.personAt = (G, x, y) => { let best = null, bd = 16; for (const id in G.S.npc) { const n = G.S.npc[id]; if (n.room === 'ashore') continue; const dy = y - (footY(n) - 15), dx = x - n.x, dd = Math.hypot(dx, dy * .62); if (dd < bd) { bd = dd; best = id; } } return best; };
+  // Whoever's nearest a point. meant is who you're most likely after: the one with the ring round them, or somebody coming over.
+  // In a crowd a finger can't be exact, so within 11 pixels of one of them it's them, whoever's beside them, and within 22 if there's
+  // nobody nearer. It's in pixels because your finger stays the size it is when you zoom out. In another room it has to be a near miss.
+  V.personAt = (G, x, y, meant = []) => {
+    const far = (n, k = .62) => Math.hypot(x - n.x, (y - (footY(n) - 15)) * k), { npc } = G.S; let best = null, bd = 16; for (const id in npc) { if (npc[id].room === 'ashore') continue; const dd = far(npc[id]); if (dd < bd) { bd = dd; best = id; } }
+    const id = meant.slice().sort((a, b) => far(npc[a]) - far(npc[b]))[0], r = id && V.roomAt(x, y);
+    if (!id) return best; const next = r && npc[id].room && r.id !== npc[id].room, px = far(npc[id], next ? 1 : .62) * V.z; return px < 11 || px < 22 && !next && !best ? id : best;
+  };
 
   function hull(g) {
     // superstructure

@@ -328,8 +328,10 @@ const fingers = new Map(); let pinch = 0, moved = 0, downAt = 0, from = [0, 0], 
 const spot = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const zoom = (k, px, py) => { const [wx, wy] = V.toWorld(px, py); V.z *= k; V.clamp(); V.x = wx - (px - V.w / 2) / V.z; V.y = wy - (py - V.h / 2) / V.z; V.clamp(); V.busy = true; clearTimeout(zoom.t); zoom.t = setTimeout(() => { V.busy = false; }, 180); };
 canvas.addEventListener('pointerdown', e => { if (view !== 'game' || (e.pointerType === 'mouse' && e.button)) return; canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, spot(e)); clearTimeout(hold.t); if (fingers.size === 1) { moved = 0; downAt = performance.now(); from = spot(e); holding = false; if (e.pointerType !== 'mouse') hold.t = setTimeout(hold, 450); } else { moved = 99; pinch = 0; } });
+// Who's under a finger or the pointer. Anybody with a ring round them comes first, and so does anybody on their way to question you.
+const whoAt = (x, y) => V.personAt(G, x, y, Object.keys(G.S.npc).filter(id => (id === V.hint?.who || ['approach', 'report'].includes(G.S.npc[id].mode)) && canTalk(G, id)));
 // Keep a finger still on a room or a person and it says who or what they are, and you don't go anywhere.
-function hold() { if (fingers.size !== 1 || moved > 10 || view !== 'game') return; const [x, y] = V.toWorld(...from), who = V.personAt(G, x, y), r = V.roomAt(x, y); if (!who && !r) return; holding = true; tag(r, who); clearTimeout(tag.t); }
+function hold() { if (fingers.size !== 1 || moved > 10 || view !== 'game') return; const [x, y] = V.toWorld(...from), who = whoAt(x, y), r = V.roomAt(x, y); if (!who && !r) return; holding = true; tag(r, who); clearTimeout(tag.t); }
 canvas.addEventListener('contextmenu', e => { if (fingers.size) e.preventDefault(); });
 canvas.addEventListener('pointermove', e => {
   if (view !== 'game') return;
@@ -356,7 +358,7 @@ canvas.addEventListener('wheel', e => { if (view !== 'game') return; e.preventDe
 canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; V.hover = null; $('label').hidden = true; });
 function pressed(p) {
   if (G.scene || G.S.over) return;
-  const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r = V.roomAt(x, y);
+  const [x, y] = V.toWorld(...p), who = whoAt(x, y), r = V.roomAt(x, y);
   if (who && canTalk(G, who)) { V.sel = who; speak(who); return; }
   if (r && G.S.me.room !== r.id) { V.sel = null; go(r.id); tag(r); } else if (r && who) { V.sel = who; }
 }
@@ -368,7 +370,7 @@ function tag(r, who) {
   l.hidden = false; place(); clearTimeout(tag.t); if (!V.hover) tag.t = setTimeout(() => { l.hidden = true; }, 1500);
 }
 function place() { const l = $('label'), { r, who } = tag.of, n = who && G.S.npc[who], [x, y] = who ? V.toScreen(n.x, floorY(n.d) - 46) : V.toScreen(r.cx, floorY(r.d) - 66), w = l.offsetWidth / 2 + 4; l.style.left = Math.max(w, Math.min(V.w - w, x)) + 'px'; l.style.top = Math.max(52, y) + 'px'; }
-function hover(p) { const [x, y] = V.toWorld(...p), who = V.personAt(G, x, y), r = V.roomAt(x, y); V.hover = r && r.id !== G.S.me.room && !who ? r.id : null; canvas.style.cursor = r || who ? 'pointer' : 'grab'; tag(r, who); }
+function hover(p) { const [x, y] = V.toWorld(...p), who = whoAt(x, y), r = V.roomAt(x, y); V.hover = r && r.id !== G.S.me.room && !who ? r.id : null; canvas.style.cursor = r || who ? 'pointer' : 'grab'; tag(r, who); }
 
 addEventListener('keydown', e => {
   if (view !== 'game' || sheet.open || e.metaKey || e.ctrlKey || e.altKey) return;

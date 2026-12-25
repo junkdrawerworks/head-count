@@ -160,6 +160,30 @@ for (const how of ['tap', 'hold', 'shake', 'drag']) {
   await finger('pointerup', at); await finger('pointerleave', at); await page.waitForTimeout(60); assert.equal(await S('S.me.goal') === 'c401', how === 'tap' || how === 'shake', `${how}: ${await S('S.me.goal')}`); assert.equal(await named(), how === 'drag' ? null : 'Cabin 401', how); if (how !== 'drag') await until(async () => await named() === null, 3000, 'the name never went away');
 }
 
+// In a full room a tap on the one with the ring gets them, not whoever's beside them, and the name that comes up under a finger is
+// theirs. A tap that's clearly on somebody else gets somebody else.
+for (const [width, height] of [[390, 844], [360, 640]]) {
+  await page.setViewportSize({ width, height }); await scene({ t: 1440 + 1275, room: 'casino', goal: 'passage', me: { food: 90 } }); await page.evaluate(() => { const { S } = headcount.G; S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; }); await tap('#pause'); await until(() => page.evaluate(() => !!headcount.V.hint?.who), 3000, 'nobody has the ring'); await page.waitForTimeout(300);
+  const who = await page.evaluate(() => headcount.V.hint.who);
+  // All in one go, so that nobody has walked on between working out where they are and the tap.
+  const got = await page.evaluate(who => {
+    const h = headcount, { G, V } = h, { npc } = G.S, c = document.querySelector('.stage canvas'), b = c.getBoundingClientRect(), at = id => { const [x, y] = V.toScreen(npc[id].x, V.footY(npc[id]) - 15); return [x + b.left, y + b.top]; }, was = JSON.stringify(G.S); c.setPointerCapture = () => {};
+    const ring = V.hint, tap = ([x, y]) => { G.scene = null; V.hint = ring; for (const type of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 5, pointerType: 'touch', clientX: x, clientY: y })); const got = G.scene?.who; G.scene = null; Object.assign(npc[who], JSON.parse(was).npc[who]); return got; };
+    const p = at(who), off = id => Math.hypot(at(id)[0] - p[0], at(id)[1] - p[1]), room = Object.keys(npc).filter(id => id !== who && npc[id].room === 'casino'), near = []; for (let i = 0; i < 40; i++) { const a = i * 2.4, d = i * 10 / 39; near.push(tap([p[0] + d * Math.cos(a), p[1] + d * Math.sin(a)])); }
+    const other = room.filter(id => off(id) > 24 && !G.P[id].crew && V.personAt(G, npc[id].x, V.footY(npc[id]) - 15) === id)[0]; return { near: [...new Set(near)], beside: room.filter(id => off(id) < 12).length, other, got: tap(at(other)) };
+  }, who);
+  assert.deepEqual(got.near, [who], `within 10px of them, at ${width} by ${height}`); assert.ok(got.beside > 0, 'there’s nobody beside them'); assert.ok(got.other, 'there’s nobody else to tap'); assert.equal(got.got, got.other, 'you can’t get anybody else');
+}
+// The name that comes up while you hold a finger there is the one you'd get.
+{ await scene({ t: 1440 + 1275, room: 'casino', goal: 'passage', me: { food: 90 } }); await page.evaluate(() => { const { S } = headcount.G; S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; }); await tap('#pause'); await until(() => page.evaluate(() => !!headcount.V.hint?.who), 3000, 'nobody has the ring'); await page.waitForTimeout(700);
+  const by = await page.evaluate(() => { const { G, V } = headcount, n = G.S.npc[V.hint.who], b = document.querySelector('.stage canvas').getBoundingClientRect(), [x, y] = V.toScreen(n.x, V.footY(n) - 15); return [x + b.left + 7, y + b.top - 6]; }); await finger('pointerdown', by); await until(async () => !!await named(), 2000, 'no name came up'); const name = await named(); await finger('pointerup', by);
+  assert.ok(name.startsWith(await page.evaluate(() => document.querySelector('.named .person span').firstChild.textContent)), `the name’s somebody else’s: ${name}`); }
+// Zoomed out they're small, and your finger isn't. The rooms above and below are still the rooms above and below.
+assert.deepEqual(await page.evaluate(() => {
+  const { G, V, rooms } = headcount, casino = rooms.casino, id = Object.keys(G.S.npc).find(i => G.S.npc[i].room === 'casino'), n = { ...G.S.npc[id], x: casino.cx }, z = V.z, y = V.footY(n) - 15, who = (dx, dy) => V.personAt({ S: { npc: { [id]: n } } }, n.x + dx, y + dy, [id]) === id;
+  const at = k => { V.z = k; const got = [...[0, 10, 18, 40].map(px => who(px / k, 0)), who(0, -70), who(0, 70)]; V.z = z; return got.map(Number).join(''); }; return [.23, .5, 1].map(at);
+}), ['110000', '111000', '111000']);      // right out, 18 pixels is the room next door
+
 // However busy the day, the purser's page fits, with what he makes of it and the button in view.
 for (const [width, height, n] of [[360, 640, 10], [390, 664, 10], [390, 844, 16], [844, 390, 10], [360, 640, 1]]) {
   await page.setViewportSize({ width, height }); await scene({ t: 1440 + 1379, room: 'bag', goal: 'passage', me: { hidden: true } }); await page.evaluate(n => { const { G, evidence } = headcount; G.S.lastAudit = G.S.t - 1; for (let i = 0; i < n; i++) evidence(G, 3, 'Theo Blum, 312: a person in day clothes who couldn’t say where they belonged.'); }, n);
