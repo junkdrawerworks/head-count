@@ -1,6 +1,6 @@
 // Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
 import { ROOMS, floorY } from './ship.js';
-import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, level, tag as called, awake } from './world.js';
+import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, level, tag as called, awake, docked, today } from './world.js';
 import { won, GOT } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop } from './acts.js';
@@ -50,7 +50,7 @@ addEventListener('storage', e => {
 const five = () => { const s = $('title').querySelector('.strip'); if (s) s.style.transform = 'translateY(-50%)'; return s; };
 function home() {
   shut(); save({ quiet: true });
-  view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; V.leave = null; V.busy = false; away = false; $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
+  view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; V.leave = null; V.busy = false; away = false; $('app').classList.remove('asking', 'leaving', 'chased'); $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
   $('title').innerHTML = titleHTML(voyage());
   // The ship goes about its evening behind the title. Getting there takes a slow phone a while, so the title comes up first,
   // on an evening sky, and frame() sails her there a bit at a time.
@@ -68,7 +68,7 @@ function frameTitle() {
 
 function begin(S) {
   shut(); away = false; canvas.classList.remove('wait');
-  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; V.leave = null; V.busy = false; glad = false;
+  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; slowed = null; minds = { sus: null, rang: {}, last: 0 }; thump = 0; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; V.leave = null; V.busy = false; glad = false;
   $('feed').innerHTML = ''; panel.scrollTop = 0; $('app').classList.remove('asking');
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
@@ -101,10 +101,10 @@ function happened() {
   const S = G.S, all = G.out.splice(0), tune = all.some(e => e.type === 'goal'), hear = k => { if (!tune || k === 'goal') play(k); };      // nothing plays over the tune you've waited for
   for (const e of all) {
     if (view !== 'game') continue;
-    if (e.type === 'say') { feedLine(e.text, e.tone, 0, e.loud); if (e.tone === 'warn' || e.tone === 'bad') { if (!e.no) { waiting = 0; if (speed > 1) speed = 1; } hear(e.tone); } else if (e.tone === 'good') hear('good'); }
+    if (e.type === 'say') { feedLine(e.text, e.tone, 0, e.loud); if (e.tone === 'warn' || e.tone === 'bad') { if (!e.no) { waiting = 0; slow(); } hear(e.tone); } else if (e.tone === 'good') hear('good'); }
     else if (e.type === 'count') { hear('click'); if (e.text) feedLine(e.text, '', e.n); if (!S.audit) once('count', 'Mr. Finch, the purser, writes down anything that doesn’t add up. At 100% he searches the ship.'); }
     else if (e.type === 'bells') waiting = 0;
-    else if (e.type === 'goal') { waiting = 0; speed = 1; glad = true; }
+    else if (e.type === 'goal') { waiting = 0; speed = 1; slowed = null; glad = true; }
     else if (e.type === 'tip' || e.type === 'ally') { const t = e.type === 'tip' ? 'today' : 'people'; news.tabs = [...news.tabs.filter(x => x !== t), t]; if (e.type === 'tip') news.tips.push(e.id); }
     else if (e.type === 'newday') { delete S.tour; const d = S.days[e.D]; banner(`Day ${e.D + 1}`, d.last ? `${d.port}. The gangway opens at 8:30` : `${d.port ? `${d.port} until five` : d.rough ? 'At sea, and it’s rough' : d.formal ? 'At sea. Formal night' : 'At sea'}. ${NIGHTS[S.days.length - 1 - e.D]} to go`); }
     else if (e.type === 'arrive') { if (panel.scrollTop) panel.scrollTop = 0; allFolk = false; if (e.at) { feedLine('Locked.', '', 0, false, false); hear('lock'); } }
@@ -156,7 +156,7 @@ function refresh(force) {
   const t = $('tally'); if (!t.firstChild) t.innerHTML = tally(S.count); t.querySelector('.strip').style.transform = `translateY(${(-S.count / 2).toFixed(1)}%)`; t.setAttribute('aria-label', `The purser’s count: ${Math.round(S.count)}% sure there’s one too many. Open his ledger`);
   put($('needs'), needsBar(G)); put($('aim'), aimLine(G));
   // While somebody's talking to you the ship waits, so there's nothing to pause, nowhere to go and no hour to wait.
-  $('app').classList.toggle('asking', !!G.scene); $('app').classList.toggle('leaving', !!V.leave); for (const b of [$('pause'), $('places')]) b.disabled = !!G.scene;
+  $('app').classList.toggle('asking', !!G.scene); $('app').classList.toggle('leaving', !!V.leave); $('app').classList.toggle('chased', !!S.chase && !S.over); for (const b of [$('pause'), $('places')]) b.disabled = !!G.scene;
   put($('pause'), paused ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
   text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed: ${speed} of 3`);
   text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep || !!G.scene;
@@ -185,6 +185,18 @@ function light() {
 // The bottom edge fades while there's more to scroll to.
 const more = () => panel.classList.toggle('below', panel.scrollHeight - panel.scrollTop - panel.clientHeight > 10); panel.addEventListener('scroll', more, { passive: true });
 
+// A warning puts you back to 1×. Once it's come to nothing, or it's over, you go back to the speed you'd set.
+let slowed = null, minds = { sus: null, rang: {}, last: 0 }, thump = 0;
+function slow() { if (speed > 1) { slowed = { speed }; speed = 1; } if (slowed) slowed.left = 4; }
+// While the ship's moving: whether anybody's after you, and whether anybody's begun to wonder.
+function danger(dt) {
+  const S = G.S, m = S.me, c = S.npc[S.chase];
+  if (slowed && !Object.values(S.npc).some(n => n.mode) && (slowed.left -= dt) < 0) { speed = slowed.speed; slowed = null; }
+  // A heartbeat, quicker the closer they are, and the red edge round the picture with it.
+  if (!c) thump = 0; else if ((thump -= dt) <= 0) { thump = .45 + Math.min(1, (Math.abs(c.x - m.x) + Math.abs(c.d - m.d) * 160) / 500) * .65; play('heart'); if (!still.matches) canvas.parentElement.animate([{ opacity: 1 }, { opacity: .45 }], { duration: thump * 1000, pseudoElement: '::before' }); }
+  // Two soft notes the first time somebody who can see you is suspicious, and not again for the same person for half an hour.
+  const was = minds.sus; minds.sus = {}; for (const id in S.npc) { const n = S.npc[id]; minds.sus[id] = n.sus; if (was && n.sus > 40 && !(was[id] > 40) && n.sees && !n.ally && !n.mode && !(minds.rang[id] > S.t - 30)) { minds.rang[id] = S.t; if (last - minds.last > 1500) { minds.last = last; play('seen'); } } }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
@@ -194,7 +206,7 @@ function frame(now) {
   if (view === 'title') { if (S.t < DUSK) { const from = performance.now(); do { tick(G, 15); m.food = m.rest = 100; G.scene = null; } while (S.t < DUSK && performance.now() - from < 24); G.out.length = 0; return; } canvas.classList.remove('wait'); V.dtw = dt * 1.4; tick(G, V.dtw); m.food = m.rest = 100; m.hidden = true; G.scene = null; if (S.t > 1440 + 1330) S.t = 1440 + 1330; } else {
     if (!paused && !sheet.open && !G.scene && !S.over) {
       const rate = m.asleep ? 50 : waiting > 0 ? 40 : m.busy ? Math.max(9, SPEED[speed]) : S.chase ? 1.6 : SPEED[speed], was = S.t;
-      V.fast = rate > 8; tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw;
+      V.fast = rate > 8; tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw; danger(dt);
       if (S.t - saved > 45) save();
     }
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
@@ -217,7 +229,12 @@ function point() {
   const [x, y] = V.toScreen(off.cx, floorY(off.d) - 34), out = x < 0 || y < 0 || x > V.w || y > V.h; p.hidden = !out; if (!out) return;
   const px = Math.max(26, Math.min(V.w - 26, x)), py = Math.max(26, Math.min(V.h - 26 - (px < 490 && feedTall ? feedTall + 8 : 0), y)); p.style.transform = `translate(${Math.round(px - 22)}px, ${Math.round(py - 22)}px)`; p.firstElementChild.style.transform = `rotate(${Math.round(Math.atan2(y - py, x - px) * 180 / Math.PI)}deg)`;
 }
-function ambient() { const m = G.S.me, r = m.room && ROOMS[m.room], d = Math.round(m.d); ambience(r?.out ? 1 : d < 2 ? .1 : .3, d === 0 ? 1 : d === 1 ? .62 : d === 2 ? .3 : .1); }
+// How loud the sea and the engine are: by where you are, the weather, whether she's tied up, and whether the lights are on.
+function noise() {
+  const S = G.S, m = S.me, r = m.room && ROOMS[m.room], d = Math.round(m.d), port = docked(S), sea = r?.out ? 1 : d < 2 ? .1 : .3, engine = d === 0 ? 1 : d === 1 ? .62 : d === 2 ? .3 : .1;
+  return [port ? sea * .4 : today(S).rough ? sea * 1.3 + .15 : sea, S.dark > S.t ? 0 : port ? engine * .3 : engine];
+}
+const ambient = () => ambience(...noise());
 
 // ---------- doing things ----------
 function go(id) {
@@ -237,7 +254,7 @@ const DO = {
   menu: () => show('menu', menuSheet(prefs.sound, true, kept)),
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
   giveup: b => { if (!sure(b, 'Press again to hand yourself in')) return; shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
-  pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; paused = false; refresh(); },
+  pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; slowed = null; paused = false; refresh(); },
   wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (!G.scene) show('places', placesSheet(G)); }, go: (b, arg) => { sheet.close(); go(arg); },
   // The yellow box: to the room or the person, and once you're there, to the button it names. Pressing that is up to you.
@@ -320,14 +337,14 @@ addEventListener('keydown', e => {
   if (G.scene) { if (/^[1-9]$/.test(k) && G.scene.opts[k - 1] && !hushed()) DO.say(null, k - 1); return; }
   const pan = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
   if (pan && (idle || !panel.contains(on))) { follow = false; V.x += pan[0] * 90 / V.z; V.y += pan[1] * 72 / V.z; V.clamp(); e.preventDefault(); }
-  else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; paused = false; refresh(); }
+  else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; slowed = null; paused = false; refresh(); }
   else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 't') DO.step(); else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
 });
 // Put the phone away and the ship waits, until you press Carry on.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (view === 'game' && !G.scene && !G.S.over) { paused = true; refresh(); } save(); }); addEventListener('pagehide', () => save());
 new ResizeObserver(() => { if (view === 'title') frameTitle(); else V.size(); }).observe(canvas);
 guardEdges({ surfaces: [canvas] });
-if (new URLSearchParams(location.search).has('test')) window.headcount = { get G() { return G; }, V, go, refresh, begin, newGame, tick, end, evidence, challenge, caught: caughtScene, rooms: ROOMS, heard };   // for the tests and the pictures in docs/
+if (new URLSearchParams(location.search).has('test')) window.headcount = { get G() { return G; }, V, go, refresh, begin, newGame, tick, end, evidence, challenge, caught: caughtScene, rooms: ROOMS, heard, noise };   // for the tests and the pictures in docs/
 
 home();
 document.fonts?.ready.then(() => { V.key = ''; });

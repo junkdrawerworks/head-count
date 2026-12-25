@@ -50,6 +50,8 @@ const S = {
   wake: () => { tone(294, { d: .3, g: .06, a: .03 }); tone(392, { t: .17, d: .45, g: .06, a: .03 }); },
   iron: () => { hiss(.7, .2, 5200, 0, .5); hiss(.5, .14, 3800, .34, .5); },
   lock: () => { for (let i = 0; i < 4; i++) { hiss(.03, .4, 1500 + i % 2 * 900, i * .075, 3); tone(150, { t: i * .075, d: .04, g: .07, type: 'square' }); } },
+  seen: () => { tone(587, { d: .22, g: .05, a: .02 }); tone(494, { t: .15, d: .4, g: .05, a: .02 }); },
+  heart: () => { tone(62, { d: .16, g: .3, to: 44 }); tone(56, { t: .17, d: .2, g: .22, to: 40 }); },
   purr: () => { const s = ac.currentTime, o = ac.createOscillator(), a = ac.createOscillator(), m = ac.createGain(), q = ac.createGain(), l = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 52; l.type = 'lowpass'; l.frequency.value = 340; a.type = 'square'; a.frequency.value = 24; m.gain.value = .1; q.gain.setValueAtTime(0, s); q.gain.linearRampToValueAtTime(.13, s + .3); q.gain.linearRampToValueAtTime(.05, s + 1.1); q.gain.linearRampToValueAtTime(.13, s + 1.4); q.gain.linearRampToValueAtTime(0, s + 2.5); a.connect(m); m.connect(q.gain); o.connect(l); l.connect(q); q.connect(out); for (const x of [o, a]) { x.start(s); x.stop(s + 2.6); } },
 };
 // What each thing that happens in the game sounds like. Lines and the purser's counter have their own.
