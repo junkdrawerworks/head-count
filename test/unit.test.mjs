@@ -857,6 +857,12 @@ test('the Staff Captain’s locker says what the odds are, they’re the odds, a
   s = late('pool', 1036); assert.equal(s.do, 'Go to the Spa.'); assert.match(s.why, /There’s somebody else in there: wait until they’ve gone\.$/); assert.match(late('spa', 1036).do, /^Stay in the Spa until/); s = late('spa', 1072); assert.equal(s.act, 'sauna', s.do); assert.match(s.why, /worse than even\. It’s also your last chance/);
 });
 
+test('short answers go two to a row, in the same order, and never when it’s a question about you', () => {
+  const G = fresh(), rows = (o, more) => { G.scene = { who: 'sal', text: '“Hello.”', opts: o.map(([t, s, p]) => ({ t, s, p })), ...more }; const h = scenePanel(G), b = [...h.matchAll(/class="opt( half)?" data-do="say" data-arg="(\d+)"/g)]; assert.deepEqual(b.map(m => +m[2]), o.map((_, i) => i)); return b.map(m => m[1] ? 2 : 1).join(''); };
+  const a = ['Talk about cards'], long = ['“Could you bring me something from the buffet?”'], two = ['“Heard anything?”', 'Gossip'], odds = ['Smile', '', .5];
+  assert.equal(rows([a, a, a, a, two, a]), '222211'); assert.equal(rows([a, a, a, two, a, a]), '221122'); assert.equal(rows([a, long, a, odds, a]), '11111'); assert.equal(rows([a]), '1'); assert.equal(rows([a, a, a], { tense: 1 }), '111');
+});
+
 test('what you’re told about the drill, the weather and a locked door is so', () => {
   const G = fresh({ seed: 9, voyage: 'long' }), S = G.S, said = []; while (S.t < 1030) { tick(G, 1); said.push(...G.out.splice(0).filter(e => e.type === 'say').map(e => e.text)); G.scene = null; }
   assert.ok(said.includes('Lifeboat drill. Every passenger is out on deck until 17:45. The crew are still about below.')); assert.ok(Object.keys(S.npc).some(id => G.P[id].crew && ROOMS[S.npc[id].room] && ROOMS[S.npc[id].room].d < 3), 'nobody below after all');

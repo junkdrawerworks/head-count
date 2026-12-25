@@ -130,11 +130,14 @@ export function herePanel(G, ui) {
 
 // You said the right thing.
 const HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C5.4 15 1.5 11.4 1.5 7A5.4 5.4 0 0 1 12 4.6 5.4 5.4 0 0 1 22.5 7c0 4.4-3.9 8-10.5 13.5z"/></svg>';
+// On a phone short answers go two to a row, in the order they're in, so that the last of them is on the screen too. Not when it's
+// a question about you: there it's worth reading every one.
+const pairs = (s, opts) => { const short = o => !s.tense && !o.s && o.p === undefined && o.t.length < 26, two = []; for (let i = 0; i < opts.length - 1; i++) if (!two[i] && short(opts[i]) && short(opts[i + 1])) two[i] = two[i + 1] = true; return two; };
 export function scenePanel(G) {
-  const s = G.scene, opts = s.opts.length ? s.opts : [{ t: 'Go' }], p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
+  const s = G.scene, opts = s.opts.length ? s.opts : [{ t: 'Go' }], two = pairs(s, opts), p = s.who && G.P[s.who], n = p && G.S.npc[s.who], known = n?.know.name || p?.crew;
   const who = p ? `<div class="who${s.heart ? ' heart' : ''}"><img alt="" src="${face(G, s.who, 186)}">${s.heart ? HEART : ''}<div><h2>${esc(known ? p.n : cap(p.d))}</h2><p>${esc(p.crew ? p.role : known ? cap(p.d) : '')}${n.know.name && !s.tense ? `. ${esc(feeling(n))}` : ''}</p>${s.saw ? `<p class="saw">Why they’re asking: ${esc(low(s.saw))}</p>` : ''}</div></div>` : `<h2>The gangway</h2>`;
   const asks = `${p ? known ? p.n : cap(p.d) : 'The gangway'}: ${[s.text, s.good, s.hint].filter(Boolean).join(' ')}`;
-  return `<div class="ask" role="group" tabindex="-1" aria-label="${esc(asks)}">${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}${s.good ? `<p class="good">${esc(s.good)}</p>` : ''}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ''}</div></div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
+  return `<div class="ask" role="group" tabindex="-1" aria-label="${esc(asks)}">${who}<div class="says">${s.text.split('\n').map(t => `<p>${esc(t)}</p>`).join('')}${s.good ? `<p class="good">${esc(s.good)}</p>` : ''}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ''}</div></div><div class="opts">${opts.map((o, i) => `<button type="button" class="opt${two[i] ? ' half' : ''}" data-do="say" data-arg="${i}" ${o.off ? 'disabled' : ''}><span>${esc(o.t)}</span>${odds(o.p)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
 export const aimLine = G => esc(goalLine(G));

@@ -187,6 +187,13 @@ for (let i = 0; i < 40; i++) { await page.evaluate(() => { const { G } = headcou
   assert.ok(swaps > 2, `${swaps}`); }
 const talked = await page.evaluate(() => { const b = document.querySelector('.person:not(:disabled)'); b.click(); const was = headcount.G.scene?.text; document.querySelector('.opt').click(); return [was, headcount.G.scene?.text]; }); assert.ok(talked[0] && talked[0] !== talked[1], 'you had to wait to say hello');
 
+// The way out of a conversation is on the screen as it opens, with short answers two to a row on a phone and one to a row where there's room.
+for (const [width, height, two] of [[390, 844, true], [390, 664, true], [1280, 800, false]]) {
+  await page.setViewportSize({ width, height }); await scene({ t: 1440 + 1275, room: 'casino', goal: 'passage' }); await page.evaluate(() => [...document.querySelectorAll('.person:not(:disabled)')].find(b => !headcount.G.P[b.dataset.arg].crew).click()); await page.waitForTimeout(100);
+  const top = await page.evaluate(() => [...document.querySelectorAll('.half')].map(b => Math.round(b.getBoundingClientRect().top))); assert.ok(top.length > 1); assert.equal(top[0] === top[1], two, `${width} by ${height}: ${top}`); assert.match(await page.textContent('.opt:last-child'), /^Leave it there$/); assert.ok(await inView('.opt:last-child'), `no way out in sight at ${width} by ${height}`); await fits(`a conversation at ${width}`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+
 // The moment you do what you came for: one banner, at the ship's own pace, and for the letter not until you've finished talking.
 const hit = q => page.evaluate(q => document.querySelector(q).click(), q);      // at 9× the list is drawn again too often to aim at
 for (const [goal, says] of [['ring', 'You’ve got the ringNow get off the ship with it'], ['log', 'All three pagesNow get off the ship with them'], ['letter', 'Birdie has the letterNow get off the ship']]) {
