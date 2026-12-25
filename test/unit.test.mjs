@@ -174,6 +174,17 @@ test('a full bag costs you nothing: no chance used up, nothing promised you don�
   const id = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid); S.id = null; S.t = 1440 + 780; Object.assign(S.npc[id], { warm: 50, told: 'vague', sus: 0 }); S.npc[id].know.name = 1; const plate = o => /something from the buffet/.test(o.t); let q = talk(G, id).opts.find(plate); assert.ok(q.off && q.s === 'Your bag’s full'); S.me.bag = []; q = talk(G, id).opts.find(plate); assert.ok(!q.off); q.f(); assert.equal(S.me.bag.length, 1);
 });
 
+test('looking around the Sick Bay always finds the files, whatever else has been left there', () => {
+  let both = 0; for (let seed = 1; seed <= 200; seed++) {
+    const G = fresh({ seed, voyage: seed % 2 ? 'cruise' : 'weekend' }), S = G.S, l = S.lost.find(l => l.room === 'medical'), look = () => { G.out.length = 0; start(G, 'look'); while (S.me.busy) { for (const id in S.npc) S.npc[id].sus = 0; tick(G, 1); G.scene = null; } return G.out.filter(e => e.type === 'say').map(e => e.text); }; S.t = 1440 + 720; S.q = []; put(G, 'medical'); S.me.food = S.me.rest = 90;
+    if (l) S.me.bag = Array.from({ length: 6 }, (_, i) => ({ k: 'food', n: `Roll ${i + 1}`, v: 5 })); let said = look(); assert.ok(S.flags.nohome, `seed ${seed}: ${said}`); assert.ok(said[0].includes(S.noshow.home), said[0]); if (!l) { assert.equal(said.length, 1); continue; }
+    // With a full bag you've still read them, and what's left there is still there. With room, it's the same press.
+    both++; assert.match(said[1], /Your bag’s full\. .* still there\.$/); assert.ok(!l.got && actsHere(G).some(a => a.id === 'look')); S.me.bag = []; said = look(); assert.equal(said.length, 1); assert.ok(l.got && S.me.bag.length === 1);
+    delete S.flags.nohome; S.tips = []; delete S.used.lookmedical; l.got = 0; S.me.bag = []; said = look(); assert.equal(said.length, 2); assert.ok(said[0].includes(S.noshow.home) && l.got && !actsHere(G).some(a => a.id === 'look'), said.join());
+  }
+  assert.ok(both > 20, `${both}`);
+});
+
 test('what you leave behind can be got back', () => {
   const G = fresh(), S = G.S; skip(G, 1035); put(G, 'linen3'); assert.ok(actsHere(G).some(a => a.id === 'passkey')); ACTS.passkey.done(G); assert.ok(!actsHere(G).some(a => a.id === 'passkey')); const i = S.me.bag.findIndex(b => b.k === 'passkey');
   G.out.length = 0; drop(G, i); assert.match(G.out.at(-1).text, /back on its nail, in the Linen Locker on A Deck/); assert.ok(actsHere(G).some(a => a.id === 'passkey'), 'the nail’s empty');

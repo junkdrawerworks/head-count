@@ -219,9 +219,11 @@ const NOTHING = {
   laundry: ['A jar of buttons, no two the same.'], mess: ['A rota for whose turn it is to write the rota.'], stores: ['Nine hundred tins of tomatoes and one of pears, with a lock on it.'], bag: ['A suitcase with a label that says NOT MINE.'], engine: ['Behind the boiler there are eleven tomato plants under a lamp.'], control: ['A gauge with a note stuck to it. IGNORE THIS ONE.'],
 };
 function lookIn(G, r) {
-  const S = G.S, l = S.lost.find(l => l.room === r.id && !l.got);
+  const S = G.S, l = S.lost.find(l => l.room === r.id && !l.got), files = r.id === 'medical' && learn(G, 'nohome');
+  if (files) emit(G, 'say', { text: TIPS.nohome(S), tone: 'good', loud: 1 });      // it's what the yellow box sends you to the Sick Bay for, so it comes before anything somebody's left there
   if (l) return found(G, l);
-  const fixed = { linen3: 'passkey', linen2: 'passkey', spa: 'sauna', wardrobe: 'wardrobe', mess: 'mess', medical: 'nohome', boat: 'boat', laundry: 'mint', security: 'boat', bag: 'trunk', lobby: 'bea', galley: 'trays' }[r.id];
+  if (files) return;
+  const fixed = { linen3: 'passkey', linen2: 'passkey', spa: 'sauna', wardrobe: 'wardrobe', mess: 'mess', boat: 'boat', laundry: 'mint', security: 'boat', bag: 'trunk', lobby: 'bea', galley: 'trays' }[r.id];
   if (fixed && learn(G, fixed)) { say(G, TIPS[fixed](S), 'good'); return; }
   if (chance(S, .4)) { const t = gossipTip(G); if (t) { const near = Object.keys(S.npc).filter(id => { const n = S.npc[id]; return n.room !== 'ashore' && awake(S, n) && Math.abs(n.d - S.me.d) < .3 && Math.abs(n.x - S.me.x) < 260; }).length; say(G, `${near > 1 ? 'Two people talking, just out of sight.' : 'A note on the back of a menu, in somebody’s handwriting.'} ${t}`, 'good'); return; } }
   say(G, deal(S, NOTHING[r.id] ? 'look ' + r.id : 'look', NOTHING[r.id] || ['Nothing you can use.', 'A pen that works. You leave it.', 'A list of names. It’s for the raffle.']));
