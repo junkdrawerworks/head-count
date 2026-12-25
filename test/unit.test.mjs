@@ -219,6 +219,17 @@ test('what the passengers tell the purser about your cabin is what you told them
   const [, G] = tell(202, 202); for (const first of [true, false]) { const h = auditSheet(G, first); assert.match(h, /Spend less time in crowded rooms until you have a key card\./); assert.equal(/They noticed you because/.test(h), first); } G.S.ledger.pop(); assert.doesNotMatch(auditSheet(G, true), /crowded rooms/);
 });
 
+test('nothing in the purser’s ledger is worth nothing, or minus nothing', () => {
+  const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 1130); Object.assign(G0.S.flags, { noshow: 1, nohome: 1 }); const kept = JSON.stringify(G0.S), printed = G => [auditSheet(G, false), notebook(G, 'count')].map(h => h.match(/<b>([^<]*)<\/b><\/li>/)[1]);
+  for (const [count, says] of [[0, ''], [.3, ''], [.7, ''], [1.2, '−1'], [40, '−16']]) for (const how of ['card', 'pen']) {
+    const G = restore(JSON.parse(kept)), S = G.S, n = how === 'pen' && count > 30 ? '−30' : says; S.ledger = []; S.lastAudit = S.t - 1; S.count = count; if (how === 'pen' && !count) continue;
+    if (how === 'card') { put(G, 'lobby'); for (const id of ['bea', 'finch']) Object.assign(S.npc[id], { room: id === 'bea' ? 'lobby' : 'office', what: id === 'bea' ? 'desk' : 'work', mode: null, sus: 0 }); for (let i = 0; i < 30 && !S.id; i++) { S.r = i * 7919; delete S.used.desk; S.flags.burnt = 0; const c = deskScene(G, 'bea').opts.find(o => o.t.includes(S.noshow.n)).f(); S.count = count; c.opts.find(o => o.s === 'You know this one').f(); } S.ledger = S.ledger.slice(-1); }
+    else { put(G, 'office'); for (const n of Object.values(S.npc)) if (n.room === 'office') n.room = 'sun'; ACTS.ledger.done(G); }
+    assert.equal(S.ledger.length, 1); assert.ok(!Object.is(S.ledger[0].n, -0)); assert.deepEqual(printed(G), [n, n], `${how}, with the count at ${count}`);
+    if (how === 'card') assert.equal(S.ledger[0].text, `${S.noshow.n}, ${S.noshow.cabin}: aboard after all. ${says ? 'That accounts for a good deal' : 'One less to look for'}.`);
+  }
+});
+
 test('there’s a way to every ending', () => {
   const got = new Set();
   // Tries a thing on a run of different voyages until it comes off (most of these are a matter of odds).

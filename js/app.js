@@ -9,7 +9,7 @@ import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -91,7 +91,7 @@ function fresh(b) {
 const small = () => V.w < 700 && V.h < 700 || V.h < 500;
 const feedLine = (text, tone = '', n = 0, loud = /warn|bad/.test(tone) || n >= 9, log = true) => {
   if (view === 'game' && log) { const said = G.S.said ||= []; said.push({ t: G.S.t, n: Math.round(n), text }); if (said.length > 12) said.shift(); }
-  const f = $('feed'), p = document.createElement('p'); p.className = tone; p.life = 3200 + text.length * 62; p.born = performance.now(); if (loud) p.dataset.loud = 1; p.innerHTML = (n ? `<b>Purser ${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}%</b>` : '') + esc(text); f.append(p);
+  const f = $('feed'), p = document.createElement('p'); p.className = tone; p.life = 3200 + text.length * 62; p.born = performance.now(); if (loud) p.dataset.loud = 1; p.innerHTML = (added(n) ? `<b>Purser ${added(n)}%</b>` : '') + esc(text); f.append(p);
   while (f.children.length > (small() ? V.h < 260 ? 1 : 2 : 3)) ([...f.children].find(c => !c.dataset.loud) || f.firstChild).remove();
 };
 const fade = dt => { for (const p of [...$('feed').children]) { p.life -= dt * 1000; if (p.life < 0) p.classList.add('out'); if (p.life < -500) p.remove(); } };

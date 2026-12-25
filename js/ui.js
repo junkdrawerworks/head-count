@@ -13,6 +13,8 @@ export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;',
 const cap = s => s[0].toUpperCase() + s.slice(1), low = s => s[0].toLowerCase() + s.slice(1);
 const GROUND = ['#cfe0d8', '#e8d3c1', '#d3cbe6', '#f0dfae', '#c4dbe2', '#ecc9c3'];
 const ground = id => GROUND[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % GROUND.length];
+// What an entry did to the count, as it's printed. Nothing, if it rounds to nothing.
+export const added = n => { const r = Math.round(n || 0); return r ? `${r > 0 ? '+' : '−'}${Math.abs(r)}` : ''; };
 export const face = (G, id, size) => portrait(G.P[id].look, ground(id), size || 126);
 
 export const tally = n => {
@@ -205,7 +207,7 @@ function todayTab(G, _, news = []) {
   L.sort((a, b) => a[0] - b[0]);
   const line = ([t, x, end = t + .4, found]) => `<li class="${end <= h ? 'past' : ''}"><time>${hm(t)}${found ? `<small>to ${hm(end)}</small>` : ''}</time><span>${found ? '<small>You found out</small>' : ''}${esc(x)}</span></li>`, dots = ids => `<ul class="dots">${ids.map(t => `<li>${esc(tipText(S, t))}</li>`).join('')}</ul>`;
   const next = S.days.slice(n + 1).map((d, i) => [n + 2 + i, `${d.last ? `${d.port}, the last port` : d.port ? `${d.port} until five` : d.formal ? 'At sea. Formal night' : 'At sea'}${joins === n + 1 + i ? `. ${N.n} comes aboard at 15:40` : ''}`]);
-  const said = (S.said || []).slice().reverse(), told = l => `<ul class="lines">${l.map(e => `<li><time>${clock(e.t)}</time><span>${esc(e.text)}</span>${e.n ? `<b>${e.n > 0 ? '+' : '−'}${Math.abs(e.n)}</b>` : ''}</li>`).join('')}</ul>`;
+  const said = (S.said || []).slice().reverse(), told = l => `<ul class="lines">${l.map(e => `<li><time>${clock(e.t)}</time><span>${esc(e.text)}</span>${e.n ? `<b>${added(e.n)}</b>` : ''}</li>`).join('')}</ul>`;
   const fresh = news.filter(id => S.tips.includes(id)).reverse(), kept = tipsKept(S).filter(id => !fresh.includes(id)).reverse(), h3 = (t, body, id) => body ? `<h3${id ? ` id="${id}"` : ''}>${t}</h3>${body}` : '';
   return h3('Just found out', fresh.length ? dots(fresh) : '')
     + h3('Now', open.length ? `<ul class="lines now">${open.map(w => `<li><time><small>until</small>${hm(w.to)}</time><span>${esc(w.text)}</span></li>`).join('')}</ul>` : '')
@@ -221,7 +223,7 @@ function whyTab(G) {
 function countTab(G) {
   const S = G.S, lv = level(S), byDay = {};
   for (const e of S.ledger) (byDay[Math.floor((e.t - 240) / 1440)] ||= []).push(e);
-  return `<h3>${LEVELS[lv].n}</h3><p>${LEVELS[lv].d}</p><p class="quiet" style="margin-top:6px">The purser is ${Math.round(S.count)}% sure there’s one more person aboard than there should be. At 100% he musters the ship and searches it. It fades a little on nights when nothing new turns up.</p>${S.ledger.length ? Object.keys(byDay).sort((a, b) => b - a).map(d => `<h3>Day ${+d + 1}</h3><ul class="lines">${byDay[d].slice().reverse().map(e => `<li class="${e.n < 0 ? 'off' : ''}"><time>${clock(e.t)}</time><span>${esc(e.text)}</span><b>${e.n > 0 ? '+' : '−'}${Math.abs(Math.round(e.n))}</b></li>`).join('')}</ul>`).join('') : '<p style="margin-top:12px">Nothing in his ledger so far.</p>'}`;
+  return `<h3>${LEVELS[lv].n}</h3><p>${LEVELS[lv].d}</p><p class="quiet" style="margin-top:6px">The purser is ${Math.round(S.count)}% sure there’s one more person aboard than there should be. At 100% he musters the ship and searches it. It fades a little on nights when nothing new turns up.</p>${S.ledger.length ? Object.keys(byDay).sort((a, b) => b - a).map(d => `<h3>Day ${+d + 1}</h3><ul class="lines">${byDay[d].slice().reverse().map(e => `<li class="${e.n < 0 ? 'off' : ''}"><time>${clock(e.t)}</time><span>${esc(e.text)}</span><b>${added(e.n)}</b></li>`).join('')}</ul>`).join('') : '<p style="margin-top:12px">Nothing in his ledger so far.</p>'}`;
 }
 
 // The purser's page, last thing at night. The list scrolls if it's been a busy day; what he makes of it is always in view.
@@ -230,7 +232,7 @@ export const levelLine = S => { const lv = level(S), port = docked(S); return !p
 export function auditSheet(G, first) {
   const S = G.S, es = S.ledger.filter(e => e.t > (S.lastAudit ?? 0) && e.t <= S.t), sum = es.reduce((n, e) => n + e.n, 0);
   const verdict = ['“Fifty-four,” he writes, and underlines it.', '“Fifty-four,” he writes. Then he counts it again.', '“Fifty-four,” he writes. Then, in pencil, very small: “55?”', '“FIFTY-FIVE,” he writes, and presses so hard that it goes through to tomorrow.'][level(S)];
-  return `${sheetHead('Meanwhile, in the Purser’s Office')}<div class="page"><ul class="ledger body">${es.length ? es.map(e => `<li><span>${esc(e.text)}</span><b>${e.n > 0 ? '+' : '−'}${Math.abs(Math.round(e.n))}</b></li>${/passengers mention someone/.test(e.text) ? `<li><span class="note">${first ? 'They noticed you because you spent a long time among them without a friend or a key card. ' : ''}Spend less time in crowded rooms until you have a key card.</span><b></b></li>` : ''}`).join('') : '<li><span>Day ' + dayNo(S) + '. Nothing out of place.</span><b>0</b></li>'}${S.auditNote ? `<li><span class="note">${esc(S.auditNote)}</span><b></b></li>` : ''}</ul></div><footer><p class="sum">${verdict}</p><p class="sure"><b>${Math.round(S.count)}%</b> sure there’s one too many.${first ? ' At 100% he counts everyone and searches every room.' : ''}</p><button type="button" class="big" data-do="close">Good night, Mr. Finch</button></footer>`;
+  return `${sheetHead('Meanwhile, in the Purser’s Office')}<div class="page"><ul class="ledger body">${es.length ? es.map(e => `<li><span>${esc(e.text)}</span><b>${added(e.n)}</b></li>${/passengers mention someone/.test(e.text) ? `<li><span class="note">${first ? 'They noticed you because you spent a long time among them without a friend or a key card. ' : ''}Spend less time in crowded rooms until you have a key card.</span><b></b></li>` : ''}`).join('') : '<li><span>Day ' + dayNo(S) + '. Nothing out of place.</span><b>0</b></li>'}${S.auditNote ? `<li><span class="note">${esc(S.auditNote)}</span><b></b></li>` : ''}</ul></div><footer><p class="sum">${verdict}</p><p class="sure"><b>${Math.round(S.count)}%</b> sure there’s one too many.${first ? ' At 100% he counts everyone and searches every room.' : ''}</p><button type="button" class="big" data-do="close">Good night, Mr. Finch</button></footer>`;
 }
 
 export const overLine = old => `You have a voyage on day ${dayNo(old)}. Slipping aboard again ends it.`;
