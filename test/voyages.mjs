@@ -54,6 +54,7 @@ const SELF = { vane: /Captain Vane takes/, bea: /Bea has the front desk/, finch:
 export function agrees(G, what, s) {
   const S = G.S, h = hour(S), is = (ok, why) => assert.ok(ok, `${why}: “${s.slice(0, 300)}” (${what}, minute ${Math.round(S.t)}, in ${S.me.room || S.me.at || 'the passage'})`);
   is(!/(Enjoy your|Good) evening/.test(s) || h >= 16 || h < 4, 'it isn’t evening'); is(!/(Enjoy your|Good) morning/.test(s) || h >= 4 && h < 12, 'it isn’t morning'); is(!/Enjoy your afternoon/.test(s) || h >= 12 && h < 17, 'it isn’t afternoon');
+  is(!/(?<!Evening\. )\bMorning\./.test(s) || h >= 4 && h < 12, 'it isn’t morning');      // Evening. Morning. Whichever.
   is(!/yesterday/.test(s) || S.t > 1440 + 240 || /tale/.test(what), 'there wasn’t a yesterday'); is(!/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/.test(s) || what !== 'said', 'nobody knows what day of the week it is');
   is(!S.flags.joined || !/never boarded|never came|Did not board/.test(s), 'they’re aboard'); is(!/\b[Ii]n the (Promenade|Sun Deck|Pool|Bridge|Lifeboat)\b/.test(s), 'you’d say “on” or “at”');
   is(!/^(Bosun|Purser|Captain|Security|Man|Woman|Girl|Boy|Twin|Teenager) [a-z]/.test(s), 'who? The, or a');

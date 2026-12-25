@@ -64,7 +64,7 @@ export const PARTIES = [
     look: L(2, 'curly', '#4a3126', '#3c4a63', '#2e2d38', { gl: 1 }), hi: 'I’m working. This is what it looks like.',
     tale: ['I’m three months late with a book about a man alone on a boat. I thought, go on a boat. There are fifty people on it. One of them does yoga outside my door.', 'I heard walking over my cabin at four this morning. There isn’t anything over my cabin.'] }],
   [{ n: 'Colonel Hugh Faversham', a: 77, p: 'he', home: 'Leeds', job: 'counted blankets for the Army', jc: 'in a warehouse full of blankets, counting', t: ['garden', 'sea'], nosy: .6, strict: 1, haunt: 'sun', d: 'Very upright man',
-    look: L(1, 'short', '#dcd7de', '#b7a372', '#5d5140', { be: 2 }), hi: 'Morning. Faversham. You’re out of uniform, whatever you are.',
+    look: L(1, 'short', '#dcd7de', '#b7a372', '#5d5140', { be: 2 }), hi: 'Faversham. You’re out of uniform, whatever you are.',
     tale: ['Leeks. You want to talk to them. Not kindly.', 'Went everywhere by sea and saw none of it. I was below, counting blankets. One was always missing. One.'] },
    { n: 'Cynthia Faversham', a: 75, p: 'she', home: 'Leeds', job: 'bred spaniels', jc: 'knee-deep in spaniels', t: ['dogs', 'cards'], nosy: .5, strict: .3, haunt: 'casino', d: 'Woman in pearls',
     look: L(1, 'bob', '#e8e3ea', '#4f7d6a', '#ded5c8', { sk: 1 }), hi: 'Don’t mind Hugh. He does it to the furniture.',

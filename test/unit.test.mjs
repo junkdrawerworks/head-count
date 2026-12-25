@@ -1229,6 +1229,13 @@ test('meals finish on a five, wherever it says so', () => {
   assert.deepEqual([...seen].sort(), ['until 10:00', 'until 14:30', 'until 17:10', 'until 23:35']);
 });
 
+test('nobody describes home the way somebody else has, till it’s all been said, and hello is never the wrong time of day', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S, said = []; skip(G, 1440 + 700);
+  for (const id of Object.keys(S.npc).filter(id => !G.P[id].crew)) { put(G, 'library'); Object.assign(S.npc[id], { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 10, told: 'vague', what: 'sit', pose: 'sit' }); let c = talk(G, id); const o = c.opts.find(o => o.t === '“Where’s home?”') || c.opts[0].f()?.opts.find(o => o.t === '“Where’s home?”'); if (!o) continue; c = o.f(); const a = c.text.split('\n').find(t => t.includes(G.P[id].home)); said.push(a.slice(a.indexOf(G.P[id].home) + G.P[id].home.length + 2)); }
+  assert.ok(said.length >= 24, `${said.length}`); assert.equal(new Set(said.slice(0, 10)).size, 10, said.slice(0, 10).join('\n')); said.forEach((x, i) => assert.notEqual(x, said[i - 1]));
+  for (const p of Object.values(G.P)) if (p.hi) assert.doesNotMatch(p.hi, /^(Good )?(Morning|Afternoon|Evening)[.,!](?! Morning)/, p.n);
+});
+
 test('whatever you press, something answers: a line, a sound or somebody talking', () => {
   const seen = new Set(), did = new Set(), saves = []; for (const [goal, ...at] of [['log', 100, 480, 1040], ['ring', 740, 1170]]) for (const t of at) { const G = fresh({ voyage: 'cruise', goal }); skip(G, 1440 + t); saves.push(JSON.stringify(G.S)); }
   for (const t of [-120, 515]) { const G = fresh({ goal: 'log' }); skip(G, last(G) + t); saves.push(JSON.stringify(G.S)); }
