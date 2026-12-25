@@ -357,7 +357,7 @@ export function gangwayScene(G) {
     const card = me.bag.find(b => b.k === 'card');
     if (card) add('Hand over the card you borrowed', card.n, .8 - lv * .07, 'borrowed', { who: card.who }, `“You’ve gone ashore already,” ${he} says. “Ten minutes ago. Taller.”`);
     const f = Object.keys(S.npc).filter(o => !G.P[o].crew && !G.P[o].kid && (S.npc[o].ally || S.npc[o].warm >= 60)).sort((a, b) => (S.npc[b].ally ? 100 : 0) + S.npc[b].warm - (S.npc[a].ally ? 100 : 0) - S.npc[a].warm)[0];
-    if (f) add(`Walk down with ${G.P[f].n}`, S.npc[f].ally ? 'They’ve been waiting for you' : 'They think you’ve got a ticket', S.npc[f].ally ? .93 - lv * .04 : .66 - lv * .08, 'family', { who: f }, `“One card, two people,” ${he} says. “I can count to two.”`);
+    if (f) add(`Walk down with ${G.P[f].n}`, S.npc[f].room === 'ashore' ? `They’ve come back up for you${S.npc[f].ally ? '' : ', and think you’ve got a ticket'}` : S.npc[f].ally ? 'They’ve been waiting for you' : 'They think you’ve got a ticket', S.npc[f].ally ? .93 - lv * .04 : .66 - lv * .08, 'family', { who: f }, `“One card, two people,” ${he} says. “I can count to two.”`);
     add('“I’ll only be a minute.”', opts.length ? `${He}’ll want to see a card` : 'It’s all you’ve got', .16 - lv * .04 + (S.npc.gil.warm > 40 ? .4 : 0), 'bluff', {}, `“Card,” ${he} says. You haven’t got one. ${He} can see you haven’t got one.`);
   } else add('Pick up a case and carry it down', 'As if it’s your job', .6 - lv * .1, 'porter', {}, `“Bags go off from the hold,” ${he} says. “Everyone knows that. Who are you?”`);
   opts.push({ t: 'Not yet', bye: 1, f() {} });

@@ -59,7 +59,7 @@ export function waysOff(G) {
   const alone = pax.some(id => S.npc[id].know.name && S.npc[id].know.cabin && S.parties[G.P[id].party].ids.length === 1);
   return [
     { t: 'A card of your own', how: S.id ? `${S.id.n}, ${S.id.cabin}` : f.joined ? 'The missing passenger has come aboard after all' : f.burnt > 1 ? 'The front desk won’t fall for it again' : 'Somebody booked and never came. The front desk will print their card if you know the name and the home town', when: gate, have: !!S.id, gone: late },
-    { t: 'A friend’s arm', how: pal ? `${G.P[pal].n} would walk down with you` : empty ? 'They’ve all gone ashore' : 'Somebody the People page calls a friend', when: gate, have: !!pal, gone: !pal && empty },
+    { t: 'A friend’s arm', how: pal ? `${G.P[pal].n} would ${S.npc[pal].room === 'ashore' ? 'come back up and ' : ''}walk down with you` : empty ? 'They’ve all gone ashore' : 'Somebody the People page calls a friend', when: gate, have: !!pal, gone: !pal && empty },
     ...(S.id && !card ? [] : [{ t: 'A borrowed card', how: card ? card.n : !empty ? 'From a passenger you’ve told the truth' : alone ? 'They’ve all gone ashore. The front desk might print one, if you know a name and a cabin' : 'They’ve all gone ashore', when: gate, have: !!card, gone: !card && empty && !alone }]),
     { t: 'With the luggage', how: 'Climb into a trunk. You don’t need anything', when: `Baggage Hold, ${at(OFF.trunk[0])} the night before, to ${at(OFF.trunk[1])}`, have: true, gone: h >= OFF.trunk[1] },
     { t: 'Carrying the bags', how: 'In a steward’s jacket or a boiler suit', when: `Baggage Hold, ${span(OFF.porter)}`, have: PORTER.includes(S.me.out) || bag.some(b => b.k === 'outfit' && PORTER.includes(b.o)), gone: h >= OFF.porter[1] },

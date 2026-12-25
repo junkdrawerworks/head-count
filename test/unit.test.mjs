@@ -764,6 +764,14 @@ test('the gangway says what you’d be leaving undone, and when there’s nothin
   const G = at('letter', { done: true }), only = () => gangwayScene(G).opts.find(o => /only be a minute/.test(o.t)).s; for (const id in G.S.npc) Object.assign(G.S.npc[id], { warm: 0, ally: 0 }); assert.equal(only(), 'It’s all you’ve got'); G.S.npc[Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid)].warm = 70; assert.equal(only(), 'He’ll want to see a card'); G.S.npc.dragan.room = 'lobby'; assert.equal(only(), 'She’ll want to see a card');
 });
 
+test('a friend who’s gone ashore says they’ve come back up for you, on the gangway and in the Notebook, until she sails', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S, id = pal(G), n = S.npc[id], port = S.days.findIndex(d => d.port && !d.last), small = () => { put(G, 'lobby'); S.me.out = 'casual'; return gangwayScene(G).opts.find(o => /^Walk down with/.test(o.t)); }, arm = () => waysOff(G).find(w => w.t === 'A friend’s arm');
+  skip(G, port * 1440 + 480); const p = n.plan; n.room = 'lido'; n.warm = 65; assert.match(small().s, /^They think you’ve got a ticket\./); n.ally = 1; assert.match(small().s, /^They’ve been waiting for you\./); assert.equal(arm().how, `${G.P[id].n} would walk down with you`);
+  n.room = 'ashore'; assert.match(small().s, /^They’ve come back up for you\. This isn’t where you were going$/); n.plan = p;
+  // On the last day they've all gone by eleven, and it's the same odds as ever.
+  for (const min of [660, 780, 955]) { skip(G, last(G) + min); assert.equal(n.room, 'ashore'); n.ally = 1; n.warm = 90; assert.equal(small().s, 'They’ve come back up for you'); assert.equal(small().p, .93); assert.deepEqual([arm().how, arm().have, arm().gone], [`${G.P[id].n} would come back up and walk down with you`, true, false]); n.ally = 0; n.warm = 65; assert.equal(small().s, 'They’ve come back up for you, and think you’ve got a ticket'); assert.equal(small().p, .66); }
+});
+
 test('being caught is one of the twelve postcards, and not a way of leaving', () => {
   const says = n => albumSheet(Object.fromEntries(Object.keys(ENDINGS).reverse().slice(0, n).map(k => [k, 1]))).match(/<p>([^<]*)/)[1];
   assert.equal(says(0), 'There are 12 ways a voyage can end. You get a postcard for each.'); assert.equal(says(1), 'You’ve 1 of the 12 postcards. There’s one for every way a voyage can end.'); assert.equal(says(3), 'You’ve 3 of the 12 postcards. There’s one for every way a voyage can end.'); assert.equal(says(12), 'You’ve all 12 postcards. There’s one for every way a voyage can end.');
