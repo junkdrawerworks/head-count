@@ -1183,6 +1183,12 @@ test('after you’ve collapsed, whatever ran out comes before a wash until there
   }
 });
 
+test('what it says about sleeping in one place is so: a bed can be found the first night, and then it’s searched', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 1380); put(G, 'prom'); Object.assign(S.me, { food: 90, rest: 40, neat: 90 }); S.nest = { bag: 7 }; G.hint = null; const s = guide(G); assert.equal(s.act, 'sleep'); assert.equal(s.why, 'Sleep somewhere different each night. Somebody may have found last night’s bed, and Security looks there again.');
+  // Whichever bed gave you away, the last page doesn't say that moving it would have saved you.
+  for (const text of ['Baggage Hold: one pillow, still warm.', 'Linen Locker, A Deck: towels slept on.', 'Lifeboat 4: a person-shaped dent.']) { const G = fresh({ voyage: 'cruise' }), S = G.S; S.t = 1440 + 760; put(G, 'laundry'); evidence(G, 40, text); S.count = 80; caughtScene(G, 'dragan', 'card').opts.find(o => o.t === 'Go quietly').f(); assert.equal(lesson(G), 'Next time, get a cabin or borrow a sofa: a bed made in the Baggage Hold or a linen locker gets found sooner or later.'); }
+});
+
 test('a room says when it’s crew only, shut, or has a tray outside, before you get there and once you have, and only when it’s so', () => {
   const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 720); const kept = JSON.stringify(G0.S), KIND = { zone: 'Crew only', misfit: 'Wrong uniform' };
   const tile = (G, id) => placesSheet(G).split('<button').find(b => b.includes(`data-arg="${id}"`)).match(/<small>(.*?)<\/small>/)[1], lines = G => [...herePanel(G, {}).matchAll(/<p class="state[^>]*>(.*?)<\/p>/g)].map(m => `|${m[1]}`).join('');

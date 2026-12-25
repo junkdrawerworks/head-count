@@ -151,7 +151,7 @@ function bed(G, why, lent) {                                               // le
   const slept = Object.keys(S.nest).some(r => S.nest[r] > .5), all = ['bag', 'linen3', 'linen2', 'stores', 'laundry', 'boat', 'engine'].filter(r => empty(G, r, 10) && !(r === 'boat' && (today(S).rough || bosunDue(S, 600)))), fresh = all.filter(r => !(S.hot[r] > S.t) && !(S.nest[r] > 4));
   const ok = fresh.length ? fresh : all.sort((a, b) => (S.nest[a] || 0) - (S.nest[b] || 0)).slice(0, 1);   // you've slept in all of them: the one they'd least notice
   const here = ok.includes(me.room) ? me.room : ok.length && near(G, ok.length > 1 ? ok.filter(r => r !== 'engine') : ok);
-  return here ? at(G, here, 'sleep', { why: why || (slept ? 'Sleep somewhere different each night, or somebody finds the dent.' : 'After 22:00 the night guard questions anyone still up.') }) : null;
+  return here ? at(G, here, 'sleep', { why: why || (slept ? 'Sleep somewhere different each night. Somebody may have found last night’s bed, and Security looks there again.' : 'After 22:00 the night guard questions anyone still up.') }) : null;
 }
 function wash(G) {
   const S = G.S, why = 'You look slept-in, and it makes people wonder about you.', own = [S.id && cabinId(S.id.cabin), S.sofa && cabinId(S.sofa.cabin)].find(r => r && canEnter(G, r));
