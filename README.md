@@ -23,7 +23,7 @@
 - **The purser is counting.** Every missing sandwich goes in his ledger, and the counter in the corner rolls from 54 towards 55. When he's sure, there's a full muster and a search.
 - **Four reasons to be aboard,** three lengths of voyage, and twelve ways off the ship. You get a postcard for each. Every voyage deals a different set of passengers into different cabins.
 - On a computer: Space pauses, 1 to 3 set the speed, the arrow keys look around, G lists the rooms, T takes you where the yellow box says, N opens the notebook, W waits an hour and F finds you.
-- No account and no server. Your voyage and postcards stay in your browser. It works offline and installs to a phone's home screen.
+- No account and no server. Your voyage and postcards stay in your browser, and if you leave in the middle of a question, they're still asking when you come back. With the game open in two tabs, the one you opened last has the voyage. It works offline and installs to a phone's home screen.
 
 ## Running it
 
@@ -54,6 +54,6 @@ To put it online with GitHub Pages: **Settings → Pages → Build and deploymen
 - `js/sound.js`: the sea, the engine, the horn and the rest, also made in code.
 - `js/ui.js`: the words and buttons on the page. `js/app.js`: time, fingers, keys and saving.
 - `js/edge-guard.js`: keeps a drag near the side of a phone's screen from counting as Back.
-- `test/bots.mjs`: four kinds of player. One presses anything, one hides the whole way, one makes friends, and one does only what the yellow box says. `test/voyages.mjs` holds the box to the truth: every room it sends you to opens, and every button it names is there.
+- `test/bots.mjs`: four kinds of player. One presses anything, one hides the whole way, one makes friends, and one does only what the yellow box says. `test/voyages.mjs` holds the box to the truth: every room it sends you to opens, and every button it names is there. It also checks after every step that nothing's been left hanging: nobody stuck between decks, no chase with nobody chasing. `test/saves.mjs` leaves at awkward moments and comes back.
 - `fonts/`: Corben and Jost (SIL Open Font License), served from here so nothing loads from elsewhere.
 - `sw.js`: keeps a copy for using offline, and opens from it when the connection isn't answering. `FILES` in it is a fingerprint of the files it keeps: change one and `npm test` says what to set it to, so a release never leaves the copy half old.

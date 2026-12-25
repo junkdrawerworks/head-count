@@ -35,7 +35,7 @@ export function truth(G, s) {
 
 // Nothing left over: whatever just ended has let go of everybody it had hold of. Checked after every step.
 export function clean(G) {
-  const S = G.S, me = S.me, is = (ok, why) => assert.ok(ok, `${why} (minute ${Math.round(S.t)}, in ${me.room || me.at || 'the passage'})`); if (G.scene || S.over) return;
+  const S = G.S, me = S.me, is = (ok, why) => assert.ok(ok, `${why} (minute ${Math.round(S.t)}, in ${me.room || me.at || 'the passage'})`); if (G.scene) is(G.scene.opts.length, `nothing to answer: ${G.scene.text}`); if (G.scene || S.over) return;
   is(me.wp.length || !(me.d % 1), 'you’re standing between decks'); is(!(me.room && me.at), 'in a room, and at a door'); is(!(me.wp.length && (me.hidden || me.asleep)), 'walking, and hidden or asleep'); is(!(me.asleep && me.busy), 'asleep, and busy');
   is(me.wp.length || !me.goal || me.room === me.goal || me.at === me.goal, 'on the way somewhere, and standing still');
   is(!S.muster || S.t <= S.muster.to + 1, 'the muster never ended'); is(!S.sofa || S.t <= S.sofa.until + 1, 'the sofa’s still yours after nine');
