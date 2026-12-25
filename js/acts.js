@@ -188,18 +188,19 @@ function lookIn(G, r) {
 }
 function searchCabin(G, r) {
   const S = G.S, who = S.cabins[r.num].party || [], g = S.goal; S.cabins[r.num].searched = 1;      // what isn't here today won't be here tomorrow
-  if (!who.length) { say(G, r.num === 306 ? 'Everything’s in its place. The bed’s made. There’s one chair, facing the door.' : 'Nothing but a Bible and a sewing kit.'); return; }
+  const no = g.id === 'ring' && !g.done ? 'No ring. ' : '';
+  if (!who.length) { say(G, no + (r.num === 306 ? 'Everything’s in its place. The bed’s made. There’s one chair, facing the door.' : 'Nothing but a Bible and a sewing kit.')); return; }
   for (const id of who) { const k = S.npc[id].know; k.name = 1; k.cabin = 1; k.home = 1; k.job = 1; }
   const been = () => evidence(G, 2, `Cabin ${r.num}: “someone’s been through my things”.`);
   if (g.id === 'ring' && !g.done && who.includes(g.who)) {
     const worn = today(S).formal && hour(S) > 17.5 && !who.some(id => S.npc[id].room === r.id);
     g.found = 1;
-    if (worn) { been(); say(G, 'A ring box, open, empty. They’re wearing it. It’s formal night.', 'warn'); delete S.used['ransack' + r.num]; delete S.cabins[r.num].searched; return; }
+    if (worn) { been(); say(G, 'A ring box, open, empty. They’re wearing it. It’s formal night.', 'warn'); delete S.used['ransack' + r.num]; delete S.cabins[r.num].searched; S.cabins[r.num].box = S.t; return; }
     got(G, 'It’s in a sock, in a shoe, in a bag. Garnet, three small pearls, one gone. It’s hers.'); been(); evidence(G, 9, `Cabin ${r.num}: a ring missing. The owner’s vague about where they got it.`); return;
   }
   been();
   const names = who.map(id => G.P[id].n).join(' and ');
-  if (chance(S, .4) && S.me.bag.length < BAG) { put(G, { k: 'food', n: 'A box of chocolates', v: 20 }); say(G, `${names}. Home town, family photographs, and a box of chocolates, which you take.`); } else say(G, `${names}. You know where they’re from now, and what they do, and that they fold their socks.`);
+  if (chance(S, .4) && S.me.bag.length < BAG) { put(G, { k: 'food', n: 'A box of chocolates', v: 20 }); say(G, `${no}${names}. Home town, family photographs, and a box of chocolates, which you take.`); } else say(G, `${no}${names}. You know where they’re from now, and what they do, and that they fold their socks.`);
 }
 
 export function actsHere(G) {

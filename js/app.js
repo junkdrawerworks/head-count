@@ -24,7 +24,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
 let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, unread = 0;
-let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false;
+let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false;
 
 setSound(prefs.sound);
 
@@ -138,6 +138,7 @@ sheet.addEventListener('close', () => {
   const was = open; open = null; sheet.innerHTML = '';
   if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away' || was === 'end') home();      // there's no ship to go back to
 });
+sheet.addEventListener('toggle', e => { if (e.target.matches('.fold')) folded = !e.target.open; }, true);      // the clues stay folded once you've folded them
 sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end' && open !== 'away' && !hushed()) sheet.close(); });
 
 const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3.6v14H5zM11.4 3H15v14h-3.6z"/></svg>', play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.8 16.6 10 5 17.2z"/></svg>' };
@@ -230,11 +231,11 @@ const DO = {
   step: () => {
     const m = G.S.me; if (G.scene || G.S.over || m.busy || m.asleep) return;
     const s = guide(G); if (!there(G, s)) { if (m.goal === s.room && m.wp.length) { follow = true; paused = false; } else go(s.room); return; }
-    if (s.tab) { tab = s.tab; show('notebook', notebook(G, tab)); return; }
+    if (s.tab) { tab = s.tab; show('notebook', notebook(G, tab, folded)); return; }
     const b = s.wait ? $('wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
   },
   skip: () => { delete G.S.tour; refresh(true); save(); },
-  why: () => { tab = 'why'; show('notebook', notebook(G, tab)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
+  why: () => { tab = 'why'; show('notebook', notebook(G, tab, folded)); }, notebook: () => { unread = 0; show('notebook', notebook(G, tab, folded)); }, count: () => { tab = 'count'; show('notebook', notebook(G, tab, folded)); }, tab: (b, arg) => { tab = arg; show('notebook', notebook(G, tab, folded)); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
   talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o && !o.off || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
   act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
   use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') { paused = false; start(G, 'eatitem', +i); } else change(G, +i); happened(); refresh(true); },

@@ -3,7 +3,7 @@ import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship
 import { TOPICS, START_PORT } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd } from './world.js';
-import { GOALS, ENDINGS, goalSteps, goalLine, whose, tipText, endingText, won, gaveAway, lesson } from './goals.js';
+import { GOALS, ENDINGS, goalSteps, goalLine, whose, GROUPS, groupOf, tipText, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG, MEALS, wakeTime } from './acts.js';
 import { guide, there, tour } from './guide.js';
 import { reason } from './noticed.js';
@@ -133,20 +133,26 @@ export function placesSheet(G) {
 }
 
 const TABS = [['people', 'People'], ['today', 'Today'], ['why', 'Why'], ['count', 'Count']];
-export function notebook(G, tab) {
-  const body = { people: peopleTab, today: todayTab, why: whyTab, count: countTab }[tab](G);
+export function notebook(G, tab, folded) {
+  const body = { people: peopleTab, today: todayTab, why: whyTab, count: countTab }[tab](G, folded);
   return `${sheetHead('Notebook')}<div class="tabs" role="tablist">${TABS.map(([id, n]) => `<button type="button" role="tab" aria-selected="${id === tab}" data-do="tab" data-arg="${id}">${n}</button>`).join('')}</div><div class="body" role="tabpanel">${body}</div>`;
 }
-function peopleTab(G) {
-  const S = G.S, ids = Object.keys(S.npc).filter(id => { const k = S.npc[id].know; return k.name || k.home || k.job; });
-  if (!ids.length) return '<p style="margin-top:12px">You haven’t met anybody yet. What people tell you about themselves goes here, and so does what you’ve told them.</p>';
+const cluesHead = S => S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered';
+// While you're looking for somebody, the clues are at the top, and people are in with whoever else it could or couldn't be.
+function peopleTab(G, folded) {
+  const S = G.S, g = S.goal, seek = g.clues && !g.done, ids = Object.keys(S.npc).filter(id => { const k = S.npc[id].know; return k.name || k.home || k.job; });
+  const clues = seek ? `<details class="fold"${folded ? '' : ' open'}><summary>${cluesHead(S)}</summary>${g.clues.map(c => `<p>${esc(c)}</p>`).join('')}</details>` : '';
+  if (!ids.length) return `${clues}<p style="margin-top:12px">You haven’t met anybody yet. What people tell you about themselves goes here, and so does what you’ve told them.</p>`;
   const rank = id => (S.npc[id].mode ? 500 : 0) + (S.npc[id].ally ? 200 : 0) + S.npc[id].warm + S.npc[id].sus * .4 + (S.npc[id].last || 0) / 1e4;
-  return ids.sort((a, b) => rank(b) - rank(a)).map(id => {
+  const row = (id, note = '') => {
     const p = G.P[id], n = S.npc[id], k = n.know, likes = p.t.filter((_, i) => k['t' + i]).map(t => TOPICS[t].toLowerCase());
-    const facts = [p.crew ? p.role : cap(p.d), k.home && p.home && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
+    const facts = [p.crew ? p.role : cap(p.d), k.home && p.home && !note.startsWith('From') && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
     const mood = n.sus > 40 && !n.ally ? '<p class="hot">Suspicious of you</p>' : `<p class="${n.ally || n.warm >= 35 ? 'friend' : 'quiet'}">${feeling(n)}</p>`;
-    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.n)}</strong><p>${esc(facts)}</p>${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
-  }).join('');
+    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.n)}</strong><p>${esc(facts)}</p>${note ? `<p class="told">${esc(note)}</p>` : ''}${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
+  };
+  ids.sort((a, b) => rank(b) - rank(a)); if (!seek) return ids.map(id => row(id)).join('');
+  const at = {}; for (const id of ids) { const [k, note] = groupOf(G, id); (at[k] ||= []).push(row(id, note)); }
+  return clues + Object.entries(GROUPS[g.id]).filter(([k]) => at[k]).map(([k, n]) => `<h3>${n}</h3>${at[k].join('')}`).join('');
 }
 const hm = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 function todayTab(G) {
@@ -162,7 +168,7 @@ function todayTab(G) {
 }
 function whyTab(G) {
   const S = G.S, g = GOALS[S.goal.id];
-  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues && S.goal.done ? `<p class="clue">${esc(S.goal.id === 'letter' ? `Birdie is ${whose(G)}` : `It was ${whose(G)}`)}.</p>` : S.goal.clues ? `<h3>${S.goal.id === 'letter' ? 'What the letter says' : 'What she remembered'}</h3>${S.goal.clues.map(c => `<p class="clue">${esc(c)}</p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : s.gone ? 'gone' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off the ship on the last day</h3><ul class="dots"><li>The gangway opens in the Lobby at half past eight. The bosun checks cards against faces.</li><li>A card of your own, a borrowed one, or a friend’s arm will get you past him.</li><li>So might leaving with the luggage, or as one of the crew.</li><li>Crew search every room from one o’clock, and she sails again at four.</li></ul>`;
+  return `<h3>${esc(g.n)}</h3><p>${esc(g.d)}</p>${S.goal.clues && S.goal.done ? `<p class="clue">${esc(S.goal.id === 'letter' ? `Birdie is ${whose(G)}` : `It was ${whose(G)}`)}.</p>` : S.goal.clues ? `<h3>${cluesHead(S)}</h3>${S.goal.clues.map(c => `<p class="clue">${esc(c)}</p>`).join('')}` : ''}<h3>What’s left to do</h3><ul class="steps">${goalSteps(G).map(s => `<li class="${s.done ? 'done' : s.gone ? 'gone' : ''}">${esc(s.t)}</li>`).join('')}</ul><h3>Ways off the ship on the last day</h3><ul class="dots"><li>The gangway opens in the Lobby at half past eight. The bosun checks cards against faces.</li><li>A card of your own, a borrowed one, or a friend’s arm will get you past him.</li><li>So might leaving with the luggage, or as one of the crew.</li><li>Crew search every room from one o’clock, and she sails again at four.</li></ul>`;
 }
 function countTab(G) {
   const S = G.S, lv = level(S), byDay = {};

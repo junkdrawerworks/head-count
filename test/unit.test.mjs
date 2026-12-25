@@ -425,8 +425,8 @@ test('the box doesn’t look for Birdie once they’ve gone ashore for good, or 
     const there = c.flatMap(r => S.cabins[ROOMS[r].num].party || []); assert.ok(there.every(id => !fits(G).includes(id)), 'it hasn’t got the ring, and they still fit');
     skip(G, 2 * 1440 + 700); for (const r of c) assert.ok(!cabins(G).includes(r), `${r} again, the day after`); assert.ok(!S.goal.done);
     // The right one's box, empty on formal night, is another matter.
-    const f = S.days.findIndex(d => d.formal); skip(G, f * 1440 + 1170); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); ACTS.ransack.done(G); assert.ok(!S.goal.done && S.goal.found); assert.ok(fits(G).includes(w.id), 'the right cabin was ruled out');
-    skip(G, last(G) + 20); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); assert.ok(actsHere(G).some(a => a.id === 'ransack')); ACTS.ransack.done(G); assert.ok(S.goal.done, 'it wasn’t back after midnight');
+    const f = S.days.findIndex(d => d.formal); skip(G, f * 1440 + 1170); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); ACTS.ransack.done(G); assert.ok(!S.goal.done && S.goal.found); assert.ok(fits(G).includes(w.id), 'the right cabin was ruled out'); assert.match(notebook(G, 'people'), new RegExp(`Could have the ring</h3>[^]*The ring’s box is in ${w.cabin}\\. Look again after midnight<`));
+    skip(G, last(G) + 20); assert.match(notebook(G, 'people'), new RegExp(`The ring’s box is in ${w.cabin}\\. The ring should be back in it<`)); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); assert.ok(actsHere(G).some(a => a.id === 'ransack')); ACTS.ransack.done(G); assert.ok(S.goal.done, 'it wasn’t back after midnight');
   }
   assert.ok(searched > 6, `${searched}`);
 });
@@ -466,6 +466,41 @@ test('doing what you came for is the first thing you’re told, before what it c
     for (const r of ['control', 'capt', 'bridge']) { alone(G, r); if (r === 'bridge') Object.assign(S.npc.capt ?? S.npc.finch, { room: r, d: S.me.d, x: S.me.x + 10, wp: [], what: 'work', pose: 'stand', f: -1, ally: 0, warm: 0 }); const sack = S.me.bag.length; ACTS.shoot.done(G); k++; assert.match(bag(G), new RegExp(`Photographs: ${k} of 3`)); assert.equal(S.me.bag.length, sack); if (k < 3) assert.ok(!G.out.some(e => e.type === 'goal')); }
     good(G, /^Got it\. That’s all three\.$/);
   }
+});
+
+test('the Notebook sorts people by what you’ve found out, and never puts anybody in the wrong half', () => {
+  const heads = html => html.split('<h3>').slice(1).map(s => [s.split('</h3>')[0], [...s.matchAll(/<strong>([^<]+)</g)].map(m => m[1])]), under = (G, id) => heads(notebook(G, 'people')).find(([, names]) => names.includes(G.P[id].n.replace(/&/g, '&amp;')))?.[0], line = (G, id) => notebook(G, 'people').split('<div class="known">').find(r => r.includes(`<strong>${G.P[id].n}<`));
+  const NOT = { letter: 'Not Birdie', ring: 'Haven’t got the ring' }, COULD = { letter: 'Could be Birdie', ring: 'Could have the ring' };
+  for (const goal of ['letter', 'ring']) for (let seed = 1; seed <= 60; seed++) {
+    const G = newGame({ seed, voyage: Object.keys(VOYAGES)[seed % 3], goal }), S = G.S, g = S.goal, w = G.P[g.who]; let r = seed * 7919; const some = () => (r = r * 48271 % 2147483647) / 2147483647 < .5;
+    // Learn some things about some people, hand the letter to some of them, and go through some cabins. The one it is only ever turns out right.
+    for (const id in S.npc) { const k = S.npc[id].know; for (const f of ['name', 'home', 'job', 'cabin', 't0', 't1']) if (some()) k[f] = 1; if (goal === 'letter' && !G.P[id].crew && !G.P[id].kid && id !== g.who && some() && some()) S.npc[id].wrong = 1; }
+    if (goal === 'ring') for (const c of CABINS) if (c.num !== w.cabin && some() && some()) { put(G, c.id); S.used = {}; ACTS.ransack.done(G); S.me.bag.length = 1; }
+    const page = notebook(G, 'people'), says = heads(page);
+    for (const id in S.npc) {
+      const p = G.P[id], n = S.npc[id], k = n.know, at = under(G, id); if (!(k.name || k.home || k.job)) { assert.equal(at, undefined); continue; }
+      const empty = goal === 'ring' && k.cabin && S.cabins[p.cabin]?.searched, away = k.home && p.home !== w.home;
+      assert.equal(at, p.crew || p.kid ? 'Crew and children' : n.wrong || empty || away ? NOT[goal] : k.home ? COULD[goal] : 'Don’t know where they’re from yet', `${goal} ${seed}: ${p.n}`);
+      if (n.wrong) assert.match(line(G, id), /Not Birdie\. You’ve asked/); else if (empty && !p.crew && !p.kid) assert.match(line(G, id), new RegExp(`No ring in ${p.cabin}`));
+    }
+    assert.notEqual(under(G, g.who), NOT[goal]); assert.ok(says.every(([, names]) => names.length), 'a heading with nobody under it');
+    // Nothing it says needs you to have been told a job, a subject or a number of people, and it never does the other two clues for you.
+    const plain = page.replace(/<[^>]+>/g, ' '); assert.doesNotMatch(plain, /\d+ (of|people|left)|ruled out|like the letter|fits/); for (const c of g.clues) assert.ok(page.includes(c.replace(/&/g, '&amp;')), c);
+    S.npc[g.who].know = { name: 1, home: 1 }; const bare = line(G, g.who); S.npc[g.who].know = { name: 1, home: 1, job: 1, t0: 1, t1: 1, cabin: 1 }; const note = s => s.match(/class="told">([^<]*)/)[1]; assert.equal(note(line(G, g.who)), note(bare), 'it gave it away'); assert.match(note(bare), /Check the other two clues$/);
+    // Done, or with nobody to look for, it's one list again.
+    g.done = true; assert.doesNotMatch(notebook(G, 'people'), /<h3>|<details/); g.done = false; assert.match(notebook(G, 'people'), /<details class="fold" open>/); assert.match(notebook(G, 'people', true), /<details class="fold">/);
+  }
+  assert.doesNotMatch(notebook(fresh(), 'people'), /<h3>|<details/); const G = fresh({ goal: 'letter' }); for (const id in G.S.npc) G.S.npc[id].know = {}; assert.match(notebook(G, 'people'), /<details[^]*You haven’t met anybody yet/);
+});
+
+test('nobody’s offered the letter twice, a wrong guess says so, and so does a cabin with no ring in it', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const G = fresh({ seed, goal: 'letter' }), S = G.S; skip(G, 1440 + 700); const id = Object.keys(G.P).find(id => { const p = G.P[id]; return !p.crew && !p.kid && id !== S.goal.who && S.npc[id].room !== 'ashore'; }), n = S.npc[id], near = () => { put(G, 'library'); Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 30, told: 'vague', what: 'sit', pose: 'sit' }); };
+    near(); let c = talk(G, id); const give = c => c.opts.findIndex(o => /I think this is for you/.test(o.t)); assert.equal(give(c), -1, 'before you’ve said a word'); c = c.opts.find(o => o.topic).f(); const i = give(c), last = c.opts.findLastIndex(o => o.topic || /Where’s home|What do you do|Heard anything/.test(o.t));
+    assert.ok(last >= 0 && i > last, 'the letter’s in front of the questions'); assert.ok(i < c.opts.length - 1); c = c.opts[i].f(); assert.match(c.text, /\nNot Birdie, then\.$/); assert.equal(give(c), -1, 'offered to them again');
+    near(); c = talk(G, id); for (let k = 0; k < 3 && c?.opts.some(o => o.topic); k++) { c = c.opts.find(o => o.topic).f(); assert.equal(give(c), -1, 'and again, the next time you talked'); }
+  }
+  for (let seed = 1; seed <= 6; seed++) for (const goal of ['ring', 'passage']) { const G = fresh({ seed, goal }), S = G.S; skip(G, 1440 + 700); for (const r of CABINS) { if (goal === 'ring' && r.num === G.P[S.goal.who].cabin) continue; put(G, r.id); S.me.bag = []; G.out.length = 0; ACTS.ransack.done(G); assert.equal(/^No ring\. [A-Z]/.test(G.out.filter(e => e.type === 'say').at(-1).text), goal === 'ring', `${r.num}`); } }
 });
 
 test('chased, the box sends you somewhere to hide that isn’t past whoever’s after you, and the list of rooms says where you can', () => {

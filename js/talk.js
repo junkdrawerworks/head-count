@@ -181,11 +181,6 @@ function menu(G, id, c, text) {
   const l = S.lost.find(l => l.who === id && l.got === 1), li = me.bag.findIndex(b => b.k === 'lost' && b.id === l?.id);
   if (li >= 0) opts.push({ t: `“Is this yours?”`, s: `Give back: ${me.bag[li].n.toLowerCase()}`, f: () => { me.bag.splice(li, 1); l.got = 2; warm(n, 46); calm(n); emit(G, 'bag', {}); return again(pick(S, ['They don’t say thank you straight away. They have to hold it for a bit first.', '“Oh. Oh, you found it.” They’ve got hold of your sleeve.', '“I’d given it up,” they say. “I’d honestly given it up.”']), 0); } });
 
-  if (S.goal.id === 'letter' && !S.goal.done && !p.crew && !p.kid && !crewMe && c.n > 0) opts.push({ t: '“I think this is for you.”', s: 'If they’re not Birdie, they’ll wonder where you got it', f: () => {
-    if (S.goal.who === id) { S.goal.done = true; me.bag = me.bag.filter(b => b.k !== 'letter'); n.ally = 1; n.warm = 100; calm(n); emit(G, 'goal', {}); return { who: id, text: `${first(p)} looks at the envelope and doesn’t open it.\n“Nobody’s called me Birdie since—” and then ${p.p === 'she' ? 'she' : 'he'} does open it, and reads it, and reads it again.\n“How did you get here with this?” So you say.`, opts: [{ t: 'Stay a while', s: 'They’ll walk down the gangway with you', f: () => leave(G, id, { n: 4 }) }] }; }
-    n.wrong = 1; warm(n, -12); n.sus = Math.min(100, n.sus + 26); mark(G, id, 'letter', 26); return again('They read the first line, fold it up again and hand it back. “This isn’t for me,” they say. “Where did you get it?”', 2);
-  } });
-
   if (c.left > 0) {
     if (crewMe && !p.crew) {
       opts.push({ t: 'Clear the glasses, slowly', s: 'People talk in front of a uniform', f: () => { const f = learnFact(G, id); return again(f || 'They’re talking about the shrimp.'); } });
@@ -207,6 +202,11 @@ function menu(G, id, c, text) {
     }
     if (!n.used.includes('tip')) opts.push({ t: '“Heard anything?”', s: 'Gossip about rooms, keys and people', f: () => { n.used.push('tip'); const t = chance(S, .5) ? null : gossipTip(G, id); const f = t || learnOther(G, id); return again(f ? `“${f}”` : '“Nothing I’d repeat.” They wait to be asked again, and then the moment’s gone.'); } });
   }
+  // Below what you could ask them first, and never twice to the same person.
+  if (S.goal.id === 'letter' && !S.goal.done && !n.wrong && !p.crew && !p.kid && !crewMe && c.n > 0) opts.push({ t: '“I think this is for you.”', s: 'If they’re not Birdie, they’ll wonder where you got it', f: () => {
+    if (S.goal.who === id) { S.goal.done = true; me.bag = me.bag.filter(b => b.k !== 'letter'); n.ally = 1; n.warm = 100; calm(n); emit(G, 'goal', {}); return { who: id, text: `${first(p)} looks at the envelope and doesn’t open it.\n“Nobody’s called me Birdie since—” and then ${p.p === 'she' ? 'she' : 'he'} does open it, and reads it, and reads it again.\n“How did you get here with this?” So you say.`, opts: [{ t: 'Stay a while', s: 'They’ll walk down the gangway with you', f: () => leave(G, id, { n: 4 }) }] }; }
+    n.wrong = 1; warm(n, -12); n.sus = Math.min(100, n.sus + 26); mark(G, id, 'letter', 26); return again('They read the first line, fold it up again and hand it back. “This isn’t for me,” they say. “Where did you get it?”\nNot Birdie, then.', 2);
+  } });
   // Favours
   const fav = [], gift = o => fav.push(full(S) ? { ...o, s: 'Your bag’s full', off: 1 } : o);
   if (!crewMe || p.crew) {
