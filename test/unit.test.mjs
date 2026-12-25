@@ -864,6 +864,8 @@ test('what you’re told about the drill, the weather and a locked door is so', 
   const R = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => fresh({ seed, voyage: 'long' })).find(G => G.S.days.some(d => d.rough)), D = R.S.days.findIndex(d => d.rough); skip(R, D * 1440 + 660);
   assert.match(notebook(R, 'today'), /Rough weather\. The open decks are empty, and walking is slower\./); assert.ok(canEnter(R, 'sun')); for (const r of ['sun', 'prom', 'pool']) assert.deepEqual(inside(R, r).filter(id => !G.P[id].crew), [], `somebody’s out on the ${r}`);
   const panel = () => { Object.assign(R.S.me, { room: null, at: 'capt', d: 7, x: 860, wp: [] }); return herePanel(R, {}); }; assert.match(panel(), /An officer’s key ring opens it\. Officers carry them\./); R.S.tips.push('sauna'); assert.match(panel(), /key ring opens it\. Staff Captain Vane leaves his in the Spa/);
+  // Why you've stopped is the first thing under the name of the place, and it's only said once.
+  for (const at of ['office', 'capt', 'c301']) { Object.assign(R.S.me, { at, d: ROOMS[at].d, x: ROOMS[at].cx }); const h = herePanel(R, {}); assert.match(h, /^<h2>Outside [^<]+<\/h2><p class="state locked">It’s locked\. [^<]+<\/p><p class="state[^"]*" data-live="seen">/, at); assert.equal(h.split('It’s locked').length, 2); }
 });
 
 test('you hear that the missing passenger is coming in time to do something about it', () => {

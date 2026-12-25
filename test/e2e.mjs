@@ -96,6 +96,12 @@ for (const [width, height] of [[390, 844], [390, 664], [360, 640]]) {
   await scene({ t: 1440 + 660, me: { food: 20 } }); await tap('#pause'); assert.deepEqual(await under(), ok('use'), `the sandwich at ${width} by ${height}`);
 }
 await page.setViewportSize({ width: 390, height: 844 });
+// Stopped at a locked door, you see why before you see anything else, and without scrolling.
+for (const [width, height] of [[844, 390], [390, 844], [360, 640]]) {
+  await page.setViewportSize({ width, height }); await scene({ t: 1440 + 660, room: 'lobby', me: { food: 90 } }); await page.evaluate(() => { const { G, rooms } = headcount, r = rooms.office; Object.assign(G.S.me, { room: null, at: 'office', d: r.d, x: r.cx, lane: 0, wp: [] }); headcount.refresh(true); }); await tap('#pause');
+  assert.match(await page.textContent('h2 + .locked'), /^It’s locked\. An officer’s key ring opens it\./); assert.ok(await inView('.locked'), `why the door won’t open is out of sight at ${width} by ${height}`); assert.ok(await page.evaluate(() => document.querySelector('.locked').getBoundingClientRect().bottom < document.querySelector('.step').getBoundingClientRect().top));
+}
+await page.setViewportSize({ width: 390, height: 844 });
 // With nothing to do it's the Wait button, and waiting stops when there's something to do again.
 await scene({ t: 1440 + 690, me: { food: 59, hidden: true }, goal: 'passage', room: 'bag' }); await page.evaluate(() => { headcount.G.S.stats.met = 20; headcount.G.S.id = { n: headcount.G.S.noshow.n, cabin: headcount.G.S.noshow.cabin }; headcount.refresh(true); });
 assert.match(await page.textContent('.step'), /Press “Wait an hour”/); assert.ok(await page.isVisible('#wait.next')); await tap('#wait'); await until(async () => await page.textContent('#wait') === 'Wait an hour', 15000, 'never stopped waiting'); assert.ok(await S('S.t') < 1440 + 735, 'waited straight through the start of lunch'); assert.match(await page.textContent('#feed'), /You stop waiting: lunch (is on|starts at 12:00)\./, 'nothing said why');

@@ -86,7 +86,7 @@ canvas.drag { cursor: grabbing; }
 .panel h2 { font-size: 21px; }
 .panel h3, .sheet h3 { margin: 15px 0 6px; font-size: 14px; font-weight: 700; color: var(--mute); }
 .state { margin-top: 2px; color: var(--ink2); font-size: 15px; }
-.state.seen { color: var(--red); font-weight: 600; }
+.state.seen { color: var(--red); font-weight: 600; } .state.locked { color: var(--ink); font-weight: 600; }
 .tour { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 9px; font-size: 14px; font-weight: 700; color: var(--mute); } .tour + .step { margin-top: 5px; }
 .tour button { position: relative; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; } .tour button::after { content: ''; position: absolute; inset: -13px -10px -12px; }
 .step { display: block; width: 100%; margin-top: 10px; padding: 9px 12px 10px; border-radius: 10px; background: var(--brasslite); color: #42310a; font-size: 16px; font-weight: 600; line-height: 1.28; text-align: left; box-shadow: inset 0 0 0 1.5px #d9b75c, 0 2px 0 #d9b75c; }
