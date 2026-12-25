@@ -131,14 +131,16 @@ const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3
 const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
 const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function refresh(force) {
-  const S = G.S, m = S.me, lv = level(S), port = docked(S), stopped = paused || !!G.scene;
+  const S = G.S, m = S.me, lv = level(S), port = docked(S);
   text($('clock'), dayAndTime(S));
   text($('level'), port && lv < 2 ? `In port: ${port}` : LEVELS[lv].n); $('level').className = lv > 1 ? 'hot' : '';
   const t = $('tally'); if (!t.firstChild) t.innerHTML = tally(S.count); t.querySelector('.strip').style.transform = `translateY(${(-S.count / 2).toFixed(1)}%)`; t.setAttribute('aria-label', `The purser’s count: ${Math.round(S.count)}% sure there’s one too many. Open his ledger`);
   put($('needs'), needsBar(G)); put($('aim'), aimLine(G));
-  put($('pause'), stopped ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
+  // While somebody's talking to you the ship waits, so there's nothing to pause, nowhere to go and no hour to wait.
+  $('app').classList.toggle('asking', !!G.scene); for (const b of [$('pause'), $('places')]) b.disabled = !!G.scene;
+  put($('pause'), paused ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
   text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed: ${speed} of 3`);
-  text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep;
+  text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep || !!G.scene;
   // Where the box is pointing. If it said to wait, waiting stops as soon as it has something better.
   const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (waiting > 0 && idle && s.do && !s.wait) waiting = 0;
   $('wait').classList.toggle('next', !!s.wait && !(waiting > 0));
@@ -153,7 +155,10 @@ function refresh(force) {
   panel.className = 'panel' + (G.scene ? ' scene' + (G.scene.tense ? ' tense' : '') + (performance.now() < quiet ? ' fresh' : '') : '');
   const top = panel.scrollTop; panel.innerHTML = html;
   if (G.scene !== wasScene) { panel.scrollTop = 0; wasScene = G.scene; if (had || G.scene) panel.querySelector('.opt, .act:not(:disabled)')?.focus({ preventScroll: true, focusVisible: false }); } else { panel.scrollTop = top; if (had?.do) [...panel.querySelectorAll(`[data-do="${had.do}"]`)].find(b => b.dataset.arg === had.arg && b.dataset.id === had.id)?.focus({ preventScroll: true }); }
+  more();
 }
+// The bottom edge fades while there's more to scroll to.
+const more = () => panel.classList.toggle('below', panel.scrollHeight - panel.scrollTop - panel.clientHeight > 10); panel.addEventListener('scroll', more, { passive: true });
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -167,7 +172,7 @@ function frame(now) {
       tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw;
       if (S.t - saved > 45) save();
     }
-    if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); refresh(true); save(); }
+    if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
     if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G), true); play('click'); save(); }
     if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += (m.x + (m.wp.length ? m.f * 40 : 0) - V.x) * k; V.y += (floorY(m.d) - 44 - V.y) * k; V.clamp(); }
   }
@@ -202,7 +207,7 @@ const DO = {
   menu: () => show('menu', menuSheet(prefs.sound, true, kept)),
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
   giveup: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to hand yourself in'; return; } shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
-  pause: () => { paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; paused = false; refresh(); },
+  pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; paused = false; refresh(); },
   wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (!G.scene) show('places', placesSheet(G)); }, go: (b, arg) => { sheet.close(); go(arg); },
   // The yellow box: to the room or the person, and once you're there, to the button it names. Pressing that is up to you.
@@ -225,7 +230,7 @@ const DO = {
   stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
   share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; out.firstChild.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };
-function speak(id) { if (!canTalk(G, id)) return; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
+function speak(id) { if (!canTalk(G, id)) return; paused = false; follow = true; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
 document.addEventListener('click', e => { wakeSound(); const b = e.target.closest('[data-do]'); if (b && !b.disabled && !(hushed() && b.closest('.opts, .sheet'))) DO[b.dataset.do]?.(b, b.dataset.arg); });
 panel.addEventListener('pointerdown', () => { held = true; }); addEventListener('pointerdown', () => { if (performance.now() < quiet) early = true; });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = early = false; }, 60));
