@@ -5,7 +5,7 @@
 **A stowaway game on a small, elderly cruise ship. The manifest says 54 people are aboard the Second Wind, and you make 55.** You see the whole ship cut open, with everybody on it going about their own day: they get up, eat, work, go ashore, fall asleep. Find food, somewhere to sleep and a wash, keep your story straight, and last until the last port. Meanwhile the purser counts plates.
 
 <p align="center">
-  <img src="docs/phone-lunch.png" alt="Lunch in the Lido Buffet, drawn as a cutaway of the ship. Twenty-odd passengers sit in a row, one with a question mark over her head. Below, a yellow box says who to talk to next and what to ask, and there are buttons for having lunch, pocketing something for later and looking around" width="250">
+  <img src="docs/phone-lunch.png" alt="Lunch in the Lido Buffet, drawn as a cutaway of the ship. Twenty-odd passengers sit in a row, one with a question mark over her head. Below, a yellow box says who to talk to next and what to ask, with a button for her right under it. After that come buttons for having lunch and pocketing something for later" width="250">
   &nbsp;
   <img src="docs/phone-question.png" alt="The Chief of Security asks which cabin you’re in, because she keeps seeing you and can’t place you. The answers are cabin 306, cabin 302, being completely lost, and running, each marked with how likely it is to work" width="250">
   &nbsp;
@@ -15,7 +15,7 @@
 ## How it plays
 
 - **Tap a room to walk there.** Hold a finger on a room or a person to see the name and stay where you are. Drag to look around the ship, and pinch or scroll to get closer. What you can do in a room is listed under the picture, or beside it on a wide screen. The Go to button has every room as a list.
-- **The yellow box says what to do next,** where, and with which button. Tap it and you walk there. The button is outlined when you arrive, and pressing it is up to you. The first voyage has a short tour, which you can skip, and its clock waits for your first tap.
+- **The yellow box says what to do next,** where, and with which button. Tap it and you walk there. When you arrive the button is right under the box, and pressing it is up to you. The first voyage has a short tour, which you can skip, and its clock waits for your first tap.
 - **Everybody has a timetable.** Twenty-four crew work shifts, thirty passengers have breakfast and hobbies and a dinner table. Cabins are empty when the people in them are at the show, so the game is mostly about knowing where everyone is.
 - **People wonder about things that don't fit:** the wrong clothes, the wrong deck, the same face too often. When the bubble over someone's head fills up, they come and ask, and you're told what it is about you. You can name a cabin, but remember which one. They will.
 - **What you wear matters.** Passengers look through a uniform. The people who really wear one look twice.
