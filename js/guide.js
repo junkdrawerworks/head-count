@@ -76,9 +76,11 @@ const roomy = S => !full(S);
 
 // ---------- places ----------
 const HIDES = ['laundry', 'stores', 'bag', 'linen3', 'linen2', 'engine', 'boat'];
+// Whether the bosun looks in the lifeboat in the next so many minutes. He's there from half past eight to quarter to nine.
+const bosunDue = (S, mins) => S.days.some((d, D) => d.boats && S.t < D * DAY + 527 && S.t + mins > D * DAY + 505);
 const hideAt = (G, room, o) => at(G, room, 'hide', o);
 function hideSpot(G, o) {
-  const S = G.S, me = S.me, all = HIDES.filter(r => r !== me.room && empty(G, r, 2) && !(S.hot[r] > S.t)), clear = S.chase ? all.filter(r => !past(G, r, S.chase)) : all, ok = clear.length ? clear : all;
+  const S = G.S, me = S.me, all = HIDES.filter(r => r !== me.room && empty(G, r, 2) && !(S.hot[r] > S.t) && !(r === 'boat' && bosunDue(S, 30))), clear = S.chase ? all.filter(r => !past(G, r, S.chase)) : all, ok = clear.length ? clear : all;
   return me.room && ROOMS[me.room].hide && !watchers(G).length && hideAt(G, me.room, o) || ok.length && hideAt(G, near(G, ok), o) || null;
 }
 // Where fewest people would see you, crew least of all.
@@ -118,7 +120,7 @@ function starving(G) {
 function bed(G, why) {
   const S = G.S, me = S.me, own = S.id && cabinId(S.id.cabin), sofa = S.sofa && S.sofa.until > S.t + 60 && cabinId(S.sofa.cabin);
   const mine = own && at(G, own, 'sleep', { why: why || 'It’s your own bed. Nobody will question it.' }) || sofa && at(G, sofa, 'sleep', { then: 'The sofa’s yours until 9:00.', why }); if (mine) return mine;
-  const slept = Object.keys(S.nest).some(r => S.nest[r] > .5), all = ['bag', 'linen3', 'linen2', 'stores', 'laundry', 'boat', 'engine'].filter(r => empty(G, r, 10) && !(r === 'boat' && today(S).rough)), fresh = all.filter(r => !(S.hot[r] > S.t) && !(S.nest[r] > 4));
+  const slept = Object.keys(S.nest).some(r => S.nest[r] > .5), all = ['bag', 'linen3', 'linen2', 'stores', 'laundry', 'boat', 'engine'].filter(r => empty(G, r, 10) && !(r === 'boat' && (today(S).rough || bosunDue(S, 600)))), fresh = all.filter(r => !(S.hot[r] > S.t) && !(S.nest[r] > 4));
   const ok = fresh.length ? fresh : all.sort((a, b) => (S.nest[a] || 0) - (S.nest[b] || 0)).slice(0, 1);   // you've slept in all of them: the one they'd least notice
   const here = ok.includes(me.room) ? me.room : ok.length && near(G, ok.length > 1 ? ok.filter(r => r !== 'engine') : ok);
   return here ? at(G, here, 'sleep', { why: why || (slept ? 'Sleep somewhere different each night, or somebody finds the dent.' : 'After 22:00 the night guard questions anyone still up.') }) : null;

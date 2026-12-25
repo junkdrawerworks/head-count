@@ -344,6 +344,14 @@ test('the timetable greys what’s over, and not what’s still on', () => {
   assert.doesNotMatch(notebook(G, 'today'), /What just happened/); S.said = [{ t: 1500, n: 0, text: 'One.' }, { t: 1501, n: 3, text: 'Two.' }]; assert.match(notebook(G, 'today'), /What just happened<\/h3>.*Two\.<\/span><b>\+3<.*One\./);
 });
 
+test('the bosun looks in the lifeboat when he’s said to, and the yellow box doesn’t send you to bed in it the night before', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const G = fresh({ seed, voyage: 'cruise', goal: 'passage' }), S = G.S, D = S.days.findIndex(d => d.boats); skip(G, D * 1440 - 130); let sent = 0;
+    for (const id in S.npc) S.npc[id].sus = 0; for (const r of ['laundry', 'lobby', 'prom', 'sun']) { put(G, r); Object.assign(S.me, { rest: 12, food: 95, neat: 90, hidden: false }); sent += guide(G).room === 'boat'; } assert.equal(sent, 0, 'sent to bed where he looks');
+    skip(G, D * 1440 + 516); assert.equal(S.npc.gil.room, 'boat', `day ${D + 1}, 8:36`); skip(G, D * 1440 + 535); assert.notEqual(S.npc.gil.room, 'boat');
+  }
+});
+
 test('the day has one number everywhere, and the small hours belong to the night before', () => {
   const G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }), S = G.S;
   for (const [t, says, n] of [[1439, 'Day 1, 23:59', 1], [1441, 'Night 1, 0:01', 1], [1485, 'Night 1, 0:45', 1], [1679, 'Night 1, 3:59', 1], [1681, 'Day 2, 4:01', 2], [2 * 1440 + 200, 'Night 2, 3:20', 2]]) {

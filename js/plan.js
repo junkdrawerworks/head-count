@@ -79,8 +79,8 @@ export function crewPlan(G, id, D) {
       rooms.forEach((n, k) => add(h + .15 + k * each, cabinId(n), r === 'CLEAN' ? 'clean' : 'turn'));
     } else add(h, r, w || 'work');
   });
-  // Every other morning the bosun looks in the lifeboat.
-  if (id === 'gil' && day.boats) { add(8.5, 'boat', 'search'); add(8.75, 'prom', 'work'); }
+  // Every other morning the bosun looks in the lifeboat, at half past eight. He's coming from the gangway, so he sets out at ten past.
+  if (id === 'gil' && day.boats) { add(8.2, 'boat', 'search'); add(8.75, 'prom', 'work'); }
   if (day.drill && ['santos', 'joon', 'marisol', 'keith', 'dee', 'magnus', 'sal', 'odette', 'gil', 'vane'].includes(id)) { cut(out, base + 630, base + 665); add(10.5, chance(S, .5) ? 'prom' : 'sun', 'drill'); add(11.05, afterDrill(id, bed), 'work'); }
   if (day.last) {
     // Turnaround: from one o'clock they go through the whole ship.
