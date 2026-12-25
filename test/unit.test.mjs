@@ -940,6 +940,34 @@ const beside = (G, id, o = {}) => { put(G, 'library'); Object.assign(G.S.me, { h
 const pal = G => Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid && id !== G.S.goal.who);
 const FAVOURS = { ring: /bought a ring from my/, truth: /^Tell them the truth/, card: /borrow your key card/, passkey: /I need a key/, plate: /something from the buffet/, table: /at your table tonight/, shower: /use your shower/, sofa: /slept on your sofa/, spare: /going spare/ };
 
+test('what ends the voyage says so before you press it, and what comes after you if you run', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S, f = pal(G), F = G.P[f], line = (c, re) => c.opts.find(o => re.test(o.t))?.s; skip(G, 1440 + 760); put(G, 'library');
+  for (const why of ['card', 'gate', 'found', 'chase']) assert.equal(line(caughtScene(G, 'dragan', why), /^Go quietly$/), 'This ends the voyage'); S.flags.collapsed = 1; assert.equal(collapseScene(G, 'food').opts[0].s, 'This ends the voyage'); S.flags.collapsed = 0;
+  // They know what you are only if you told them.
+  S.npc[f].warm = 80; assert.equal(line(caughtScene(G, 'dragan', 'card'), /^Ask for/), 'They’d pay your fare. That ends the voyage'); S.npc[f].ally = 1; assert.equal(line(caughtScene(G, 'dragan', 'card'), /^Ask for/), 'They know what you are. They’d pay your fare. That ends the voyage');
+  // Whoever it is, what the button says is what they do.
+  let c = caughtScene(G, 'dragan', 'card'); assert.equal(line(c, /^Run$/), 'Security will chase you. Get out of sight, then hide'); c.opts.find(o => o.t === 'Run').f(); assert.equal(S.chase, 'dragan'); S.chase = null; S.npc.dragan.mode = null;
+  c = caughtScene(G, 'odette', 'card'); assert.equal(line(c, /^Run$/), 'They’ll go and report you'); c.opts.find(o => o.t === 'Run').f(); assert.equal(S.chase, null); assert.equal(S.npc.odette.mode, 'report'); assert.ok(F);
+});
+
+test('stopped at the gangway, the last page names the way past that you had and didn’t use, and never one you hadn’t', () => {
+  // At a port of call Ms. Dragan has the gangway. Tries a thing until it doesn't come off, and goes quietly.
+  const kept = {}; for (const goal of ['passage', 'letter']) { const G = fresh({ voyage: 'cruise', goal }); skip(G, G.S.days.findIndex(d => d.port && !d.last) * 1440 + 700); kept[goal] = JSON.stringify(G.S); } const { days } = JSON.parse(kept.letter), LAST = `wait for ${days.at(-1).port} on day ${days.length}`;
+  const at = (f, goal = 'letter') => { const G = restore(JSON.parse(kept[goal])), S = G.S; S.goal.done = goal === 'letter'; put(G, 'lobby'); S.me.out = 'casual'; Object.assign(S.npc.dragan, { room: 'lobby', d: S.me.d }); f?.(G, pal(G)); return G; };
+  const stopped = (re, f, goal) => { for (let i = 1; i < 3000; i++) { const G = at(f, goal); G.S.r = i * 7919; const s = gangwayScene(G); assert.equal(s.who, 'dragan'); const o = s.opts.find(o => re.test(o.t)); assert.ok(o, `${s.opts.map(o => o.t)}`); const c = o.f(); if (G.S.over) continue; c.opts.find(o => o.t === 'Go quietly').f(); assert.equal(G.S.over.how, 'gate'); return [G, lesson(G), endSheet(G, true)]; } assert.fail('she let you off every time'); };
+  const minute = /only be a minute/, friend = /^Walk down with/, know = (G, id) => { G.S.npc[id].ally = 1; G.S.npc[id].warm = 90; }, like = (G, id) => { G.S.npc[id].warm = 65; }, mine = G => { G.S.id = { n: G.S.noshow.n, cabin: G.S.noshow.cabin }; }, theirs = (G, id) => give(G, { k: 'card', n: 'Somebody’s key card', cabin: 301, who: id }), WAYS = /^Next time, get a key card, make a friend/;
+  let [G, l, h] = stopped(minute, know); const n = G.P[pal(G)].n; assert.equal(l, `Next time, walk down with ${n}. That nearly always works.`); assert.ok(h.includes(l)); assert.doesNotMatch(h, /make a friend/);
+  assert.equal(stopped(minute, like)[1], `Next time, walk down with ${n}. That works more often than not.`); assert.equal(stopped(minute, mine)[1], 'Next time, hand over your key card. That nearly always works.'); assert.equal(stopped(minute, theirs)[1], 'Next time, hand over the card you borrowed. That mostly works.');
+  assert.equal(stopped(/^Pick up a case/, (G, id) => { know(G, id); G.S.me.out = 'steward'; })[1], `Next time, get out of that uniform, and walk down with ${n}. That nearly always works.`);
+  // With nothing done yet, it wasn't the port to do it at either.
+  assert.equal(stopped(minute, know, 'passage')[1], `Next time, ${LAST}, and walk down with ${n}. That nearly always works.`); assert.equal(stopped(/^Pick up a case/, (G, id) => { mine(G); G.S.me.out = 'steward'; }, 'passage')[1], `Next time, ${LAST}, get out of that uniform, and hand over your key card. That nearly always works.`);
+  // What you tried was the best you had. It mostly works, or there's a surer way to do it.
+  assert.equal(stopped(friend, know)[1], 'Walking down with a friend who knows nearly always works. This time it didn’t.'); assert.equal(stopped(friend, like)[1], `Next time, tell ${n} the truth before you walk down together. With somebody who knows, it nearly always works.`); assert.equal(stopped(/your key card/, mine)[1], 'A key card of your own nearly always works. This time it didn’t.');
+  assert.match(stopped(/you borrowed/, theirs)[1], /^Next time, get a key card of your own, or make a friend/); assert.match(stopped(minute)[1], WAYS); assert.match(stopped(/^Pick up a case/, G => { G.S.me.out = 'steward'; })[1], WAYS);
+  // A friend who'd make it worse than even isn't worth naming.
+  assert.match(stopped(minute, (G, id) => { like(G, id); G.S.count = 60; G.S.me.neat = 30; })[1], WAYS);
+});
+
 test('a friend never offers you less for liking you more: every favour you’ve earned can be asked for, all day, tidy or not', () => {
   let most = 0, folded = 0;
   for (const goal of ['ring', 'passage']) for (const who of ['pal', 'winston', 'joon']) {

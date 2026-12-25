@@ -119,12 +119,13 @@ export function challenge(G, id, why) {
   }
   const friend = Object.keys(S.npc).filter(f => f !== id && (S.npc[f].warm >= 45 || S.npc[f].ally) && !G.P[f].kid && !(crewMe && !G.P[f].crew)).sort((a, b) => (S.npc[b].ally ? 100 : 0) + S.npc[b].warm - (S.npc[a].ally ? 100 : 0) - S.npc[a].warm)[0];
   if (friend && !used['f' + friend]) { const q = S.npc[friend], here = q.room && q.room === me.room; roll({ t: `“I’m with ${G.P[friend].n}. Ask them.”`, s: here && awake(S, q) ? 'They’re right there' : q.ally ? 'They’ll back you up' : 'If they’re asked, they might', key: 'f' + friend }, .6 + q.warm / 300 + (q.ally ? .2 : 0) + (here ? .15 : 0), [`“Oh, you’re with ${first(G.P[friend])}! Why didn’t you say?”`], [`“${first(G.P[friend])} says they’ve no idea who you are.” It isn’t true. Or they were flustered. Either way.`], () => { q.warm = Math.max(0, q.warm - 4); }); }
-  if (!S.muster && !S.flags.noRun) opts.push({ t: 'Run', s: p.sec ? 'They’ll come after you' : 'They’ll go straight to the purser', f: () => run(G, id) });
+  if (!S.muster && !S.flags.noRun) opts.push({ t: 'Run', s: RUNS(p), f: () => run(G, id) });
   // At a muster, in somebody's cabin, with every line used, there'd be one answer or none. You can always say sorry, and you can always say nothing.
   if (!opts.length) roll({ t: 'Say sorry, and keep on saying it', s: 'You’ve run out of anything better' }, .5, ['“All right. All right. Off you go.”'], ['“Sorry for what, exactly?”']);
   if (opts.length < 2) opts.push({ t: 'Say nothing', s: p.sec ? 'They’ll draw their own conclusions' : 'They’ll take it to the purser', f: () => lose('They wait. You wait. It isn’t an answer, and they notice that.') });
   return { who: id, text: '“' + pick(S, ASK[asks] || ASK.security) + '”', opts, tense: 1, ask: 1, saw: reason(n.odd) };
 }
+const RUNS = p => p.sec ? 'Security will chase you. Get out of sight, then hide' : 'They’ll go and report you';
 function run(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   const cost = stopBusy(G, 1); if (cost) say(G, cost, 'warn');
@@ -145,10 +146,10 @@ const caught = (G, id, how, more) => end(G, 'caught', { who: id, how, at: G.S.me
 export function caughtScene(G, id, why, line) {
   const S = G.S, p = G.P[id], opts = [];
   const friend = Object.keys(S.npc).filter(f => !G.P[f].crew && !G.P[f].kid && (S.npc[f].ally || S.npc[f].warm >= 78)).sort((a, b) => S.npc[b].warm - S.npc[a].warm)[0];
-  if (friend) opts.push({ t: `Ask for ${G.P[friend].n}`, s: 'They know what you are, or they’ve guessed', p: S.npc[friend].ally ? .95 : .7, f: () => chance(S, S.npc[friend].ally ? .95 : .7) ? end(G, 'paid', { who: friend }) : caught(G, id, why) });
-  if (why !== 'chase' && !S.chase) opts.push({ t: 'Run', s: 'You know the ship as well as they do by now', f: () => run(G, id) });
+  if (friend) opts.push({ t: `Ask for ${G.P[friend].n}`, s: `${S.npc[friend].ally ? 'They know what you are. ' : ''}They’d pay your fare. That ends the voyage`, p: S.npc[friend].ally ? .95 : .7, f: () => chance(S, S.npc[friend].ally ? .95 : .7) ? end(G, 'paid', { who: friend }) : caught(G, id, why) });
+  if (why !== 'chase' && !S.chase) opts.push({ t: 'Run', s: RUNS(p), f: () => run(G, id) });
   if (why === 'chase' && !S.flags.slipped) opts.push({ t: 'Slip out of your jacket and keep going', s: 'It’ll only work once', p: .4, f: () => { S.flags.slipped = 1; if (!chance(S, .4)) return caught(G, id, why); S.npc[id].hold = S.t + 7; run(G, id); S.npc[id].hold = S.t + 7; } });
-  opts.push({ t: 'Go quietly', f: () => caught(G, id, why) });
+  opts.push({ t: 'Go quietly', s: 'This ends the voyage', f: () => caught(G, id, why) });
   return { who: id, text: (line ? line + '\n' : '') + (why === 'chase' ? 'There’s a hand on your shoulder. “That’s enough, now.”' : '“I think you’d better come with me.”'), opts, tense: 1, ask: why };
 }
 export function collapseScene(G, why) {
@@ -159,7 +160,7 @@ export function collapseScene(G, why) {
   const there = (a, x, pose) => Object.assign(a, { room: 'medical', at: null, d: 4, x, lane: .7, wp: [], pose });
   there(me, 716, 'lie'); Object.assign(me, { hidden: false, goal: null, lane: 1 }); S.chase = null; for (const n of Object.values(S.npc)) if (n.mode === 'chase' || n.mode === 'approach') { n.mode = null; n.go = true; }
   for (const [i, id] of (S.flags.collapsed ? [who, 'dragan'] : [who]).entries()) Object.assign(there(S.npc[id], 744 + i * 22, 'stand'), { go: true, mode: null });      // nor on their way to tell on you
-  if (S.flags.collapsed) return { who, text: doc ? 'You wake up in the Sick Bay again. Dr. Weiss is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says the doctor. “You’re not anybody.”' : `You wake up in the Sick Bay again. The doctor’s ashore. ${first(G.P[who])} is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says Ms. Dragan. “You’re not anybody.”`, opts: [{ t: 'Go quietly', f: () => caught(G, 'dragan', 'collapse', { why }) }] };
+  if (S.flags.collapsed) return { who, text: doc ? 'You wake up in the Sick Bay again. Dr. Weiss is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says the doctor. “You’re not anybody.”' : `You wake up in the Sick Bay again. The doctor’s ashore. ${first(G.P[who])} is there, and so is Ms. Dragan, with her hat in her hands.\n“You’re not ill,” says Ms. Dragan. “You’re not anybody.”`, opts: [{ t: 'Go quietly', s: 'This ends the voyage', f: () => caught(G, 'dragan', 'collapse', { why }) }] };
   return { who, text: `${food ? 'The floor comes up. When you open your eyes' : 'You shut your eyes for a second, standing up. When you open them'} you’re in the Sick Bay ${doc ? 'with a drip in your arm and a doctor looking at an empty folder' : `with a glass of water in your hand. The doctor’s ashore, so it’s ${first(G.P[who])}, looking at an empty folder`}.\n“${food ? 'When did you last eat' : 'When did you last sleep'}?” ${she} says. “And who are you?”`, opts: [{ t: '“I’m fine. I should get back to my cabin.”', s: `${she === 'he' ? 'He' : 'She'} writes it down for the purser`, f: () => {
     S.flags.collapsed = 1; Object.assign(me, { food: 46, rest: 58, lane: .7, pose: 'stand' });
     evidence(G, 12, 'Sick Bay: a person collapsed. No name, no cabin, no file.');
@@ -345,8 +346,10 @@ export function gangwayScene(G) {
     return { who: null, text: `There’s a gangway, a clipboard and an empty stool. Nobody’s on it.${desk ? ` ${desk === 'finch' ? 'Mr. Finch' : 'Bea'} is at the desk behind you, writing something down.` : ''}`, tense: desk ? 1 : 0, opts: [{ t: 'Walk off', s: [desk ? 'Don’t hurry' : '', note].filter(Boolean).join('. '), ...(desk ? { p: pp } : {}), f: () => { if (!desk || chance(S, pp)) return fin('lunch'); S.npc[desk].sus = 80; return challenge(G, desk, 'gate'); } }, { t: 'Not yet', bye: 1, f() {} }] };
   }
   const he = G.P[who].p, He = he === 'she' ? 'She' : 'He', him = he === 'she' ? 'her' : 'him';
-  const fail = text => { S.npc[who].sus = 100; S.npc[who].odd = odd(G, who, 'gate'); if (who === 'dragan') return caughtScene(G, who, 'gate', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
-  const add = (t, s, pp, kind, extra, no) => { pp = clamp(pp - (me.neat < 40 ? .12 : 0)); opts.push({ t, s: [s, note].filter(Boolean).join('. '), p: pp, f: () => chance(S, pp) ? fin(kind, extra) : fail(no) }); };
+  const fail = (text, o) => { S.tried = { kind: o.kind, p: o.p, who: o.who, better: better(o) }; S.npc[who].sus = 100; S.npc[who].odd = odd(G, who, 'gate'); if (who === 'dragan') return caughtScene(G, who, 'gate', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
+  // What you had to show and didn't, if it was likelier than what you tried, for the last page. In a uniform, that's what you'd have had out of it.
+  const better = tried => { const out = me.out; me.out = 'casual'; const o = gangwayScene(G).opts.filter(o => ['card', 'borrowed', 'family'].includes(o.kind) && o.kind !== tried.kind && o.p >= .5 && o.p > tried.p).sort((a, b) => b.p - a.p)[0]; me.out = out; return o && { kind: o.kind, p: o.p, who: o.who }; };
+  const add = (t, s, pp, kind, extra, no) => { pp = clamp(pp - (me.neat < 40 ? .12 : 0)); const o = { t, s: [s, note].filter(Boolean).join('. '), p: pp, kind, who: extra.who, f: () => chance(S, pp) ? fin(kind, extra) : fail(no, o) }; opts.push(o); };
   if (OUTFITS[me.out].k === 'pax') {
     if (S.id) add('Hand over your key card', `${S.id.n}, ${S.id.cabin}`, .98, 'card', {}, '');
     const card = me.bag.find(b => b.k === 'card');

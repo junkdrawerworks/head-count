@@ -174,6 +174,16 @@ const LEDGER = [
   [/bed slept in/, 'make the bed before you leave a cabin'], [/^Sick Bay/, 'eat and sleep before you’re on the floor'], [/one pillow|a fur coat|person-shaped|towels slept on|a rice sack|behind the boiler|a cart of sheets/, 'don’t sleep in the same place every night'], [/ring missing/, 'do that on the last night, when there’s less time to be looked for'],
 ];
 const WAYS = 'get a key card, make a friend who’ll walk you off, or climb into a trunk in the Baggage Hold the night before';
+// Stopped on the gangway: what you had on you that would have done better, or why what you tried mostly works. She only stands
+// there at a port of call, so if you'd still something to do aboard, the time to use it was the last port.
+const mostly = p => p >= .85 ? 'nearly always works' : p >= .7 ? 'mostly works' : 'works more often than not', SHOW = { card: () => 'hand over your key card', borrowed: () => 'hand over the card you borrowed', family: (G, id) => `walk down with ${G.P[id].n}` };
+function atGate(G, { kind, p, who, better: b }) {
+  const S = G.S, end = S.days.length, soon = !today(S).last && !(goalDone(S) && S.goal.id !== 'passage'), first = [soon && `wait for ${S.days[end - 1].port} on day ${end}`, kind === 'porter' && 'get out of that uniform'].filter(Boolean);
+  if (b) return `Next time, ${first.length ? `${first.join(', ')}, and ` : ''}${SHOW[b.kind](G, b.who)}. That ${mostly(b.p)}.`;
+  if (kind === 'family' && !S.npc[who].ally) return `Next time, tell ${G.P[who].n} the truth before you walk down together. With somebody who knows, it nearly always works.`;
+  if (kind === 'family' || kind === 'card') return `${kind === 'card' ? 'A key card of your own' : 'Walking down with a friend who knows'} ${mostly(p)}. This time it didn’t.`;
+  return kind === 'borrowed' ? 'Next time, get a key card of your own, or make a friend who’ll walk you off. A borrowed card is more of a gamble.' : `Next time, ${WAYS}.`;
+}
 // One thing to do differently, picked by what was missing. Nothing, if you did what you came for.
 export function lesson(G) {
   const S = G.S, o = S.over, end = S.days.length, port = S.days[end - 1].port;
@@ -183,6 +193,7 @@ export function lesson(G) {
   if (o.kind !== 'caught') return { letter: 'Next time, ask more people where they’re from and what they do, then check People against Why in the Notebook.', ring: 'Next time, ask people where they’re from, find who fits what she remembered, and search their cabin while they’re out.', log: 'Next time, look at when each room is empty. The Notebook keeps what you hear, under Today.' }[S.goal.id] || '';
   if (o.trunk) return S.count >= 50 ? 'Next time, climb in while the purser’s less than 50% sure. Above that it’s an even chance.' : 'It works nine times in ten. This was the tenth.';
   if (o.how === 'collapse') return o.why === 'rest' ? 'Next time, lie down before the Sleep bar turns red. Lifeboat 4 and the Baggage Hold are good places.' : 'Next time, eat more. The Lido Buffet serves four times a day.';
+  if (o.how === 'gate' && S.tried) return atGate(G, S.tried);
   if (o.how === 'gate' || today(S).last && !pastBosun(G)) return `Next time, ${WAYS}.`;
   const top = S.ledger.filter(e => e.n > 0).sort((a, b) => b.n - a.n)[0], big = S.count >= 75 && top && LEDGER.find(([re]) => re.test(top.text));
   return big ? `Next time, ${big[1]}.` : o.odd ? `Next time, ${next(o.odd)}.` : '';
