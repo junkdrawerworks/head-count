@@ -353,14 +353,15 @@ function stands(G, s) {
   return !s.some || inside(G, s.room).some(id => unmet(G, id));
 }
 // Keeps to one step while you're on your way to it, so the box doesn't change its mind under you: until you're there, or
-// it's no good any more, or something that can't wait comes up, or it's been the best part of half an hour.
+// it's no good any more, or something that can't wait comes up, or it's been the best part of half an hour. A step
+// worded for being there already (“Press…”, “Tap…”) goes as soon as you leave.
 export function guide(G) {
   const S = G.S, me = S.me, now = plan(G) || { id: 'idle', ...wait('Nothing needs doing.', '') }, was = G.hint?.s, urgent = s => s.hot && s.id !== 'stared';
-  if (was?.room && S.t >= G.hint.t && S.t < G.hint.t + 25 && me.room !== was.room && me.at !== was.room && now.room !== me.room) {
+  if (was?.room && !G.hint.there && S.t >= G.hint.t && S.t < G.hint.t + 25 && me.room !== was.room && me.at !== was.room && now.room !== me.room) {
     const same = now.id === was.id && now.act === was.act && now.id !== 'report', walking = me.goal === was.room && !urgent(was) && !urgent(now);
     if ((same || walking) && stands(G, was)) return was;
   }
-  G.hint = { s: now, t: S.t }; return now;
+  G.hint = { s: now, t: S.t, there: there(G, now) }; return now;
 }
 // Whether you're where the box wants you, so that all that's left is the button.
 export const there = (G, s) => { const { me, npc } = G.S; return s.who ? canTalk(G, s.who) || !!me.room && npc[s.who].room === me.room : !s.room || me.room === s.room || me.at === s.room; };

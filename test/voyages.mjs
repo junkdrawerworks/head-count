@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { play } from './bots.mjs';
 import { actsHere, meal } from '../js/acts.js';
 import { goalSteps, endingText, won, GOALS } from '../js/goals.js';
-import { guide } from '../js/guide.js';
+import { guide, there } from '../js/guide.js';
 import { ROOMS } from '../js/ship.js';
 import { reason, KEYS } from '../js/noticed.js';
 import { restore, people, nameOf, canEnter, watchers, inside, awake, today, hour } from '../js/world.js';
@@ -24,6 +24,7 @@ export function truth(G, s) {
     if (here && !me.wp.length) { const a = actsHere(G).find(a => a.id === s.act && a.arg === s.arg); is(a, 'no such button'); is(s.do.includes(`“${a.label}”`) && !a.off, 'the button says something else'); }
     is(!['hide', 'shoot', 'passkey', 'tin', 'galley'].includes(s.act) || here || s.room === 'bridge' || !inside(G, s.room).some(id => awake(S, S.npc[id]) && id !== S.chase), 'somebody’s in there');
   } else if (s.room) is(canEnter(G, s.room) || s.id === 'report', 'can’t get in');
+  if (s.room && !there(G, s)) is(!/^(Press|Tap) /.test(s.do), 'you aren’t there');
   if (s.use !== undefined) is(me.bag[s.use]?.k === 'outfit' && s.do.includes(me.bag[s.use].n) && (s.room || !watchers(G).length), 'can’t change here');
   if (s.act === 'eatitem') is(me.bag[s.arg]?.k === 'food', 'nothing to eat');
   if (/^Stay hidden/.test(s.do)) is(me.hidden, 'you aren’t');
