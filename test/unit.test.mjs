@@ -749,6 +749,13 @@ test('when a room turns on you the box says so before anything else: where to le
   G = at(1440 + 780, 'lido', [pax[0]], 60); G.S.me.food = 20; G.S.me.bag = []; s = guide(G); assert.equal(s.act, 'pocket'); G.S.me.bag = [{ k: 'food', n: 'Two rolls', v: 20 }]; G.S.used = Object.fromEntries(['breakfast', 'lunch', 'tea', 'supper'].flatMap(m => [['pocket' + m, 1e9], ['buffet' + m, 1e9]])); G.hint = null; assert.equal(guide(G).act, 'eatitem');
 });
 
+test('hidden below, you’re not sent out into a passage with the crew in it, unless it can’t wait', () => {
+  const at = (t, o = {}, who = 'joon') => { const G = fresh({ seed: 3, voyage: 'cruise' }), S = G.S; skip(G, 1440 + t); G.scene = null; delete S.muster; Object.assign(S, { count: 0 }); put(G, 'stores'); for (const id in S.npc) Object.assign(S.npc[id], { room: 'ashore', mode: null, sus: 0, hold: 0 }); Object.assign(S.npc[who], { room: null, d: 1, x: ROOMS.stores.cx + 90, what: 'x', pose: 'stand' }); Object.assign(S.me, { food: 45, rest: 90, neat: 90, hidden: true, bag: [], ...o }); return G; };
+  const held = G => { const s = guide(G); if (s.id !== 'still') return !s.room && assert.fail(s.do); assert.equal(`${s.do} ${s.why}`, 'Stay hidden. Press “Wait an hour”. There’s somebody from the crew in the passage outside, and passengers aren’t allowed in it.'); return true; };
+  assert.ok(held(at(535)), 'breakfast, with a cook outside'); for (const [why, G] of [['a passenger', at(535, {}, pal(fresh()))], ['nearly out of food', at(535, { food: 20 })], ['breakfast’s nearly over', at(560)], ['a uniform', at(535, { out: 'steward' })]]) assert.ok(!held(G), why);
+  let G = at(535); G.S.npc.joon.d = 2; assert.ok(!held(G), 'a deck up'); G = at(535); G.S.npc.joon.ally = 1; assert.ok(!held(G), 'a friend'); G = at(535); G.S.npc.joon.room = 'mess'; assert.ok(!held(G), 'behind a door'); G = at(535); G.S.id = { n: 'x', cabin: 301 }; assert.ok(!held(G), 'you’ve a card'); G = at(535); G.S.me.hidden = false; assert.ok(!held(G), 'not hidden');
+});
+
 test('what you’re told about the drill, the weather and a locked door is so', () => {
   const G = fresh({ seed: 9, voyage: 'long' }), S = G.S, said = []; while (S.t < 1030) { tick(G, 1); said.push(...G.out.splice(0).filter(e => e.type === 'say').map(e => e.text)); G.scene = null; }
   assert.ok(said.includes('Lifeboat drill. Every passenger is out on deck until 17:45. The crew are still about below.')); assert.ok(Object.keys(S.npc).some(id => G.P[id].crew && ROOMS[S.npc[id].room] && ROOMS[S.npc[id].room].d < 3), 'nobody below after all');

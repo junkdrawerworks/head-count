@@ -4,7 +4,7 @@
 // to do but let time pass, hot that it can't wait. It changes nothing in S. What it says has to be true, so whether a
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
-import { ROOMS, cabinId, route, lengthOf, the } from './ship.js';
+import { ROOMS, cabinId, route, lengthOf, zoneAt, the } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, pastBosun, OFF, PORTER } from './goals.js';
@@ -385,6 +385,14 @@ function plan(G) {
   return step('idle', wait('Nothing needs doing.', lastNight(S) && bestGate(G) >= .6 && goalDone(S) ? `Tomorrow from 8:30, go down the gangway in the Lobby and press “${gate(G, { manned: true, out: paxOut(S) || me.out }).t}”.` : next(G)));
 }
 
+// Out of sight behind a passage passengers aren't allowed in, with somebody from the crew walking along it: whatever's next can
+// wait till they've gone, unless it's something that won't, or a meal that's nearly over.
+const PROMPT = ['gangway', 'porter', 'signon', 'intrunk', 'trunk', 'passkey', 'shoot', 'sauna', 'desk', 'dinner'];
+function outside(G, s) {
+  const S = G.S, me = S.me, m = ['buffet', 'pocket'].includes(s.act) && MEALS.find(([, a, b]) => hour(S) < b); if (!me.hidden || s.hot || s.wait || !s.room || s.room === me.room || PROMPT.includes(s.act) || me.food < 25 || S.id || !outOfPlace(S, null) || m && hour(S) + walk(G, 'lido') / 50 + .15 > m[2]) return null;
+  return Object.keys(S.npc).some(id => { const n = S.npc[id]; return G.P[id].crew && !n.ally && !n.room && !(n.d % 1) && n.d === me.d && zoneAt(n.d, n.x) === zoneAt(me.d, me.x) && awake(S, n); }) ? { id: 'still', ...wait('Stay hidden.', 'There’s somebody from the crew in the passage outside, and passengers aren’t allowed in it.') } : null;
+}
+
 // Is it still worth walking to? Some things are only worth it with nobody there.
 const ALONE = ['hide', 'sleep', 'intrunk', 'passkey', 'shoot', 'tin', 'galley', 'wire', 'costume'];
 function stands(G, s) {
@@ -398,7 +406,7 @@ function stands(G, s) {
 // it's no good any more, or something that can't wait comes up, or it's been the best part of half an hour. A step
 // worded for being there already (“Press…”, “Tap…”) goes as soon as you leave.
 export function guide(G) {
-  const S = G.S, me = S.me, now = plan(G) || { id: 'idle', ...wait('Nothing needs doing.', '') }, was = G.hint?.s, urgent = s => s.hot && s.id !== 'stared';
+  const S = G.S, me = S.me, first = plan(G) || { id: 'idle', ...wait('Nothing needs doing.', '') }, now = outside(G, first) || first, was = G.hint?.s, urgent = s => s.hot && s.id !== 'stared';
   if (was?.room && !G.hint.there && S.t >= G.hint.t && S.t < G.hint.t + 25 && me.room !== was.room && me.at !== was.room && now.room !== me.room) {
     const same = now.id === was.id && now.act === was.act && now.id !== 'report', walking = me.goal === was.room && !urgent(was) && !urgent(now);
     if ((same || walking) && stands(G, was)) return was;
