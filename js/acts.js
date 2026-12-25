@@ -51,11 +51,15 @@ export const ACTS = {
   // Food
   eatitem: { label: (G, i) => `Eat: ${G.S.me.bag[i]?.n.toLowerCase()}`, sub: () => 'From your bag', mins: 4, bag: 1, done(G, i) { const b = G.S.me.bag.splice(i, 1)[0]; if (b) { feed(G.S, b.v); G.S.stats.meals++; emit(G, 'ate', {}); } } },
   buffet: { label: G => `Have ${meal(hour(G.S))}`, sub: G => G.S.id ? 'Fill up. It’s on your card' : 'Fill up. Mr. Finch counts plates', mins: 20, cost: G => G.S.id ? 0 : 2, when: (G, r) => r?.id === 'lido' && meal(hour(G.S)) && once(G.S, 'buffet' + meal(hour(G.S))),
-    done(G, _, at) {
-      const S = G.S, m = meal(hour({ t: at })), card = has(S, 'card');
-      const waiter = ['ivo', 'santos'].find(id => S.npc[id].room === 'lido');
-      if (!S.id && !card && asPax(S) && level(S) >= 1 && waiter && S.npc[waiter].warm < 50 && chance(S, .25 + .15 * level(S))) { G.scene = challenge(G, waiter, 'buffet'); return; }
-      mark(S, 'buffet' + m); feed(S, 48); S.stats.meals++; emit(G, 'ate', {});
+    ask(G) {
+      const S = G.S, waiter = ['ivo', 'santos'].find(id => S.npc[id].room === 'lido');
+      return !S.id && !has(S, 'card') && asPax(S) && level(S) >= 1 && waiter && S.npc[waiter].warm < 50 && chance(S, .25 + .15 * level(S)) ? challenge(G, waiter, 'buffet') : null;
+    },
+    refused: G => meal(hour(G.S)) ? `You haven’t eaten. You can sit down again until ${clock(MEALS.find(m => m[0] === meal(hour(G.S)))[2] * 60)}.` : 'You haven’t eaten.',
+    done(G, _, at, part = 1) {
+      const S = G.S, m = meal(hour({ t: at }));
+      mark(S, 'buffet' + m); feed(S, 48 * part); S.stats.meals++; emit(G, 'ate', {});
+      if (part < 1) say(G, `You got through ${part < .4 ? 'a little' : part < .75 ? 'about half' : 'most'} of your ${m}.`);
       if (!S.id) evidence(G, 2, `Lido: one more ${m} served than passengers aboard.`);
     } },
   pocket: { label: () => 'Pocket something for later', sub: () => 'Rolls, in a napkin', mins: 3, adds: 1, when: (G, r) => r?.id === 'lido' && meal(hour(G.S)) && once(G.S, 'pocket' + meal(hour(G.S))),
@@ -70,13 +74,14 @@ export const ACTS = {
   olives: { label: () => 'Eat the olives', sub: () => 'And the nuts. They’re free', mins: 10, when: (G, r) => r?.id === 'obs' && hour(G.S) > 11 && !(G.S.used.olives > G.S.t - 150), done(G) { mark(G.S, 'olives'); feed(G.S, 11); emit(G, 'ate', {}); } },
   dinner: { label: G => G.S.table === dayOf(G.S) ? 'Sit down to dinner with your friends' : 'Take an empty place at dinner', sub: G => dinnerSub(G.S), mins: 50, cost: G => G.S.id || G.S.table === dayOf(G.S) ? 0 : 4,
     when: (G, r) => r?.id === 'dining' && hour(G.S) >= 18.8 && hour(G.S) < 20.3 && once(G.S, 'dinner'),
-    done(G) {
-      const S = G.S; mark(S, 'dinner');
-      const guest = S.table === dayOf(S);
-      if (!guest && !S.id && S.npc.ivo.warm < 50 && chance(S, .55 + .1 * level(S))) { G.scene = challenge(G, 'ivo', 'dinner'); return; }
-      feed(S, 88); S.stats.meals++; emit(G, 'ate', {});
-      if (guest) { for (const id of S.tableWith || []) S.npc[id].warm = Math.min(100, S.npc[id].warm + 8); say(G, 'Four courses, and nobody asked you anything harder than red or white.', 'good'); }
-      else if (!S.id) evidence(G, 4, 'Dining Room: 55 covers.');
+    ask: G => { const S = G.S; return S.table !== dayOf(S) && !S.id && S.npc.ivo.warm < 50 && chance(S, .55 + .1 * level(S)) ? challenge(G, 'ivo', 'dinner') : null; },
+    refused: G => { mark(G.S, 'dinner'); return 'You haven’t eaten, and that was tonight’s dinner.'; },
+    done(G, _, at, part = 1) {
+      const S = G.S, guest = S.table === dayOf(S); mark(S, 'dinner');
+      feed(S, 88 * part); S.stats.meals++; emit(G, 'ate', {});
+      if (part < 1) say(G, `You got through ${part < .35 ? 'the soup' : part < .7 ? 'the soup and the fish' : 'everything but the pudding'}.`);
+      else if (guest) { for (const id of S.tableWith || []) S.npc[id].warm = Math.min(100, S.npc[id].warm + 8); say(G, 'Four courses, and nobody asked you anything harder than red or white.', 'good'); }
+      if (!guest && !S.id) evidence(G, 4, 'Dining Room: 55 covers.');
     } },
 
   // Sleep

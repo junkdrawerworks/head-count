@@ -10,7 +10,7 @@ import { advice, guide, fits, cabins, tour, TOUR } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
-import { nameOf, tag } from '../js/world.js';
+import { nameOf, tag, stopBusy, keepsake } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
@@ -801,4 +801,36 @@ test('the front desk says what it’ll ask, how likely you are to be believed, h
   // On the last day there's no tomorrow. And if the town was right, and they didn't believe the rest of it, you know it now.
   { const G = at('bea', 1), S = G.S; skip(G, last(G) + 600); put(G, 'lobby'); Object.assign(S.npc.bea, { room: 'lobby', what: 'desk' }); assert.equal(wrong(G).hint, 'That name’s no use now.'); }
   { let hint; for (let i = 1; i < 200 && !hint; i++) { const G = at('finch', 0, i), S = G.S, c = ask(G), o = c.opts.find(o => o.t === `“${S.noshow.home}.”`).f(); if (!S.id) { hint = o.hint; assert.match(o.text, /That’s right/); assert.equal(S.flags.nohome, 1); } } assert.equal(hint, 'They’ll be watching for that name. Try once more tomorrow.'); }
+});
+
+test('if the waiter believes you, you eat; if he doesn’t, you don’t; and get up early and you’ve had what you’d time for', () => {
+  const kept = {}; for (const [id, t] of [['dinner', 1440 + 1140], ['buffet', 1440 + 780]]) { const G = fresh({ voyage: 'cruise' }); skip(G, t); kept[id] = JSON.stringify(G.S); }
+  const MEAL = { dinner: { room: 'dining', mins: 50, fill: 88, book: /55 covers/ }, buffet: { room: 'lido', mins: 20, fill: 48, book: /one more lunch served/ } };
+  const calm = G => { for (const n of Object.values(G.S.npc)) { n.sus = 0; if (n.mode === 'approach') n.mode = null; } Object.assign(G.S.me, { rest: 90, neat: 90 }); };
+  const sit = (id, seed = 1, o = {}) => { const G = restore(JSON.parse(kept[id])), S = G.S, m = MEAL[id]; S.r = seed * 7919; S.count = 30; put(G, m.room); Object.assign(S.me, { food: 10, bag: [] }); for (const n of ['santos', 'gil', 'dragan']) S.npc[n].room = 'office'; Object.assign(S.npc.ivo, { room: m.room, d: S.me.d, x: S.me.x + 40, wp: [], hold: 0, warm: 0 }); Object.assign(S, o); start(G, id); assert.equal(S.me.busy.id, id); return G; };
+  const run = (G, mins) => { const to = G.S.t + mins; while (G.S.t < to && G.S.me.busy && !G.scene) { calm(G); tick(G, .25); } return G; }, asked = id => { for (let seed = 1; seed < 60; seed++) { const G = run(sit(id, seed), 99); if (G.scene) return G; } }, book = (G, id) => G.S.ledger.filter(l => MEAL[id].book.test(l.text)).length;
+  for (const id of ['dinner', 'buffet']) {
+    const { mins, fill } = MEAL[id], key = S => Object.keys(S.used).filter(k => k.startsWith(id)).length, tally = { yes: 0, no: 0, never: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      // He asks once, a few minutes in, while you're still sitting there.
+      const G = run(sit(id, seed), 99), S = G.S, meals = S.stats.meals, books = book(G, id); if (!G.scene) { tally.never++; assert.ok(S.me.food > fill && meals === 1 && books === 1 && key(S) === 1); continue; }
+      assert.equal(G.scene.who, 'ivo'); assert.equal(G.scene.ask, 1); assert.ok(S.me.busy && S.me.busy.total - S.me.busy.left < 3.3, 'he waited until you’d finished'); assert.ok(!key(S) && !meals && !books); const t = S.t - (mins - S.me.busy.left);
+      const next = G.scene.opts.filter(o => o.p)[0].f();
+      if (S.npc.ivo.mode === 'report') { tally.no++; assert.equal(S.me.busy, null); assert.match(next.hint, /^You haven’t eaten/); G.scene = null; assert.ok(S.me.food < 11 && !S.stats.meals && !book(G, id)); const b = actsHere(G).find(a => a.id === id); if (id === 'dinner') { assert.ok(!b && key(S)); assert.match(next.hint, /tonight’s dinner/); } else { assert.ok(b && !b.off); assert.match(next.hint, /until 14:30\.$/); } continue; }
+      tally.yes++; assert.equal(next.opts[0].t, 'Carry on eating'); assert.ok(!next.hint); G.scene = next.opts[0].f() || null; run(G, 99); assert.equal(G.scene, null, 'he asked twice'); assert.equal(S.me.busy, null); assert.ok(Math.abs(S.t - t - mins) < .6, `${S.t - t} minutes`); assert.ok(S.me.food > fill, `sat through it and left with ${S.me.food}`); assert.equal(S.stats.meals, 1); assert.equal(book(G, id), 1); assert.equal(key(S), 1);
+    }
+    assert.ok(tally.yes > 5 && tally.no > 5 && tally.never > 5, JSON.stringify(tally));
+    // Get up, one way or another. Before he's been round, nothing's come and nothing's used up. After, you've had a share.
+    for (const [how, up] of [['Stop', G => stopBusy(G)], ['walking off', G => goTo(G, 'prom')], ['somebody comes over', G => { const S = G.S; Object.assign(S.npc.dragan, { room: S.me.room, d: S.me.d, x: S.me.x + 10, wp: [], mode: 'approach', since: S.t, follow: 0, hold: 0, sees: true, sus: 90 }); while (!G.scene) tick(G, .25); assert.equal(G.scene.who, 'dragan'); }], ['caught', G => { const S = G.S; S.chase = 'dragan'; Object.assign(S.npc.dragan, { room: S.me.room, d: S.me.d, x: S.me.x + 10, wp: [], mode: 'chase', since: S.t, follow: 0, hold: 0, sees: true, sus: 90 }); while (!G.scene) tick(G, .25); assert.equal(G.scene.ask, 'chase'); }]]) for (const after of [1, mins * .3, mins * .5, mins * .9]) {
+      const G = run(sit(id, 1, { id: { n: 'x', cabin: 1 } }), after), S = G.S, food = S.me.food; S.id = null; G.out.length = 0; up(G); const got = S.me.food - food, said = G.out.filter(e => e.type === 'say').map(e => e.text).join(' '); assert.equal(S.me.busy, null, how);
+      if (after === 1) { assert.ok(got <= 0 && !key(S) && !S.stats.meals && !book(G, id), how); assert.doesNotMatch(said, /got through/); continue; }
+      assert.ok(Math.abs(got - fill * after / mins) < 4, `${how}: ${got} for ${after} minutes of ${mins}`); assert.equal(S.stats.meals, 1); assert.equal(book(G, id), 1); assert.equal(key(S), 1); assert.match(said, id === 'dinner' ? /You got through (the soup|the soup and the fish|everything but the pudding)\./ : /You got through (a little|about half|most) of your lunch\./);
+    }
+    // Run for it and you've had nothing. Lock the phone while he waits, and he's still waiting, and so is your dinner.
+    let G = asked(id), S = G.S; G.out.length = 0; assert.equal(G.scene.opts.find(o => o.t === 'Run').f(), undefined); G.scene = null; assert.ok(!S.me.busy && S.me.food < 11 && !S.stats.meals && S.npc.ivo.mode === 'report'); assert.match(G.out.map(e => e.text).join(' '), /You haven’t eaten/);
+    G = asked(id); const n = G.S.npc.ivo.challenged, close = G.S.stats.close, left = G.S.me.busy.left; for (let i = 0; i < 3; i++) { G = restore(JSON.parse(JSON.stringify(keepsake(G)))); S = G.S; assert.equal(G.scene?.who, 'ivo'); assert.equal(G.scene.ask, 1); assert.deepEqual([S.npc.ivo.challenged, S.stats.close, S.me.busy.left, S.me.busy.id, S.npc.ivo.mode], [n, close, left, id, null]); }
+    for (let i = 0; i < 40; i++) { const Q = restore(JSON.parse(JSON.stringify({ ...keepsake(G), r: i * 7919 }))); Q.scene = Q.scene.opts.find(o => o.p > .3).f(); if (Q.S.npc.ivo.mode === 'report') continue; const B = restore(JSON.parse(JSON.stringify(keepsake(Q)))); assert.equal(B.scene, null); run(B, 99); assert.ok(B.S.me.food > fill && B.S.stats.meals === 1); G = null; break; } assert.equal(G, null, 'never believed');
+  }
+  // Friends at the table, or a card in your pocket, and nobody asks.
+  for (let seed = 1; seed < 12; seed++) for (const how of ['friends', 'card']) { const G = sit('dinner', seed), S = G.S, pal = Object.keys(G.P).find(k => !G.P[k].crew && !G.P[k].kid); if (how === 'card') S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; else { S.table = 1; S.tableWith = [pal]; S.npc[pal].warm = 40; } run(G, 99); assert.equal(G.scene, null); assert.ok(S.me.food > 80 && !book(G, 'dinner')); if (how === 'friends') assert.equal(S.npc[pal].warm, 48); }
 });

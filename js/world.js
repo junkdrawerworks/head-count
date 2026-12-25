@@ -113,7 +113,11 @@ export function restore(S) {
   if (!n) return G;
   n.hold = S.t;
   if (typeof k.ask === 'string') G.scene = caughtScene(G, k.id, k.ask);
-  else if (k.ask && n.mode !== 'report') { Object.assign(n, { mode: 'approach', since: S.t, follow: 0, challenged: Math.max(0, (n.challenged || 0) - 1) }); S.stats.close = Math.max(0, S.stats.close - 1); }   // the same question, not a second one
+  else if (k.ask && n.mode !== 'report') {      // the same question, not a second one
+    n.challenged = Math.max(0, (n.challenged || 0) - 1);
+    if (ACTS[S.me.busy?.id]?.ask) G.scene = challenge(G, k.id, S.me.busy.id);      // the waiter, and you're still at the table
+    else { Object.assign(n, { mode: 'approach', since: S.t, follow: 0 }); S.stats.close = Math.max(0, S.stats.close - 1); }
+  }
   return G;
 }
 const at = (S, t, id) => { S.q.push({ t, id }); S.q.sort((a, b) => a.t - b.t); };
@@ -406,7 +410,7 @@ function think(G, id, dt) {
     if (n.sees) n.since = S.t;
     if (near && !me.hidden && n.sees) {
       halt(n);
-      if (n.mode === 'chase') { S.chase = null; n.mode = null; G.scene = caughtScene(G, id, 'chase'); return; }
+      if (n.mode === 'chase') { stopBusy(G); S.chase = null; n.mode = null; G.scene = caughtScene(G, id, 'chase'); return; }
       stopBusy(G); if (me.asleep) wake(G); halt(me); me.goal = null;
       S.stats.close++;
       G.scene = challenge(G, id); return;
@@ -447,12 +451,22 @@ function arrived(G, id) {
   } else if (!me.hidden && n.what === 'search') { if (n.sus < 72) { n.sus = 72; mark(G, id, 'search', 72); } }
   const own = G.P[id].cabin === r.num || G.P[id].bed === r.id;
   if (!me.hidden && own && me.asleep && n.sees !== false) { wake(G); }
-  if (me.hidden && own && r.num && chance(S, .16)) { S.stats.close++; me.hidden = false; G.scene = foundScene(G, id); }
+  if (me.hidden && own && r.num && chance(S, .16)) { S.stats.close++; me.hidden = false; stopBusy(G); G.scene = foundScene(G, id); }
 }
 
 // ---------- you ----------
 export function wake(G, text) { const me = G.S.me; me.asleep = null; me.pose = 'stand'; emit(G, 'wake', {}); if (text) say(G, text); }
-export function stopBusy(G) { const me = G.S.me, b = me.busy; if (b) { me.busy = null; if (b.id === 'talked' && G.S.npc[b.arg]) G.S.npc[b.arg].hold = G.S.t; if (!me.asleep) me.pose = 'stand'; emit(G, 'stopped', {}); } }
+// Whatever you were doing, you've stopped. If it was a meal and the waiter had been, you've had as much of it as you'd time
+// for. If he's turned you away you've had nothing, and what comes back says what that cost.
+export function stopBusy(G, refused) {
+  const me = G.S.me, b = me.busy, a = b && ACTS[b.id];
+  if (!b) return;
+  me.busy = null; if (b.id === 'talked' && G.S.npc[b.arg]) G.S.npc[b.arg].hold = G.S.t;
+  if (!me.asleep) me.pose = 'stand';
+  emit(G, 'stopped', {});
+  if (a?.ask && refused) return a.refused(G);
+  const sat = b.total - b.left; if (a?.ask && b.asked) a.done(G, b.arg, b.at ?? G.S.t - sat, sat / b.total);
+}
 function needs(G, dt) {
   const S = G.S, me = S.me, h = dt / 60;
   if (me.asleep) {
@@ -472,6 +486,8 @@ function busyStep(G, dt) {
   const me = G.S.me, b = me.busy;
   if (!b) return;
   b.left -= dt;
+  // The waiter, once, a few minutes into a meal. You're still sitting down while he asks, and if he believes you, you eat.
+  if (!b.asked && ACTS[b.id]?.ask && b.total - b.left >= 3) { b.asked = 1; G.scene = ACTS[b.id].ask(G); if (G.scene) return; }
   if (b.left > 0) return;
   me.busy = null; me.pose = 'stand';
   ACTS[b.id]?.done(G, b.arg, b.at ?? G.S.t - b.total);

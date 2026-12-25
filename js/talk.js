@@ -7,7 +7,7 @@ import { chance, pick, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, lostThing, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId, inThe } from './ship.js';
 import { stewardOf } from './plan.js';
-import { OUTFITS, hour, dayOf, today, level, docked, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark } from './world.js';
+import { OUTFITS, hour, dayOf, today, level, docked, stopBusy, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark } from './world.js';
 import { gossipTip, give, full, learn, meal } from './acts.js';
 import { goalDone } from './goals.js';
 import { reason, KEYS } from './noticed.js';
@@ -87,8 +87,8 @@ export function challenge(G, id, why) {
   const asks = !n.spoke && n.challenged < 2 ? kind : kind === 'security' ? 'again' : kind === 'pax' ? typeof n.told === 'number' ? 'told' : 'met' : kind;
   const drag = p.strict * .12 + lv * .07 + (me.neat < 40 ? .14 : 0) + (n.challenged - 1) * .13 + (why === 'muster' ? .22 : 0) + (theirs ? .12 : 0) - n.warm * .003;
   const opts = [], used = n.usedLine = n.usedLine || {};
-  const win = (text, after) => { calm(n, 18); n.saw = null; n.cool = S.t + 280; n.seen[0] *= .15;  n.hold = S.t + 1; S.stats.stories++; after?.(); return { who: id, text, opts: [{ t: 'Go' , f() {} }] }; };
-  const lose = text => { n.hold = 0; if (p.sec) return caughtScene(G, id, 'card', text); n.sus = 100; startReport(G, id); return { who: id, text, opts: [{ t: 'Say nothing', s: 'They walk off, quickly', f() {} }] }; };
+  const win = (text, after) => { calm(n, 18); n.saw = null; n.cool = S.t + 280; n.seen[0] *= .15;  n.hold = S.t + 1; S.stats.stories++; after?.(); return { who: id, text, opts: [{ t: me.busy ? 'Carry on eating' : 'Go', f() {} }] }; };
+  const lose = text => { const hint = stopBusy(G, 1); n.hold = 0; if (p.sec) return caughtScene(G, id, 'card', text); n.sus = 100; startReport(G, id); return { who: id, text, hint, opts: [{ t: 'Say nothing', s: 'They walk off, quickly', f() {} }] }; };
   const roll = (o, base, yes, no, after) => { const p = clamp(base - drag); opts.push({ ...o, p, f: () => { if (o.key) used[o.key] = 1; return chance(S, p) ? win(pick(S, yes), after) : lose(pick(S, no)); } }); };
 
   const card = me.bag.find(b => b.k === 'card');
@@ -125,6 +125,7 @@ export function challenge(G, id, why) {
 }
 function run(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
+  const cost = stopBusy(G, 1); if (cost) say(G, cost, 'warn');
   S.me.hidden = false; S.stats.ran = (S.stats.ran || 0) + 1;
   if (p.sec) { n.mode = 'chase'; n.since = S.t; n.follow = 0; n.hold = S.t + 1.6; S.chase = id; n.lastOut = S.me.out; S.wanted = { out: S.me.out }; evidence(G, 9, `${inBook(p)} pursued a person in ${OUTFITS[S.me.out].a}. Person ran.`); say(G, 'Go. Get out of sight, then hide.', 'bad'); } else { n.lastOut = S.me.out; n.sus = 100; startReport(G, id); }
 }
