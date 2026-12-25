@@ -126,7 +126,7 @@ await page.evaluate(() => { const k = 'head-count.prefs', p = JSON.parse(localSt
 
 // How sure he is fits in its corner, at every level and in every port, and in port you can still tell.
 const ports = await page.evaluate(() => import('./js/cast.js').then(c => [c.HOME_PORT, ...c.PORTS])); assert.ok(ports.length > 4);
-for (const [width, height] of [[320, 568], [360, 640], [390, 844], [844, 390], [1280, 800]]) {
+for (const [width, height] of [[320, 568], [360, 640], [390, 844], [844, 390], [768, 1024], [1024, 768], [1199, 800], [1240, 800], [1280, 800]]) {
   await page.setViewportSize({ width, height }); await scene({ t: 1440 + 700, room: 'bag', goal: 'passage', me: { hidden: true } });
   for (const port of [null, ...ports]) for (const [count, says] of [[0, 'The count looks right'], [30, 'numbers are off'], [60, 'hey’re looking'], [80, 'ooking for you']]) {
     const l = await page.evaluate(([port, count]) => { const { G, refresh } = headcount, S = G.S; S.days[1].port = port; S.count = count; refresh(true); const e = document.getElementById('level'); return { t: e.textContent, over: e.scrollWidth - e.clientWidth }; }, [port, count]);
