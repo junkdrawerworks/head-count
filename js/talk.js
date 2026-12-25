@@ -298,7 +298,7 @@ export function onGate(G) { const S = G.S, gil = S.npc.gil, on = gil.room === 'l
 export function gangwayScene(G) {
   const S = G.S, me = S.me, day = today(S), lv = level(S), who = onGate(G), opts = [], last = day.last;
   const fin = (kind, extra = {}) => end(G, last || goalDone(S) && S.goal.id !== 'passage' ? kind : 'early', { port: day.port, was: kind, gate: who, ...extra });
-  const note = last ? '' : goalDone(S) && S.goal.id !== 'passage' ? '' : 'This isn’t where you were going';
+  const pages = S.goal.id === 'log' && Object.values(S.goal.shots).filter(Boolean).length, note = last || S.goal.done ? '' : { letter: 'You haven’t given Birdie the letter', ring: 'You haven’t got the ring', log: pages ? `You’ve ${pages} of 3 pages` : 'You haven’t got any of the pages' }[S.goal.id] || 'This isn’t where you were going';
   if (!who) {
     const desk = ['finch', 'bea'].find(o => S.npc[o].room === 'lobby' && awake(S, S.npc[o])), pp = desk ? clamp(.86 - lv * .13 - (me.neat < 40 ? .12 : 0) + (me.hat ? .05 : 0)) : 0;
     return { who: null, text: `There’s a gangway, a clipboard and an empty stool. Nobody’s on it.${desk ? ` ${desk === 'finch' ? 'Mr. Finch' : 'Bea'} is at the desk behind you, writing something down.` : ''}`, tense: desk ? 1 : 0, opts: [{ t: 'Walk off', s: [desk ? 'Don’t hurry' : '', note].filter(Boolean).join('. '), ...(desk ? { p: pp } : {}), f: () => { if (!desk || chance(S, pp)) return fin('lunch'); S.npc[desk].sus = 80; return challenge(G, desk, 'gate'); } }, { t: 'Not yet', bye: 1, f() {} }] };
@@ -312,7 +312,7 @@ export function gangwayScene(G) {
     if (card) add('Hand over the card you borrowed', card.n, .8 - lv * .07, 'borrowed', { who: card.who }, `“You’ve gone ashore already,” ${he} says. “Ten minutes ago. Taller.”`);
     const f = Object.keys(S.npc).filter(o => !G.P[o].crew && !G.P[o].kid && (S.npc[o].ally || S.npc[o].warm >= 60)).sort((a, b) => (S.npc[b].ally ? 100 : 0) + S.npc[b].warm - (S.npc[a].ally ? 100 : 0) - S.npc[a].warm)[0];
     if (f) add(`Walk down with ${G.P[f].n}`, S.npc[f].ally ? 'They’ve been waiting for you' : 'They think you’ve got a ticket', S.npc[f].ally ? .93 - lv * .04 : .66 - lv * .08, 'family', { who: f }, `“One card, two people,” ${he} says. “I can count to two.”`);
-    add('“I’ll only be a minute.”', 'It’s all you’ve got', .16 - lv * .04 + (S.npc.gil.warm > 40 ? .4 : 0), 'bluff', {}, `“Card,” ${he} says. You haven’t got one. ${He} can see you haven’t got one.`);
+    add('“I’ll only be a minute.”', opts.length ? `${He}’ll want to see a card` : 'It’s all you’ve got', .16 - lv * .04 + (S.npc.gil.warm > 40 ? .4 : 0), 'bluff', {}, `“Card,” ${he} says. You haven’t got one. ${He} can see you haven’t got one.`);
   } else add('Pick up a case and carry it down', 'As if it’s your job', .6 - lv * .1, 'porter', {}, `“Bags go off from the hold,” ${he} says. “Everyone knows that. Who are you?”`);
   opts.push({ t: 'Not yet', bye: 1, f() {} });
   return { who, text: who === 'dragan' ? 'Ms. Dragan has the gangway. She looks at every face, and then at every card, and then at the face again.' : 'The bosun has a stool, a clipboard and a machine that beeps. “Card, please. Mind the step.”', opts, tense: 1 };

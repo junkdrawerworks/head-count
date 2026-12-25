@@ -11,7 +11,7 @@ import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { nameOf, tag } from '../js/world.js';
-import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel } from '../js/ui.js';
+import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -330,8 +330,10 @@ test('what people say fits the time, the place and who they are', () => {
 test('the page at the end fits how it ended, and one of anything is one', () => {
   const at = (goal, kind, t, o = {}) => { const G = fresh({ voyage: 'cruise', goal }); skip(G, t); G.S.stats = { met: 1, stories: 1, meals: 1, close: 1, naps: 0, outfits: 0, cat: 0 }; const pal = Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid); G.S.npc[pal].warm = 80; end(G, kind, { who: pal, ...o }); return G; };
   const G0 = fresh({ voyage: 'cruise' }), end4 = last(G0) + 700, port = G0.S.days.findIndex(d => d.port && !d.last), call = port * 1440 + 700, sea = 1000 + 1440 * (port === 1 ? 2 : 1), P = G0.S.days[port].port, line = G => endingText(G).at(-1);
-  assert.match(line(at('letter', 'card', end4, { port: HOME_PORT })), /walking down that gangway too/); assert.match(line(at('letter', 'early', call, { port: P })), /still aboard/); assert.match(line(at('letter', 'again', end4)), /went ashore today/); assert.match(line(at('letter', 'paid', sea)), /You’ve a ticket now|you’ve a ticket now/);
-  let G = at('ring', 'card', end4, { port: HOME_PORT }); assert.match(line(G), /never found out/); G.S.goal.found = 1; assert.match(line(G), /know who has it/);
+  const it = (G, re) => { const p = G.P[G.S.goal.who]; assert.match(line(G), new RegExp(re.source.replace('NAME', p.n).replace('N°', p.cabin).replace('HE', p.p === 'she' ? 'She' : 'He'))); };
+  it(at('letter', 'card', end4, { port: HOME_PORT }), /^The letter’s still in your pocket\. Birdie was NAME, cabin N°\. HE went ashore this morning without it\.$/); it(at('letter', 'porter', last(G0) + 480, { port: HOME_PORT }), /\. HE’ll walk down that gangway without it\.$/); it(at('letter', 'early', call, { port: P }), /\. HE sailed on without it\.$/); it(at('letter', 'again', end4), /\. HE went ashore this morning without it\.$/); it(at('letter', 'paid', sea), /Birdie was NAME, cabin N°\. You’ve a ticket now, so there’s still time\.$/); it(at('letter', 'caught', sea), /^The letter’s still in your pocket\. Birdie was NAME, cabin N°\.$/);
+  let G = at('ring', 'card', end4, { port: HOME_PORT }); it(G, /^You didn’t get the ring\. NAME had it, cabin N°\.$/); G.S.goal.found = 1; it(G, /^You didn’t get the ring\. You’d worked out who had it, though: NAME, cabin N°\.$/);
+  G = at('log', 'card', end4, { port: HOME_PORT }); assert.equal(line(G), 'You’ve got none of the three pages. Without them it’s only a story you tell.'); G.S.goal.shots.capt = 1; assert.equal(line(G), 'You’ve got one of the three pages. Without the others it’s only a story you tell.'); G.S.goal.shots.bridge = 1; assert.equal(line(G), 'You’ve got two of the three pages. Without the third it’s only a story you tell.');
   G = at('passage', 'paid', sea); let h = endSheet(G); assert.match(h, /AT SEA<br>DAY/); assert.match(h, /Paid for, and staying aboard</); assert.match(shareText(G), /paid my fare on day \d/); G = at('passage', 'paid', call); assert.ok(endSheet(G).includes(P.toUpperCase())); assert.ok(shareText(G).includes(`at ${P}.`)); assert.match(endSheet(at('passage', 'paid', end4)), /free to go/);
   assert.match(endSheet(at('passage', 'caught', sea)), /AT SEA<br>/); for (const s of ['1</b>person met', '1</b>friend made', '1</b>story told', '1</b>meal you', '1</b>close call<']) assert.ok(h.includes(s), s); assert.match(shareText(G), /1 person met, 1 story told/);
 });
@@ -571,6 +573,34 @@ test('Mr. Santos says when to come and ask him about the job', () => {
   for (const [t, says] of [[1440 + 700, /“Find me on the last day and ask about the job\.”$/], [2 * 1440 + 420, /“Ask me about the job\.”$/]]) {
     const G = fresh(), S = G.S; skip(G, t); put(G, 'library'); Object.assign(S.npc.santos, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 100, told: 'vague', what: 'sit', pose: 'sit' }); S.id = { n: 'x', cabin: 301 }; const c = talk(G, 'santos').opts.find(o => o.t === 'Tell them the truth').f(); assert.equal(S.flags.job, 1); assert.match(c.text, says);
   }
+});
+
+test('however it ends, the page says whether you did what you came for and who it was, and the result you copy doesn’t say who', () => {
+  const say = { letter: ['Letter not delivered.', 'Letter delivered.'], ring: ['Ring not recovered.', 'Ring recovered.'], log: ['Pages: 1 of 3.', 'Pages: 3 of 3.'] }, though = { letter: 'You’d given Birdie the letter, though.', ring: 'You’d got the ring back, though.', log: 'You’d got all three photographs, though.' };
+  for (const [voyage, seed] of [['weekend', 1], ['weekend', 2], ['cruise', 3]]) for (const goal of Object.keys(GOALS)) { const G = newGame({ seed, voyage, goal }), S = G.S; for (const when of ['sea', 'port']) {
+    S.over = null; S.goal.done = false; skip(G, when === 'sea' ? 1440 + 1200 : last(G) + 700); const p = G.P[S.goal.who], pal = Object.keys(S.npc).find(id => !G.P[id].crew && !G.P[id].kid && id !== S.goal.who);
+    for (const kind of Object.keys(ENDINGS)) for (const done of [0, 1]) {
+      S.goal.done = !!done; if (goal === 'log') S.goal.shots = { control: 1, bridge: done, capt: done }; S.over = null; end(G, kind, { who: kind === 'caught' ? undefined : pal, port: ['caught', 'paid', 'again'].includes(kind) ? undefined : HOME_PORT }); const all = endingText(G), line = all.at(-1), shared = shareText(G), at = `${goal}, ${kind}, ${done}, ${when}: ${line}`;
+      if (goal === 'passage') { assert.equal(all.length, 1, at); assert.doesNotMatch(shared, /Letter|Ring|Pages/); continue; }
+      assert.equal(all.length, 2, at); assert.doesNotMatch(all.join(' '), /undefined|null|\.\.|  /); assert.ok(shared.includes(`. ${say[goal][done]} `), shared);
+      if (done) { assert.equal(line === though[goal], kind === 'caught', at); assert.doesNotMatch(line, /still in your pocket|didn’t get|Without/, at); }
+      else { assert.match(line, goal === 'letter' ? /^The letter’s still in your pocket\. Birdie was / : goal === 'ring' ? /^You didn’t get the ring\. / : /^You(’ve|’d) got one of the three pages\. /, at); if (p) assert.ok(line.includes(p.n) && line.includes(`cabin ${p.cabin}`), at); assert.equal(/still time/.test(line), kind === 'paid' && when === 'sea', at); }
+      // The words you copy: nobody's name, and no clue to it.
+      for (const id in G.P) assert.ok(!shared.includes(G.P[id].n), shared); if (p) for (const w of [...p.n.split(' '), p.home, String(p.cabin)]) assert.ok(!new RegExp(`\\b${w}\\b`).test(shared), `${shared} says ${w}`);
+    }
+  } }
+});
+
+test('the gangway says what you’d be leaving undone, and when there’s nothing else to try', () => {
+  const at = (goal, o = {}, day) => { const G = fresh({ voyage: 'cruise', goal }), S = G.S, D = day ?? S.days.findIndex(d => d.port && !d.last); skip(G, D * 1440 + 700); put(G, 'lobby'); S.me.out = 'casual'; Object.assign(S.npc.gil, { room: 'lobby', what: 'gate' }); if (S.npc.dragan.room === 'lobby') S.npc.dragan.room = 'prom'; Object.assign(S.goal, o); return G; }, note = G => gangwayScene(G).opts.filter(o => !o.bye).map(o => o.s), all = (G, s) => { const n = note(G); assert.ok(n.length && n.every(x => x.endsWith(s)), `${n}, not ${s}`); }, home = fresh({ voyage: 'cruise' }).S.days.length - 1;
+  all(at('passage'), 'This isn’t where you were going'); all(at('letter'), 'You haven’t given Birdie the letter'); all(at('ring'), 'You haven’t got the ring'); all(at('log', { shots: { control: 1, bridge: 0, capt: 0 } }), 'You’ve 1 of 3 pages'); all(at('log', { shots: { control: 1, bridge: 1, capt: 0 } }), 'You’ve 2 of 3 pages'); all(at('log'), 'You haven’t got any of the pages');
+  for (const goal of ['letter', 'ring', 'log']) for (const G of [at(goal, { done: true }), at(goal, {}, home)]) assert.ok(note(G).every(s => !/haven’t|of 3 pages|isn’t where/.test(s)), goal);
+  const G = at('letter', { done: true }), only = () => gangwayScene(G).opts.find(o => /only be a minute/.test(o.t)).s; for (const id in G.S.npc) Object.assign(G.S.npc[id], { warm: 0, ally: 0 }); assert.equal(only(), 'It’s all you’ve got'); G.S.npc[Object.keys(G.S.npc).find(id => !G.P[id].crew && !G.P[id].kid)].warm = 70; assert.equal(only(), 'He’ll want to see a card'); G.S.npc.dragan.room = 'lobby'; assert.equal(only(), 'She’ll want to see a card');
+});
+
+test('being caught is one of the twelve postcards, and not a way of leaving', () => {
+  const says = n => albumSheet(Object.fromEntries(Object.keys(ENDINGS).reverse().slice(0, n).map(k => [k, 1]))).match(/<p>([^<]*)/)[1];
+  assert.equal(says(0), 'There are 12 ways a voyage can end. You get a postcard for each.'); assert.equal(says(1), 'You’ve 1 of the 12 postcards. There’s one for every way a voyage can end.'); assert.equal(says(3), 'You’ve 3 of the 12 postcards. There’s one for every way a voyage can end.'); assert.equal(says(12), 'You’ve all 12 postcards. There’s one for every way a voyage can end.');
 });
 
 test('chased, the box sends you somewhere to hide that isn’t past whoever’s after you, and the list of rooms says where you can', () => {

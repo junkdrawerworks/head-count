@@ -166,6 +166,18 @@ export function lesson(G) {
   const top = S.ledger.filter(e => e.n > 0).sort((a, b) => b.n - a.n)[0], big = S.count >= 75 && top && LEDGER.find(([re]) => re.test(top.text));
   return big ? `Next time, ${big[1]}.` : o.odd ? `Next time, ${next(o.odd)}.` : '';
 }
+// Done, and not done, however it ended. Being caught doesn't undo it, and paid for with days to go there's still time.
+const caught = G => G.S.over.kind === 'caught', time = G => G.S.over.kind === 'paid' && !today(G.S).last ? ' You’ve a ticket now, so there’s still time.' : '';
+const had = {
+  letter: G => caught(G) ? 'You’d given Birdie the letter, though.' : `Birdie read it twice, standing up. Then ${G.P[G.S.goal.who]?.p === 'she' ? 'she' : 'he'} asked you to read it aloud.`,
+  ring: G => caught(G) ? 'You’d got the ring back, though.' : 'Your grandmother’s ring is on your thumb. It’s the only finger it fits.',
+  log: G => caught(G) ? 'You’d got all three photographs, though.' : 'Three photographs, slightly blurred. By the end of the month the Second Wind is in dry dock, and there’s a man with a clipboard who isn’t Mr. Finch.',
+};
+const hadnt = {
+  letter: G => { const S = G.S, w = S.goal.who, he = G.P[w].p === 'she' ? 'She' : 'He', ashore = S.npc[w].room === 'ashore'; return `The letter’s still in your pocket. Birdie was ${whose(G)}.${time(G) || (S.over.kind === 'early' ? ` ${he} sailed on without it.` : !today(S).last ? '' : ashore || S.over.kind === 'again' ? ` ${he} went ashore this morning without it.` : ` ${he}’ll walk down that gangway without it.`)}`; },
+  ring: G => `You didn’t get the ring. ${G.S.goal.found ? `You’d worked out who had it, though: ${whose(G)}.` : `${G.P[G.S.goal.who].n} had it, cabin ${G.P[G.S.goal.who].cabin}.`}${time(G)}`,
+  log: G => { const n = Object.values(G.S.goal.shots).filter(Boolean).length; return `${caught(G) ? 'You’d' : 'You’ve'} got ${['none', 'one', 'two'][n]} of the three pages. Without ${['them', 'the others', 'the third'][n]} it’s only a story you tell.${time(G)}`; },
+};
 export function endingText(G) {
   const S = G.S, o = S.over, last = S.days[S.days.length - 1].port, who = o.who && G.P[o.who], first = who?.n.split(' ')[0] === 'Sister' || who?.n.split(' ')[0] === 'Colonel' ? who.n : who?.n.split(' ')[0];
   const where = o.port || last, out = [], by = o.kind === 'caught' && caughtBy(G); if (by) out.push(by);
@@ -182,13 +194,8 @@ export function endingText(G) {
     again: () => `You meant to get off at ${last}. But you fell asleep, or you lost track, or you liked it. At four o’clock the engines start, and there are fifty new people aboard with their hats on, all going somewhere else. The manifest says 54.`,
     caught: () => today(S).last ? 'They’re polite about it. You sit in the Purser’s Office with a blanket and a plate of something hot, until two policemen come up the gangway, trying to look as if they do this all the time.' : `They’re polite about it. You sit in the Brig with a blanket and a plate of something hot until ${last}, where two policemen are waiting on the quay, trying to look as if they do this all the time.`,
   }[o.kind]?.() ?? `You walk off at ${where} with everyone else who’s walking off, and at five o’clock you watch her go without you.`);
-  // What became of what you came for. Still aboard, or off early, it isn't over in the same way.
-  const early = o.kind === 'early', still = o.kind === 'again', paid = o.kind === 'paid' && !today(S).last;
-  if (S.goal.id !== 'passage' && o.kind !== 'caught') out.push({
-    letter: [`Birdie read it twice, standing up. Then ${G.P[S.goal.who]?.p === 'she' ? 'she' : 'he'} asked you to read it aloud.`, `The letter’s still in your pocket. ${early ? 'Birdie’s still aboard, whoever Birdie is, and doesn’t know.' : still ? 'Whoever Birdie was, they went ashore today, and they don’t know.' : paid ? 'But you’ve a ticket now, and Birdie’s still aboard somewhere.' : 'Whoever Birdie was, they’re walking down that gangway too, and they don’t know.'}`],
-    ring: ['Your grandmother’s ring is on your thumb. It’s the only finger it fits.', `You didn’t get the ring. ${S.goal.found ? 'You know who has it now, though.' : 'You never found out who has it.'}`],
-    log: ['Three photographs, slightly blurred. By the end of the month the Second Wind is in dry dock, and there’s a man with a clipboard who isn’t Mr. Finch.', 'You haven’t got all three pages. Without them it’s only a story you tell.'],
-  }[S.goal.id][S.goal.done ? 0 : 1]);
+  // What became of what you came for, and who it was all along. It's over now, so there's no harm in saying.
+  if (S.goal.id !== 'passage') out.push((S.goal.done ? had : hadnt)[S.goal.id](G));
   return out;
 }
 export const won = S => S.over && !['caught', 'again', 'early'].includes(S.over.kind) && goalDone(S);
