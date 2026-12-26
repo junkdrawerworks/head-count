@@ -263,9 +263,11 @@ export function setupSheet(p, old) {
   return `${sheetHead('Before you go aboard')}<form class="body" id="setup"><h3 id="q-face">Which one is you?</h3><div class="pick faces" role="radiogroup" aria-labelledby="q-face">${YOU.map((_, i) => radio('face', i, p.face === i, `<img alt="" src="${portrait(myLook({ face: i, out: 'casual' }), GROUND[i], 150)}">`, YOU[i].n)).join('')}</div><h3 id="q-trip">How long a trip?</h3><div class="pick three" role="radiogroup" aria-labelledby="q-trip">${Object.entries(VOYAGES).map(([k, v]) => radio('voyage', k, p.voyage === k, `${v.n}<small>${v.d}</small>`)).join('')}</div><h3 id="q-why">Why are you aboard?</h3><div class="pick" role="radiogroup" aria-labelledby="q-why">${Object.entries(GOALS).map(([k, g]) => radio('goal', k, p.goal === k, `${g.n}<small>${g.d}</small><small class="how">${g.how}</small>`)).join('')}</div></form><footer><p class="over" id="over" role="status">${old ? overLine(old) : ''}</p><button type="button" class="big" data-do="start">Slip aboard</button></footer>`;
 }
 
-export function albumSheet(found) {
+// last is the page about your last voyage. It's shut until you open it, so that the postcards are on the screen too.
+export function albumSheet(found, last) {
   const ks = Object.keys(ENDINGS), n = ks.filter(k => found[k]).length;
-  return `${sheetHead('Postcards')}<div class="body"><p>${n ? `You’ve ${n === ks.length ? `all ${n}` : `${n} of the ${ks.length}`} postcards. There’s one for every way a voyage can end.` : `There are ${ks.length} ways a voyage can end. You get a postcard for each.`}</p><ul class="cards" style="margin-top:13px">${ks.map(k => found[k] ? `<li><strong>${ENDINGS[k].n}</strong>${ENDINGS[k].d}<i>${found[k]}</i></li>` : `<li class="un">${ENDINGS[k].d}</li>`).join('')}</ul></div>`;
+  const again = last ? `<details class="ended"><summary>${last.pic ? `<img src="${esc(last.pic)}" alt="">` : ''}<span><b>Your last voyage</b><small>${esc(last.n)}. ${esc(last.port)}, day\u00a0${esc(last.day)}</small></span></summary>${postcard(last, false, '<button type="button" class="big alt" data-do="share">Copy the result</button>')}</details>` : '';
+  return `${sheetHead('Postcards')}<div class="body">${again}<p>${n ? `You’ve ${n === ks.length ? `all ${n}` : `${n} of the ${ks.length}`} postcards. There’s one for every way a voyage can end.` : `There are ${ks.length} ways a voyage can end. You get a postcard for each.`}</p><ul class="cards" style="margin-top:13px">${ks.map(k => found[k] ? `<li><strong>${ENDINGS[k].n}</strong>${ENDINGS[k].d}<i>${found[k]}</i></li>` : `<li class="un">${ENDINGS[k].d}</li>`).join('')}</ul></div>`;
 }
 
 // The same keys as the README, for anybody with a keyboard: css hides them where there's no mouse.
@@ -275,17 +277,19 @@ export const howSheet = () => `${sheetHead('How it works')}<div class="body"><ul
 // Where it ended: the port you got off at, or wherever she was when you were caught or paid for.
 const overAt = S => { const o = S.over; return o.port || (['paid', 'caught'].includes(o.kind) ? docked(S) || 'At sea' : S.days[S.days.length - 1].port); };
 const one = (n, a, b) => n === 1 ? a : b;
-// Everything the page about the ending says, in plain words and numbers. app.js puts the picture with it, as pic.
+// Everything the page about the ending says, in plain words and numbers. app.js puts the picture with it, as pic, and keeps it for
+// Postcards until the next voyage ends. It's words, not the voyage, so it still opens when the game's moved on.
 export function ending(G) {
   const S = G.S, o = S.over, e = ENDINGS[o.kind], w = !!won(S), g = S.goal.id, st = S.stats;
   const verdict = o.kind === 'paid' ? today(S).last ? 'Paid for, and free to go' : 'Paid for, and staying aboard' : w ? (g === 'passage' ? 'You got there' : `You got there, and you did what you came for`) : o.kind === 'caught' ? `Caught on day ${dayNo(S)}` : o.kind === 'again' ? 'You never got off' : g === 'passage' ? 'Off, but not where you were going' : 'Off, but without what you came for';
   const n = Object.values(S.npc).filter(x => x.warm >= 60 || x.ally).length, port = docked(S);
-  return { v: 1, n: e.n, w, verdict, port: overAt(S), day: dayNo(S), sees: `The whole ship, ${port ? `tied up at ${port}` : 'at sea'}, at ${clock(S.t)}`, story: endingText(G), gave: gaveAway(G), tell: lesson(G),
+  return { v: 1, n: e.n, w, verdict, port: overAt(S), day: dayNo(S), sees: `The whole ship, ${port ? `tied up at ${port}` : 'at sea'}, at ${clock(S.t)}`, story: endingText(G), gave: gaveAway(G), tell: lesson(G), share: shareText(G),
     stats: [[`${Math.round(S.count)}%`, 'how sure Mr. Finch was'], [st.met, `${one(st.met, 'person', 'people')} met`], [n, `${one(n, 'friend', 'friends')} made`], [st.stories, `${one(st.stories, 'story', 'stories')} told`], [st.meals, `${one(st.meals, 'meal', 'meals')} you didn’t pay for`], [st.close, `close ${one(st.close, 'call', 'calls')}`]] };
 }
-function postcard(e, first) {
+export const readEnding = e => e?.v === 1 && [e.n, e.port, e.share].every(t => typeof t === 'string') && [e.story, e.gave, e.stats].every(l => Array.isArray(l) && l.every(x => x)) ? e : null;
+function postcard(e, first, more = '') {
   const stamp = `<div class="stamp" aria-hidden="true">${esc(e.port.toUpperCase())}<br>DAY ${esc(e.day)}</div>`;
-  return `<div class="post">${e.pic ? `<div class="photo"><img src="${esc(e.pic)}" alt="${esc(e.sees)}" width="1160" height="580" decoding="sync">${stamp}</div>` : stamp}<h2>${esc(e.n)}</h2><p class="got ${e.w ? '' : 'no'}">${esc(e.verdict)}${first ? '. A new postcard' : ''}</p><div class="story">${e.story.map(t => `<p>${esc(t)}</p>`).join('')}</div>${e.gave.length ? `<h3>What gave you away</h3><ul class="gave">${e.gave.map(g => `<li><span>${esc(g.t)}</span>${g.n ? `<b>+${esc(g.n)}</b>` : ''}</li>`).join('')}</ul>` : ''}${e.tell ? `<p class="lesson">${esc(e.tell)}</p>` : ''}<ul class="stats">${e.stats.map(([n, t]) => `<li><b>${esc(n)}</b>${esc(t)}</li>`).join('')}</ul><div id="shared"></div></div>`;
+  return `<div class="post">${e.pic ? `<div class="photo"><img src="${esc(e.pic)}" alt="${esc(e.sees)}" width="1160" height="580" decoding="sync">${stamp}</div>` : stamp}<h2>${esc(e.n)}</h2><p class="got ${e.w ? '' : 'no'}">${esc(e.verdict)}${first ? '. A new postcard' : ''}</p><div class="story">${e.story.map(t => `<p>${esc(t)}</p>`).join('')}</div>${e.gave.length ? `<h3>What gave you away</h3><ul class="gave">${e.gave.map(g => `<li><span>${esc(g.t)}</span>${g.n ? `<b>+${esc(g.n)}</b>` : ''}</li>`).join('')}</ul>` : ''}${e.tell ? `<p class="lesson">${esc(e.tell)}</p>` : ''}<ul class="stats">${e.stats.map(([n, t]) => `<li><b>${esc(n)}</b>${esc(t)}</li>`).join('')}</ul>${more}<div id="shared"></div></div>`;
 }
 export const endSheet = (G, first, e = ending(G)) => `<div class="body">${postcard(e, first)}</div><footer class="two"><button type="button" class="big alt" data-do="share">Copy the result</button><button type="button" class="big" data-do="home">Another voyage</button></footer>`;
 export function shareText(G) {

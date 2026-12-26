@@ -9,10 +9,10 @@ import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView, photo } from './draw.js';
 import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, below, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, ending, endSheet, shareText, menuSheet, hintsLabel, hintsLine, titleHTML } from './ui.js';
+import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, below, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, ending, readEnding, endSheet, menuSheet, hintsLabel, hintsLine, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
-const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
+const SAVE = 'head-count.v1', PREFS = 'head-count.prefs', LAST = 'head-count.last';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 // Whether it worked. In a private window it may not: the game still plays, it just won't be here tomorrow.
 const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return v !== null; } catch { return false; } };
@@ -20,6 +20,9 @@ const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, hints:
 // Postcards are all that outlasts a voyage, and another tab may have some of its own: the higher count of each is kept.
 const gather = () => { const found = load(PREFS)?.found; for (const k in found) prefs.found[k] = Math.max(prefs.found[k] || 0, +found[k] || 0); };
 const keep = () => { gather(); store(PREFS, prefs); };
+// The page about the last voyage to end, in whichever tab: Postcards has it until the next one does. post is this tab's own, for a
+// browser that keeps nothing.
+let post = null; const lastPost = () => readEnding(load(LAST)) || post;
 
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
@@ -125,13 +128,13 @@ const WALK = 2200, still = matchMedia('(prefers-reduced-motion: reduce)');
 const walksOff = ({ was, kind }) => was && ![was, kind].includes('porter') && G.S.me.room === 'lobby' && !still.matches;
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { if (!V.leave || !toEnd || e.repeat || /^(Tab|Shift|Control|Alt|Meta)$/.test(e.key)) return; if (performance.now() - V.leave.from > 350) toEnd = 1; e.preventDefault(); e.stopPropagation(); }, true);
 function record() {
-  const k = G.S.over.kind, tab = load(SAVE)?.tab; gather(); first = !prefs.found[k]; prefs.found[k] = (prefs.found[k] || 0) + 1; keep();
+  const k = G.S.over.kind, tab = load(SAVE)?.tab; gather(); first = !prefs.found[k]; prefs.found[k] = (prefs.found[k] || 0) + 1; keep(); post = ending(G); if (!store(LAST, post)) store(LAST, null);      // better none than the one before
   if (tab === TAB) store(SAVE, null); kept = false; const now = performance.now(), o = G.S.over; toEnd = now + 700;
   if (walksOff(o)) { toEnd = now + WALK; V.leave = { from: now, k: 0, who: o.was === 'family' ? o.who : null }; follow = true; play('horn'); }
 }
 function finish() {
-  toEnd = 0; V.busy = false; const S = G.S, k = S.over.kind, e = ending(G); try { e.pic = photo(G); } catch { /* it's only the picture */ }
-  show('end', endSheet(G, first, e), true); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught' && !V.leave) play('horn');
+  toEnd = 0; V.busy = false; const S = G.S, k = S.over.kind; try { post.pic = photo(G); } catch { /* it's only the picture */ } if (post.pic) store(LAST, post);      // if there's no room for the picture, the words are there already
+  show('end', endSheet(G, first, post), true); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught' && !V.leave) play('horn');
 }
 
 // For anybody listening to the page: where you've got to, what to do next when that changes, a gauge running low, and the
@@ -290,7 +293,7 @@ const DO = {
   new: () => show('setup', setupSheet(prefs, voyage())), start: fresh, home: () => home(),
   continue: () => { const S = voyage(); if (!S) { home(); return; } begin(restore(S)); if (G.scene || S.over || S.waits) return; paused = back = true; refresh(true); if (keys) panel.querySelector('.big').focus(); },
   resume: () => { paused = false; refresh(true); },
-  how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found)); }, close: () => sheet.close(),
+  how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found, lastPost())); }, close: () => sheet.close(),
   menu: () => show('menu', menuSheet(prefs.sound, true, kept, G.few, G.S.tour)),
   hints: b => { G.few = !G.few; prefs.hints = G.few ? 'few' : 'all'; keep(); b.textContent = hintsLabel(G.few); $('hints-are').textContent = hintsLine(G.few, G.S.tour); play('tap'); refresh(true); },
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
@@ -323,7 +326,7 @@ const DO = {
     if (now - leaving.t < 350) return; leaving = null; drop(G, +i); happened(); refresh(true);
   },
   rest: () => { const o = hid()[0][0]; if (o) panel.scrollBy({ top: o.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8, behavior: still.matches ? 'auto' : 'smooth' }); }, stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, call: () => { const a = G.S.me.asleep; if (!a) return; if (a.call) delete a.call; else a.call = wakeCall(G) || undefined; play('tap'); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
-  share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; const box = out.firstChild; box.style.height = `${box.scrollHeight + 4}px`; box.select(); } out.scrollIntoView({ block: 'nearest' }); },
+  share: async () => { const t = (open === 'end' ? post : lastPost()).share, out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; const box = out.firstChild; box.style.height = `${box.scrollHeight + 4}px`; box.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };
 // A first voyage's clock starts with the first thing you tap, or the first key: not with opening the menu to leave, and not
 // with the second half of a double tap on “Slip aboard”. That press does whatever it always does, but for Pause and Space, as the
