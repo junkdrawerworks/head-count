@@ -106,6 +106,18 @@ export const ACTS = {
       if (!guest && !S.id) evidence(G, 4, 'Dining Room: 55 covers.');
     } },
 
+  // What's on. It's only for an hour, so it comes ahead of what you could do any time.
+  join: { label: G => JOIN[onNow(G.S, G.S.me.room).n][1], sub: G => players(G).length ? 'Learn a name or two. The passengers here stop wondering about you' : 'Nobody’s turned up', off: G => !players(G).length, mins: 35, among: 1,
+    when: (G, r) => { const e = r && asPax(G.S) && onNow(G.S, r.id); return e && once(G.S, 'join' + e.n); },
+    done(G, _, at) {
+      const S = G.S, e = onNow({ ...S, t: at }, S.me.room); if (!e) return; mark(S, 'join' + e.n); S.stats.joined = (S.stats.joined || 0) + 1;
+      // Two of them, and strangers before anybody you know: who they are, and one thing they like.
+      const news = id => { const k = S.npc[id].know; return !k.name * 2 + G.P[id].t.some((_, i) => !k['t' + i]); }, with2 = shuffle(S, players(G)).sort((a, b) => news(b) - news(a)).slice(0, 2), told = [];
+      for (const id of with2) { const p = G.P[id], n = S.npc[id], i = p.t.findIndex((_, i) => !n.know['t' + i]); n.know.name = n.joined = 1; n.warm = Math.min(100, n.warm + JOINED); if (i >= 0) { n.know['t' + i] = 1; told.push(`${p.n} likes ${TOPICS[p.t[i]].toLowerCase()}`); } }
+      say(G, `${JOIN[e.n][2]} ${told.length ? `${told.join(', and ')}. That’s in your Notebook.` : with2.length ? 'You know everybody here by now.' : 'Everybody else had gone by the end.'}`, with2.length ? 'good' : undefined);
+    } },
+  watch: { label: () => 'Watch the show', sub: () => `In the dark until ${clock(SHOW[1] * 60)}, where nobody can see you`, mins: G => Math.ceil((SHOW[1] - hour(G.S)) * 60 - .01), when: (G, r) => r?.id === 'theatre' && !!today(G.S).show && hour(G.S) >= SHOW[0] && hour(G.S) < SHOW[1] - .1, done(G) { say(G, 'The lights come up. It was what it said on the poster.'); } },
+
   // Sleep
   nap: { label: () => 'Have a nap', sub: G => `An hour and a half, until ${clock(G.S.t + 90)}`, mins: 0, when: (G, r) => r && NAPS[r.id] && !today(G.S).last && !(r.id === 'theatre' && hour(G.S) > 20), done(G) { sleep(G, NAPS[G.S.me.room], .3, 90); } },
   sleep: { label: G => 'Sleep', sub: G => bedOff(G) || `${bed(G)[2]}. ${wakeLine(G)}${GRIMY.includes(G.S.me.room) ? '. You’ll wake up grubbier' : ''}${again(G.S, G.S.me.room) ? `. ${nightsIn(G.S, G.S.me.room) > 1 ? 'Another' : 'A second'} night here can give you away` : ''}`, mins: 0, off: G => !!bedOff(G), when: (G, r) => r && bed(G) && G.S.me.rest < 88, done(G) { const b = bed(G); if (bedOff(G)) { refuse(G, 'Not with someone watching.'); return; } sleep(G, b[0], b[1], 600, !!b[3]); } },
@@ -158,16 +170,6 @@ export const ACTS = {
   work: { label: G => ({ laundry: 'Fold sheets for a while', galley: 'Peel potatoes', lido: 'Carry plates', engine: 'Hold the lamp', control: 'Read out the gauges', mess: 'Do the washing-up' }[G.S.me.room]), sub: () => 'People stop wondering about someone useful', mins: 35,
     when: (G, r) => r && !asPax(G.S) && ({ laundry: ['steward'], galley: ['cook', 'steward'], lido: ['steward', 'cook'], engine: ['boiler'], control: ['boiler'], mess: ['steward', 'cook', 'boiler'] }[r.id] || []).includes(G.S.me.out) && crewIn(G, r.id).length && once(G.S, 'work' + r.id),
     done(G) { const S = G.S, r = S.me.room; mark(S, 'work' + r); S.flags.worked = (S.flags.worked || 0) + 1; S.me.rest = Math.max(0, S.me.rest - 4); if (['galley', 'lido', 'mess'].includes(r)) feed(S, 14); for (const id of crewIn(G, r)) { const n = S.npc[id]; n.sus = Math.max(0, n.sus - 34); n.warm = Math.min(100, n.warm + 13); n.worked = 1; n.know.name = 1; } say(G, 'Nobody asks who you are. They ask if you’ve finished.', 'good'); } },
-  join: { label: G => JOIN[onNow(G.S, G.S.me.room).n][1], sub: G => players(G).length ? 'Learn a name or two. The passengers here stop wondering about you' : 'Nobody’s turned up', off: G => !players(G).length, mins: 35, among: 1,
-    when: (G, r) => { const e = r && asPax(G.S) && onNow(G.S, r.id); return e && once(G.S, 'join' + e.n); },
-    done(G, _, at) {
-      const S = G.S, e = onNow({ ...S, t: at }, S.me.room); if (!e) return; mark(S, 'join' + e.n); S.stats.joined = (S.stats.joined || 0) + 1;
-      // Two of them, and strangers before anybody you know: who they are, and one thing they like.
-      const news = id => { const k = S.npc[id].know; return !k.name * 2 + G.P[id].t.some((_, i) => !k['t' + i]); }, with2 = shuffle(S, players(G)).sort((a, b) => news(b) - news(a)).slice(0, 2), told = [];
-      for (const id of with2) { const p = G.P[id], n = S.npc[id], i = p.t.findIndex((_, i) => !n.know['t' + i]); n.know.name = n.joined = 1; n.warm = Math.min(100, n.warm + JOINED); if (i >= 0) { n.know['t' + i] = 1; told.push(`${p.n} likes ${TOPICS[p.t[i]].toLowerCase()}`); } }
-      say(G, `${JOIN[e.n][2]} ${told.length ? `${told.join(', and ')}. That’s in your Notebook.` : with2.length ? 'You know everybody here by now.' : 'Everybody else had gone by the end.'}`, with2.length ? 'good' : undefined);
-    } },
-  watch: { label: () => 'Watch the show', sub: () => `In the dark until ${clock(SHOW[1] * 60)}, where nobody can see you`, mins: G => Math.ceil((SHOW[1] - hour(G.S)) * 60 - .01), when: (G, r) => r?.id === 'theatre' && !!today(G.S).show && hour(G.S) >= SHOW[0] && hour(G.S) < SHOW[1] - .1, done(G) { say(G, 'The lights come up. It was what it said on the poster.'); } },
   cat: { label: () => 'Stroke the cat', sub: () => 'He’s called Ballast', mins: 2, when: G => { const S = G.S, c = S.cat, me = S.me; return !me.hidden && Math.abs(c.d - me.d) < .1 && Math.abs(c.x - me.x) < 70 && (c.room || null) === (me.room || null) && !(S.used.cat > S.t - 60); }, done(G) { const S = G.S; mark(S, 'cat'); S.stats.cat++; emit(G, 'purr', {}); say(G, pick(S, ['He leans his whole weight on you.', 'He isn’t on the manifest either.', 'He has had, by your count, nine breakfasts.', 'He looks at you as if you’re the one who’ll have to explain.'])); if (S.stats.cat === 3) { S.me.rest = Math.min(100, S.me.rest + 6); } } },
 
   // Why you're here
