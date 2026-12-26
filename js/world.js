@@ -23,7 +23,7 @@ export const OUTFITS = {      // a: how you'd say what somebody's in
 export const LEVELS = [
   { n: 'The count looks right', d: 'Mr. Finch’s sums come to 54, as they should. That’s only the sums: anybody who sees you can still ask who you are.' },
   { n: 'The numbers are off', port: 'numbers are off', d: 'Mr. Finch is recounting. Sit down in the Lido Buffet and a waiter may ask for your card.' },
-  { n: 'They’re looking', port: 'they’re looking', d: 'Security searches the places a person could sleep. Don’t use the same one twice.' },
+  { n: 'They’re looking', port: 'they’re looking', d: 'Security searches the places a person could sleep. Don’t spend two nights in the same one.' },
   { n: 'Looking for you', port: 'looking for you', d: 'Every crew member has been told what you were wearing. Change it.' },
 ];
 export const level = S => S.count >= 75 ? 3 : S.count >= 50 ? 2 : S.count >= 25 ? 1 : 0;
@@ -54,7 +54,7 @@ export function people(S) {
 
 export function newGame({ seed = 1, voyage = 'cruise', goal = 'passage' } = {}) {
   const S = { v: 1, seed, r: seed | 0, voyage, nights: VOYAGES[voyage].nights, t: 970, count: 0, ledger: [], tips: [], flags: {}, used: {}, trays: {}, cabins: {}, npc: {},
-    stats: { meals: 0, stories: 0, close: 0, met: 0, naps: 0, outfits: 0, cat: 0 }, q: [], wanted: null, id: null, sofa: null, over: null, told: null, nest: {}, hot: {} };
+    stats: { meals: 0, stories: 0, close: 0, met: 0, naps: 0, outfits: 0, cat: 0 }, q: [], wanted: null, id: null, sofa: null, over: null, told: null, nest: {}, beds: {}, hot: {} };
   // Thirty passengers.
   let chosen;
   do {
@@ -452,9 +452,9 @@ function arrived(G, id) {
     if (c.slept && !(S.id?.cabin === r.num)) { evidence(G, 7, `Cabin ${r.num}: bed slept in. Nobody is booked there.`); c.slept = 0; }
     if (c.taken) { c.taken = 0; }
   }
-  // Sleep in the same place often enough and it starts to look like somewhere a person sleeps.
-  if (G.P[id].crew && S.nest[r.id] > 5 && !(me.room === r.id && me.asleep) && n.what !== 'search' && chance(S, .12 + Math.min(.4, (S.nest[r.id] - 5) * .05))) {
-    evidence(G, 4 + Math.min(5, Math.round(S.nest[r.id] / 5)), NEST[r.id]); S.nest[r.id] = 0; S.hot[r.id] = S.t + 2600;
+  // Sleep in the same place for a second night and it starts to look like somewhere a person sleeps.
+  if (G.P[id].crew && nightsIn(S, r.id) > 1 && S.nest[r.id] > 5 && !(me.room === r.id && me.asleep) && n.what !== 'search' && chance(S, .12 + Math.min(.4, (S.nest[r.id] - 5) * .05))) {
+    evidence(G, 4 + Math.min(5, Math.round(S.nest[r.id] / 5)), NEST[r.id], `${NEST[r.id]} Two nights in one place shows. Sleep somewhere else.`); S.nest[r.id] = 0; delete S.beds[r.id]; S.hot[r.id] = S.t + 2600;
   }
   if (me.room !== r.id) return;
   const looks = { search: 1, clean: r.num ? .3 : 0, towels: .22, turn: .15 }[n.what];
@@ -481,6 +481,17 @@ export function stopBusy(G, refused) {
   if (a?.ask && refused) return a.refused(G);
   const sat = b.total - b.left; if (a?.ask && b.asked) a.done(G, b.arg, b.at ?? G.S.t - sat, sat / b.total);
 }
+// The places you've made a bed: how many nights running, near enough, and which was the last. A night's the one you lay down
+// for, noon to noon, so sleeping there in the afternoon and again at midnight is one. Leave a place alone for two and it's forgotten.
+const nightOf = S => Math.floor(((S.me.asleep?.from ?? S.t) - 720) / DAY);
+export const nightsIn = (S, r) => { const b = S.beds?.[r]; return b && nightOf(S) - b.last < 3 ? b.n : 0; };
+// Would lying down there now be a second night of it?
+export const again = (S, r) => { const n = nightsIn(S, r); return n > 1 || n === 1 && S.beds[r].last !== nightOf(S); };
+function usedBed(S, r, h) {
+  const n = nightsIn(S, r), last = nightOf(S); S.beds ||= {};
+  if (!n || S.beds[r].last !== last) S.beds[r] = { n: n + 1, last };
+  S.nest[r] = (n ? S.nest[r] || 0 : 0) + h;
+}
 // Where you get dirty just by being there.
 export const GRIMY = ['engine', 'boat', 'bag'];
 // What an hour on your feet takes off the Food bar.
@@ -488,7 +499,7 @@ export const HUNGER = 4.1;
 function needs(G, dt) {
   const S = G.S, me = S.me, h = dt / 60;
   if (me.asleep) {
-    if (NEST[me.room]) S.nest[me.room] = (S.nest[me.room] || 0) + h;
+    if (NEST[me.room]) usedBed(S, me.room, h);
     me.rest = Math.min(100, me.rest + me.asleep.q * h); me.food = Math.max(0, me.food - 1.5 * h); me.neat = Math.max(0, me.neat - me.asleep.dirt * h);
     if (S.t >= me.asleep.until || (me.rest >= 100 && !me.asleep.lie)) wake(G, me.rest > 85 ? 'You wake up properly rested.' : 'You wake up.');
     else if (me.food < 6) wake(G, 'You wake up hungry.');

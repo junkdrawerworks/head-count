@@ -5,7 +5,7 @@
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
 import { ROOMS, cabinId, route, lengthOf, zoneAt, the, inThe } from './ship.js';
-import { OUTFITS, hour, dayOf, today, docked, level, clock, at5, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace, HUNGER } from './world.js';
+import { OUTFITS, hour, dayOf, today, docked, level, clock, at5, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace, nightsIn, again, HUNGER } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, pastBosun, waysOff, OFF, PORTER } from './goals.js';
 import { gangwayScene, canTalk, met, pleased, truthOdds, OPENS, LIKES, FRIEND } from './talk.js';
@@ -148,10 +148,11 @@ function starving(G) {
 function bed(G, why, lent) {                                               // lent: only your own, or one you've been lent
   const S = G.S, me = S.me, own = S.id && cabinId(S.id.cabin), sofa = S.sofa && S.sofa.until > S.t + 60 && cabinId(S.sofa.cabin);
   const mine = own && at(G, own, 'sleep', { why: why || 'It’s your own bed. Nobody will question it.' }) || sofa && at(G, sofa, 'sleep', { then: 'The sofa’s yours until 9:00.', why }); if (mine || lent) return mine;
-  const slept = Object.keys(S.nest).some(r => S.nest[r] > .5), all = ['bag', 'linen3', 'linen2', 'stores', 'laundry', 'boat', 'engine'].filter(r => empty(G, r, 10) && !(r === 'boat' && (today(S).rough || bosunDue(S, 600)))), fresh = all.filter(r => !(S.hot[r] > S.t) && !(S.nest[r] > 4));
-  const ok = fresh.length ? fresh : all.sort((a, b) => (S.nest[a] || 0) - (S.nest[b] || 0)).slice(0, 1);   // you've slept in all of them: the one they'd least notice
+  // Once Security are searching, the lifeboat's the last place to be asleep: they look right under the cover.
+  const slept = Object.keys(S.nest).some(r => nightsIn(S, r) || S.hot[r] > S.t), free = ['bag', 'linen3', 'linen2', 'stores', 'laundry', 'boat', 'engine'].filter(r => empty(G, r, 10) && !(r === 'boat' && (today(S).rough || bosunDue(S, 600)))), dry = free.filter(r => r !== 'boat'), all = level(S) > 1 && dry.length ? dry : free, fresh = all.filter(r => !(S.hot[r] > S.t) && !again(S, r));
+  const ok = fresh.length ? fresh : all.sort((a, b) => (S.hot[a] > S.t) - (S.hot[b] > S.t) || nightsIn(S, a) - nightsIn(S, b) || (S.nest[a] || 0) - (S.nest[b] || 0)).slice(0, 1);   // you've slept in all of them: the one they'd least notice
   const here = ok.includes(me.room) ? me.room : ok.length && near(G, ok.length > 1 ? ok.filter(r => r !== 'engine') : ok);
-  return here ? at(G, here, 'sleep', { why: why || (slept ? 'Sleep somewhere different each night. Somebody may have found last night’s bed, and Security looks there again.' : 'After 22:00 the night guard questions anyone still up.') }) : null;
+  return here ? at(G, here, 'sleep', { why: why || (slept ? fresh.length ? 'Nobody notices where you’ve slept for one night. A second in the same place can give you away, until you’ve left it alone for two.' : 'There’s nowhere free that you haven’t slept in lately. This is the best of them.' : 'After 22:00 the night guard questions anyone still up.') }) : null;
 }
 function wash(G) {
   const S = G.S, why = 'You look slept-in, and it makes people wonder about you.', own = [S.id && cabinId(S.id.cabin), S.sofa && cabinId(S.sofa.cabin)].find(r => r && canEnter(G, r));

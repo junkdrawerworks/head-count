@@ -175,7 +175,7 @@ export function gaveAway(G) {
 // The advice that goes with the purser's biggest entry.
 const LEDGER = [
   [/passengers mention someone/, 'spend less time in crowded rooms until you have a key card'], [/couldn’t say where they belonged|pursued/, 'leave when you see a question mark, before they come and ask'], [/came aboard at/, 'watch for the telegram, and stop using a name before its owner arrives'],
-  [/bed slept in/, 'make the bed before you leave a cabin'], [/^Sick Bay/, 'eat and sleep before you’re on the floor'], [/one pillow|a fur coat|person-shaped|towels slept on|a rice sack|behind the boiler|a cart of sheets/, 'get a cabin or borrow a sofa: a bed made in the Baggage Hold or a linen locker gets found sooner or later'], [/ring missing/, 'do that on the last night, when there’s less time to be looked for'],
+  [/bed slept in/, 'make the bed before you leave a cabin'], [/^Sick Bay/, 'eat and sleep before you’re on the floor'], [/one pillow|a fur coat|person-shaped|towels slept on|a rice sack|behind the boiler|a cart of sheets/, 'sleep somewhere different each night, or borrow a sofa: a second night in the same hiding place can give you away'], [/ring missing/, 'do that on the last night, when there’s less time to be looked for'],
 ];
 const WAYS = 'get a key card, make a friend who’ll walk you off, or climb into a trunk in the Baggage Hold the night before';
 // Stopped on the gangway: what you had on you that would have done better, or why what you tried mostly works. She only stands

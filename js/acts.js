@@ -2,7 +2,7 @@
 import { chance, pick, deal, between } from './rng.js';
 import { ROOMS, CABINS, cabinId, zoneAt } from './ship.js';
 import { LOST, lostThing } from './cast.js';
-import { OUTFITS, GRIMY, nailed, hour, dayOf, today, clock, at5, level, docked, inside, watchers, evidence, say, refuse, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd, comesAboard } from './world.js';
+import { OUTFITS, GRIMY, nailed, hour, dayOf, today, clock, at5, level, docked, inside, watchers, evidence, say, refuse, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd, comesAboard, again, nightsIn } from './world.js';
 import { challenge, deskScene, gangwayScene, onGate, talk } from './talk.js';
 import { SHOTS, TIPS, OFF, PORTER } from './goals.js';
 
@@ -92,7 +92,7 @@ export const ACTS = {
 
   // Sleep
   nap: { label: () => 'Have a nap', sub: G => `An hour and a half, until ${clock(G.S.t + 90)}`, mins: 0, when: (G, r) => r && NAPS[r.id] && !today(G.S).last && !(r.id === 'theatre' && hour(G.S) > 20), done(G) { sleep(G, NAPS[G.S.me.room], .3, 90); } },
-  sleep: { label: G => 'Sleep', sub: G => bedOff(G) || `${bed(G)[2]}. ${wakeLine(G)}${GRIMY.includes(G.S.me.room) ? '. You’ll wake up grubbier' : ''}`, mins: 0, off: G => !!bedOff(G), when: (G, r) => r && bed(G) && G.S.me.rest < 88, done(G) { const b = bed(G); if (bedOff(G)) { refuse(G, 'Not with someone watching.'); return; } sleep(G, b[0], b[1], 600, !!b[3]); } },
+  sleep: { label: G => 'Sleep', sub: G => bedOff(G) || `${bed(G)[2]}. ${wakeLine(G)}${GRIMY.includes(G.S.me.room) ? '. You’ll wake up grubbier' : ''}${again(G.S, G.S.me.room) ? `. ${nightsIn(G.S, G.S.me.room) > 1 ? 'Another' : 'A second'} night here can give you away` : ''}`, mins: 0, off: G => !!bedOff(G), when: (G, r) => r && bed(G) && G.S.me.rest < 88, done(G) { const b = bed(G); if (bedOff(G)) { refuse(G, 'Not with someone watching.'); return; } sleep(G, b[0], b[1], 600, !!b[3]); } },
   makebed: { label: () => 'Make the bed', sub: () => 'So nobody can tell', mins: 8, when: (G, r) => r?.num && G.S.cabins[r.num].slept, done(G) { G.S.cabins[ROOMS[G.S.me.room].num].slept = 0; say(G, 'Hospital corners.'); } },
   sick: { label: () => 'Say you feel faint', sub: () => 'A real bed, some broth, a few questions', mins: 0, cost: G => G.S.id ? 0 : 6, when: (G, r) => r?.id === 'medical' && inside(G, 'medical').includes('weiss') && once(G.S, 'sick') && asPax(G.S),
     done(G) { const S = G.S; mark(S, 'sick'); feed(S, 25); sleep(G, 13, 0, 200, false); if (!S.id) evidence(G, 6, 'Sick Bay: a passenger treated for exhaustion. No file under the name they gave.'); } },
@@ -194,7 +194,7 @@ function wakeLine(G) {
 function sleep(G, q, dirt, mins, inBed) {
   const S = G.S, me = S.me, r = ROOMS[me.room];
   me.hidden = !!BEDS[r?.id];      // out of sight, or out of the wardrobe and into bed
-  me.wp = []; me.pose = 'lie'; me.asleep = { q, dirt, until: S.t + mins }; S.stats.naps++;
+  me.wp = []; me.pose = 'lie'; me.asleep = { q, dirt, from: S.t, until: S.t + mins }; S.stats.naps++;
   if (r?.num && !S.cabins[r.num].party?.length && S.id?.cabin !== r.num && !S.cabins[r.num].leak) S.cabins[r.num].slept = 1;
   emit(G, 'sleep', {});
 }
