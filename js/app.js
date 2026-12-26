@@ -16,9 +16,10 @@ const SAVE = 'head-count.v1', PREFS = 'head-count.prefs', LAST = 'head-count.las
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 // Whether it worked. In a private window it may not: the game still plays, it just won't be here tomorrow.
 const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return v !== null; } catch { return false; } };
-const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, hints: 'all', ...load(PREFS) }; prefs.found = { ...prefs.found }; prefs.seen = { ...prefs.seen };
-// Postcards are all that outlasts a voyage, and another tab may have some of its own: the higher count of each is kept.
-const gather = () => { const found = load(PREFS)?.found; for (const k in found) prefs.found[k] = Math.max(prefs.found[k] || 0, +found[k] || 0); };
+const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, hints: 'all', ...load(PREFS) }; prefs.found = { ...prefs.found }; prefs.seen = { ...prefs.seen }; prefs.done = { ...prefs.done };
+// Postcards, and which reasons you've finished on which lengths, outlast a voyage, and another tab may have some of its own: the
+// higher count of each postcard is kept, and every tick.
+const gather = () => { const { found, done } = load(PREFS) || {}; for (const k in found) prefs.found[k] = Math.max(prefs.found[k] || 0, +found[k] || 0); for (const k in done) prefs.done[k] = { ...done[k], ...prefs.done[k] }; };
 const keep = () => { gather(); store(PREFS, prefs); };
 // The page about the last voyage to end, in whichever tab: Postcards has it until the next one does. post is this tab's own, for a
 // browser that keeps nothing.
@@ -128,7 +129,7 @@ const WALK = 2200, still = matchMedia('(prefers-reduced-motion: reduce)');
 const walksOff = ({ was, kind }) => was && ![was, kind].includes('porter') && G.S.me.room === 'lobby' && !still.matches;
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { if (!V.leave || !toEnd || e.repeat || /^(Tab|Shift|Control|Alt|Meta)$/.test(e.key)) return; if (performance.now() - V.leave.from > 350) toEnd = 1; e.preventDefault(); e.stopPropagation(); }, true);
 function record() {
-  const k = G.S.over.kind, tab = load(SAVE)?.tab; gather(); first = !prefs.found[k]; prefs.found[k] = (prefs.found[k] || 0) + 1; keep(); post = ending(G); if (!store(LAST, post)) store(LAST, null);      // better none than the one before
+  const k = G.S.over.kind, tab = load(SAVE)?.tab; gather(); first = !prefs.found[k]; prefs.found[k] = (prefs.found[k] || 0) + 1; if (won(G.S)) prefs.done[G.S.goal.id] = { ...prefs.done[G.S.goal.id], [G.S.voyage]: 1 }; keep(); post = ending(G); if (!store(LAST, post)) store(LAST, null);      // better none than the one before
   if (tab === TAB) store(SAVE, null); kept = false; const now = performance.now(), o = G.S.over; toEnd = now + 700;
   if (walksOff(o)) { toEnd = now + WALK; V.leave = { from: now, k: 0, who: o.was === 'family' ? o.who : null }; follow = true; play('horn'); }
 }
@@ -293,7 +294,7 @@ const DO = {
   new: () => show('setup', setupSheet(prefs, voyage())), start: fresh, home: () => home(),
   continue: () => { const S = voyage(); if (!S) { home(); return; } begin(restore(S)); if (G.scene || S.over || S.waits) return; paused = back = true; refresh(true); if (keys) panel.querySelector('.big').focus(); },
   resume: () => { paused = false; refresh(true); },
-  how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found, lastPost())); }, close: () => sheet.close(),
+  how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found, lastPost(), prefs.done)); }, close: () => sheet.close(),
   menu: () => show('menu', menuSheet(prefs.sound, true, kept, G.few, G.S.tour)),
   hints: b => { G.few = !G.few; prefs.hints = G.few ? 'few' : 'all'; keep(); b.textContent = hintsLabel(G.few); $('hints-are').textContent = hintsLine(G.few, G.S.tour); play('tap'); refresh(true); },
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
