@@ -569,7 +569,7 @@ function plan(G) {
   if (dark || bridge && h >= 20.5 || bags && h >= 21) {
     const rest = bridge && (h > 12 || h < 4.75) ? 'Old Pell shuts his eyes on the Bridge just after five. Be up by 4:45.' : bags, night = s => step('night', rest && s.why.includes(rest) ? { ...s, till: S.t + ((rest === bags ? 31.5 : 28.75) - h) % 24 * 60 } : s);      // and at 4:45 it stops saying so, even if you're still on the way there
     if (me.rest < 80 && !soon && !oversleeps() && (s = bed(G, rest))) return night(s);
-    const home = me.room && (S.id && ROOMS[me.room].num === S.id.cabin || S.sofa && ROOMS[me.room].num === S.sofa.cabin), why = bridge && rest || (bags ? aiming(G, w) : day.last || lastNight(S) && h < 4 ? 'The gangway opens at 8:30, in the Lobby.' : 'Hardly anybody’s up before breakfast, at 7:00. You’d stand out.');
+    const home = me.room && (S.id && ROOMS[me.room].num === S.id.cabin || S.sofa && ROOMS[me.room].num === S.sofa.cabin), nods = bridge && h >= 4.75 && S.t % DAY < BRIDGE_CALL + 20, why = nods ? callFor(BRIDGE_CALL) : bridge && rest || (bags ? aiming(G, w) : day.last || lastNight(S) && h < 4 ? 'The gangway opens at 8:30, in the Lobby.' : 'Hardly anybody’s up before breakfast, at 7:00. You’d stand out.');
     const u = soonest([bridge && forBridge(G), bags ? forBags(G) : /gangway/.test(why) ? forGangway(G) : forMeal(G)]);
     if (dark) return night(me.hidden || home ? wait(home ? 'Stay in the cabin.' : 'Stay hidden.', why, u) : hideSpot(G, { why }) || wait('Keep out of the way.', why, u));
   }

@@ -1023,6 +1023,8 @@ test('“Wait until” names what’s next on the ship’s clock, the box names 
   let G = at(D + 1000); G.S.table = 1; assert.equal(untilLabel(nextUp(G)), 'Wait until dinner, 19:00'); G = at(end + 520); G.S.tips.push('gil'); assert.equal(untilLabel(nextUp(G)), 'Wait until the bosun’s lunch, 11:40');
   // The same times and words as “Wake me at”.
   for (const goal of ['passage', 'log']) { G = at(D + 1350, { goal }); const u = nextUp(G); put(G, 'bag'); Object.assign(G.S.me, { rest: 5, asleep: { q: 8.5, dirt: 0, from: G.S.t, until: G.S.t + 600 } }); assert.equal(wakeCall(G), u.t); assert.equal(callFor(u.t), u.now); }
+  // Up for the Bridge, it's still the Bridge you're told about, and not breakfast.
+  G = at(2 * D + 290, { goal: 'log' }); for (const id in G.S.npc) if (id !== 'pell') Object.assign(G.S.npc[id], { room: 'ashore', mode: null }); put(G, 'bag'); G.S.me.hidden = true; G.S.goal.shots.control = 1; G.hint = null; assert.equal(advice(G), 'Stay hidden. Press “Wait until Old Pell nods off, 5:05”. Old Pell shuts his eyes on the Bridge just after five.');
   // On a first voyage's tour there's the one button for waiting, and it's what the box names.
   for (const tour of [undefined, []]) { G = at(1015, {}); if (tour) G.S.tour = tour; G.S.flags.trunk = 4; const s = guide(G); assert.equal(s.do, tour ? 'Press “Wait an hour”, and go at 17:00.' : 'Press “Wait until the drill, 17:00”.'); assert.equal(!!s.until, !tour); assert.equal(!!nextUp(G), !tour); }
 });
