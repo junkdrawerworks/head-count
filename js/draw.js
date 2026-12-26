@@ -1,6 +1,6 @@
 // The picture: sky, sea, the cut-open ship and everyone in it.
 import { ROOMS, ROOM_LIST, DECKS, STAIRS, H, floorY, WATER } from './ship.js';
-import { rooms, bones } from './rooms.js';
+import { rooms, bones, lamps, ropes } from './rooms.js';
 import { figure, myLook, INK, shade } from './figure.js';
 import { hour, today, docked, nailed, darkRoom, awake, sees } from './world.js';
 import { START_PORT } from './cast.js';
@@ -8,11 +8,14 @@ import { OFF, tipTimes } from './goals.js';
 
 const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 const SKY = [[0, '#1a1739', '#40346b'], [4.6, '#1f1c46', '#5b4580'], [6, '#5a5796', '#f2a283'], [7.4, '#7db4cf', '#fbd9b4'], [10, '#62b4d2', '#d3eeee'], [15.5, '#5eafd0', '#dcefe6'], [17.4, '#7f9ccf', '#fbcf9d'], [18.8, '#5c5297', '#f38b63'], [20.2, '#2e285c', '#a8527c'], [21.6, '#1c193d', '#43366f'], [24, '#1a1739', '#40346b']];
-function skyAt(h, rough) {
+// How rough it is, from 0 to 1. It gets up in the first forty minutes of a rough day, at four in the morning, and has blown itself out by
+// the end of it.
+const gale = (S, t = S.t) => { const D = Math.max(0, Math.floor((t - 240) / 1440)), m = t - 240 - D * 1440; return S.days[D]?.rough ? Math.max(0, Math.min(1, m / 40, (1440 - m) / 40)) : 0; };
+function skyAt(h, foul) {
   let i = 0; while (i < SKY.length - 2 && SKY[i + 1][0] <= h) i++;
   const [a, b] = [SKY[i], SKY[i + 1]], k = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
   let t = mix(a[1], b[1], k), u = mix(a[2], b[2], k);
-  if (rough) { t = mix(t, '#5c6377', .55); u = mix(u, '#8f93a3', .55); }
+  if (foul) { t = mix(t, '#5c6377', .55 * foul); u = mix(u, '#8f93a3', .55 * foul); }
   return [t, u];
 }
 // 1 in full day, 0 at night.
@@ -21,11 +24,11 @@ export const daylight = h => Math.max(0, Math.min(1, h < 12 ? (h - 5) / 2.2 : (2
 const DOOR = 979;      // the middle of the door to the gangway
 export function makeView(canvas) {
   const c = canvas.getContext('2d');
-  const V = { canvas, x: 1180, y: 400, z: 1, w: 0, h: 0, dpr: 1, layer: document.createElement('canvas'), key: '', sel: null, hover: null, t: 0, drag: false, room: null };
+  const V = { canvas, x: 1180, y: 400, z: 1, w: 0, h: 0, dpr: 1, layer: document.createElement('canvas'), key: '', sel: null, hover: null, t: 0, still: false, drag: false, room: null };      // still: draw the weather, but don't have it move
   const stars = Array.from({ length: 90 }, (_, i) => [(i * 7919 % 1000) / 1000, (i * 104729 % 1000) / 1000 * .62, .5 + (i * 31 % 10) / 10]);
   const clouds = Array.from({ length: 7 }, (_, i) => [(i * 397 % 1000) / 1000, .08 + (i * 211 % 100) / 100 * .3, .7 + (i * 53 % 10) / 14]);
   const LX = 40, LY = -70, LW = 1680, LH = 790;
-  let layerQ = 0, drawn = 0;
+  let layerQ = 0, drawn = 0, swing = false;      // swing: the lamps aren't in the picture that's kept, as they're moving
   // The ship's outline: her decks, the open ones with them, and the hull.
   const outline = new Path2D(); for (const [d, a, b] of [[3, 80, 1518], [4, 86, 1476], [5, 124, 1401], [6, 224, 1346], [7, 486, 1306]]) outline.rect(a, floorY(d) - H, b - a, H + 5);
   outline.moveTo(66, 420); outline.lineTo(1648, 420); outline.quadraticCurveTo(1632, 470, 1610, 500); outline.quadraticCurveTo(1580, 560, 1552, 610); outline.quadraticCurveTo(1534, 664, 1480, 668); outline.lineTo(178, 668); outline.quadraticCurveTo(108, 660, 96, 600); outline.quadraticCurveTo(84, 520, 66, 420);
@@ -94,12 +97,12 @@ export function makeView(canvas) {
     g.restore();
   }
   function layer(G) {
-    const S = G.S, lh = Math.floor(S.t / 24) * 24 / 60 % 24, [a, b] = skyAt(lh, today(S).rough), sky = mix(a, b, .5), night = 1 - daylight(lh), q = Math.min(V.z * V.dpr, 2.4, 8000 / LW), key = [q.toFixed(2), sky, night.toFixed(2), nailed(S) ? 1 : 0, S.vacant.length].join();
+    const S = G.S, lt = Math.floor(S.t / 24) * 24, lh = lt / 60 % 24, bad = !!today(S).rough, [a, b] = skyAt(lh, gale(S, lt)), sky = mix(a, b, .5), night = 1 - daylight(lh), q = Math.min(V.z * V.dpr, 2.4, 8000 / LW), key = [q.toFixed(2), sky, night.toFixed(2), nailed(S) ? 1 : 0, S.vacant.length, bad].join();
     if (V.key === key || (V.key && V.busy && layerQ)) return;
     // When the hours fly past, the light in the windows can be a moment behind: a slow phone stumbles each time she's drawn.
     if (V.key && V.fast && layerQ === q && performance.now() - drawn < 1500) return;
     if (!V.key) plates = null;      // the lettering has only just arrived
-    V.key = key; layerQ = q; drawn = performance.now();
+    V.key = key; layerQ = q; drawn = performance.now(); swing = bad;
     const L = V.layer; L.width = Math.round(LW * q); L.height = Math.round(LH * q);
     const g = L.getContext('2d'); g.scale(q, q); g.translate(-LX, -LY);
     funnel(g); hull(g);
@@ -109,7 +112,7 @@ export function makeView(canvas) {
     g.fillStyle = '#f7f4fa'; g.fillRect(126, floorY(5) - H - 1, 312, 6); 
     // passages: the wall you see between the rooms
     for (let d = 0; d < 8; d++) { const f = floorY(d), [a, b] = DECKS[d]; const col = d < 2 ? '#8b93a3' : d === 2 ? '#c9b3a0' : d === 3 ? '#d6bfa6' : '#e6d9c8'; const open = d === 7 ? 800 : d === 6 ? 440 : d === 5 ? 440 : a; g.fillStyle = col; g.fillRect(open, f - 67, b - open, 67); }
-    tanks(g); bones(g, S, sky); rooms(g, sky, S);
+    tanks(g); bones(g, S, sky); rooms(g, sky, S, bad); if (bad) ropes(g); else lamps(g);
     if (night > .05) { g.save(); g.globalCompositeOperation = 'source-atop'; for (const r of ROOM_LIST) if (r.out) { g.fillStyle = `rgba(24,18,58,${night * .52})`; g.fillRect(r.x0 - 4, floorY(r.d) - 66, r.x1 - r.x0 + 8, 66); } g.restore(); }
     // floors, seen edge on
     for (let d = 0; d < 8; d++) { const f = floorY(d), [a, b] = DECKS[d]; g.fillStyle = d <= 3 ? '#efe9f4' : '#fbf9fd'; g.fillRect(a - 6, f, b - a + 12, 5); g.fillStyle = INK; g.fillRect(a - 6, f + 4.2, b - a + 12, .9); }
@@ -157,22 +160,22 @@ export function makeView(canvas) {
   }
 
   V.draw = (G, dt) => {
-    const S = G.S, h = hour(S), day = today(S), t = V.t += dt, dl = daylight(h) * (day.rough ? .82 : 1), dark = S.dark > S.t, me = S.me;
-    const [skyT, skyB] = skyAt(h, day.rough), sky = mix(skyT, skyB, .5), k = V.z * V.dpr;
+    const S = G.S, h = hour(S), day = today(S), t = V.t += dt, foul = gale(S), w = foul && V.still ? 2 : t, dl = daylight(h) * (1 - .18 * foul), dark = S.dark > S.t, me = S.me;
+    const [skyT, skyB] = skyAt(h, foul), sky = mix(skyT, skyB, .5), k = V.z * V.dpr;
     const W = canvas.width, Hh = canvas.height;
     c.setTransform(1, 0, 0, 1, 0, 0);
     const at = y => (y - V.y) * k + Hh / 2, ax = x => (x - V.x) * k + W / 2;
-    const roll = 0;
     // sky
     const water = at(WATER), hor = at(WATER - 62);
     let g = c.createLinearGradient(0, at(-90), 0, hor); g.addColorStop(0, skyT); g.addColorStop(1, skyB); c.fillStyle = g; c.fillRect(0, 0, W, Math.max(0, water + 4));
-    if (dl < .55) { c.fillStyle = '#fff'; for (const [x, y, s] of stars) { c.globalAlpha = (1 - dl * 1.8) * (.45 + .4 * Math.sin(t * s * 1.6 + x * 40)); if (c.globalAlpha > .02) c.fillRect(x * W, at(-90 + y * 520), s * 1.8 * V.dpr, s * 1.8 * V.dpr); } c.globalAlpha = 1; }
+    if (dl < .55) { c.fillStyle = '#fff'; for (const [x, y, s] of stars) { c.globalAlpha = (1 - foul) * (1 - dl * 1.8) * (.45 + .4 * Math.sin(t * s * 1.6 + x * 40)); if (c.globalAlpha > .02) c.fillRect(x * W, at(-90 + y * 520), s * 1.8 * V.dpr, s * 1.8 * V.dpr); } c.globalAlpha = 1; }
     { // sun, or moon: along an arc
       const up = (h - 6) / 13, sx = ax(120 + up * 1460), sy = at(330 - Math.sin(Math.max(0, Math.min(1, up)) * Math.PI) * 330);
-      if (up > -.05 && up < 1.05 && !day.rough) { c.fillStyle = mix('#fff6dc', '#ff8a4c', Math.pow(Math.abs(up - .5) * 2, 3)); c.beginPath(); c.arc(sx, sy, 40 * k, 0, 7); c.fill(); }
+      c.globalAlpha = 1 - foul; if (up > -.05 && up < 1.05) { c.fillStyle = mix('#fff6dc', '#ff8a4c', Math.pow(Math.abs(up - .5) * 2, 3)); c.beginPath(); c.arc(sx, sy, 40 * k, 0, 7); c.fill(); }
       const mu = ((h + 24 - 18.5) % 24) / 12; if (mu > 0 && mu < 1) { const mx = ax(200 + mu * 1300), my = at(330 - Math.sin(mu * Math.PI) * 330); c.fillStyle = '#f7efe0'; c.beginPath(); c.arc(mx, my, 24 * k, -2.2, 1.1, true); c.arc(mx + 9.5 * k, my - 5.6 * k, 20.6 * k, 1.42, -2.5); c.fill(); }
+      c.globalAlpha = 1;
     }
-    const cl = mix(mix(skyB, '#ffffff', .55), skyT, .35 * (1 - dl));
+    const cl = mix(mix(skyB, '#ffffff', .55 - .4 * foul), skyT, .35 * (1 - dl));
     for (const [x, y, s] of clouds) { const q = ((x + t * .0016 * s + S.t * .00012) % 1.2 - .1) * 2000 - 150, cx = ax(q), cy = at(-90 + y * 720); c.fillStyle = cl; c.globalAlpha = .8; c.beginPath(); for (const [dx, dy, r] of [[-46, 0, 17], [-20, -11, 24], [12, -7, 20], [40, 1, 15]]) { c.moveTo(cx + (dx + r) * k * s, cy + dy * k * s); c.arc(cx + dx * k * s, cy + dy * k * s, r * k * s, 0, 7); } c.rect(cx - 62 * k * s, cy, 116 * k * s, 16 * k * s); c.fill(); c.globalAlpha = 1; }
     // what's on the horizon
     const port = docked(S) || (S.t < 1010 && START_PORT);
@@ -182,15 +185,17 @@ export function makeView(canvas) {
       for (let i = 0; i < 46; i++) { const x = -160 + i * 44, hh = 26 + (i * 37 % 5) * 11 + (i % 7 === 3 ? 34 : 0), ww = 38, col = mix(['#f0d9b5', '#e7a48b', '#f3ece4', '#a9cfc9', '#e8c26f'][(i * 3 + port.length) % 5], '#2b2550', .72 * (1 - dl)); c.fillStyle = col; c.fillRect(ax(x), at(WATER - 58 - hh), ww * k, (hh + 4) * k); c.fillStyle = mix('#b5553a', '#241d44', .7 * (1 - dl)); c.beginPath(); c.moveTo(ax(x - 3), at(WATER - 58 - hh)); c.lineTo(ax(x + ww / 2), at(WATER - 72 - hh - (i % 7 === 3 ? 26 : 0))); c.lineTo(ax(x + ww + 3), at(WATER - 58 - hh)); c.fill(); c.fillStyle = dl < .5 ? '#ffd98a' : mix(col, '#2b1b33', .35); for (let q = 0; q < 3; q++) if ((i + q) % 4) c.fillRect(ax(x + 6 + q * 11), at(WATER - 48 - hh), 5 * k, 7 * k); }
     }
     // sea behind the ship
-    const s1 = mix(day.rough ? '#4c7f8c' : '#3aa3a8', '#1b2a55', .8 * (1 - dl)), s2 = mix('#12495f', '#0d1638', .75 * (1 - dl)), s3 = mix('#0a2a47', '#080c26', .7 * (1 - dl));
+    const s1 = mix(mix('#3aa3a8', '#4c7f8c', foul), '#1b2a55', .8 * (1 - dl)), s2 = mix('#12495f', '#0d1638', .75 * (1 - dl)), s3 = mix('#0a2a47', '#080c26', .7 * (1 - dl));
     c.fillStyle = mix(s1, skyB, .28); c.fillRect(0, hor, W, Math.max(0, water - hor + 2));
-    c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.3 * k; for (let i = 0; i < 26; i++) { const x = ((i * 173 + t * 3) % 1900) - 100, y = WATER - 54 + (i * 41 % 48); c.beginPath(); c.moveTo(ax(x), at(y)); c.lineTo(ax(x + 26 + i % 3 * 12), at(y)); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.3 * k; for (let i = 0; i < 26; i++) { const x = ((i * 173 + w * 3) % 1900) - 100, y = WATER - 54 + (i * 41 % 48); c.beginPath(); c.moveTo(ax(x), at(y)); c.lineTo(ax(x + 26 + i % 3 * 12), at(y)); c.stroke(); }
+    if (foul) rain(foul, w, dl, W, water);
     // below the waterline
     g = c.createLinearGradient(0, water, 0, at(760)); g.addColorStop(0, s1); g.addColorStop(.35, s2); g.addColorStop(1, s3); c.fillStyle = g;
-    const amp = day.rough ? 7 : 2.6, wave = (x, p) => Math.sin(x * .021 + t * 1.1 + p) * amp + Math.sin(x * .047 - t * .8) * amp * .5;
+    const amp = 2.6 + 4.4 * foul, wave = (x, p) => Math.sin(x * .021 + w * 1.1 + p) * amp + Math.sin(x * .047 - w * .8) * amp * .5;
     c.beginPath(); c.moveTo(0, Hh); for (let px = 0; px <= W + 8; px += 8 * V.dpr) { const x = (px - W / 2) / k + V.x; c.lineTo(px, at(WATER + wave(x, 0))); } c.lineTo(W, Hh); c.fill();
     c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2 * k; c.beginPath(); for (let px = 0; px <= W + 8; px += 8 * V.dpr) { const x = (px - W / 2) / k + V.x; px ? c.lineTo(px, at(WATER + wave(x, 0))) : c.moveTo(px, at(WATER + wave(x, 0))); } c.stroke();
     c.setTransform(k, 0, 0, k, W / 2 - V.x * k, Hh / 2 - V.y * k);
+    if (foul) foam(foul, w, wave, W / k);
     // things that live there
     const fishCol = mix(s2, '#ffffff', .16);
     for (let i = 0; i < 9; i++) { const x = ((i * 211 + t * (7 + i % 4 * 3)) % 1960) - 130, y = 690 + (i * 17 % 26) - 4; c.fillStyle = fishCol; c.beginPath(); c.ellipse(x, y, 7, 2.6, 0, 0, 7); c.moveTo(x - 6, y); c.lineTo(x - 11, y - 3); c.lineTo(x - 11, y + 3); c.fill(); }
@@ -207,6 +212,7 @@ export function makeView(canvas) {
     // the ship
     layer(G);
     c.drawImage(V.layer, LX, LY, LW, LH);
+    if (swing) lamps(c, V.still ? .16 : foul * (Math.sin(w * 1.25) * .27 + Math.sin(w * 2.7) * .05));
     // trays outside doors
     for (const n in S.trays) { const r = ROOMS['c' + n], f = floorY(r.d); c.fillStyle = '#cfc4da'; c.fillRect(r.cx - 16, f - 2.6, 11, 1.6); c.fillStyle = '#fbf9fd'; c.beginPath(); c.arc(r.cx - 10.5, f - 2.6, 3.6, Math.PI, 0); c.fill(); }
     if (docked(S)) gangway(!day.last || h >= OFF.gangway[0], dl, skyB);
@@ -215,8 +221,32 @@ export function makeView(canvas) {
     lights(G, h, dl, dark, up);
     marks(G, t, dark);
     // bow wave
-    if (!docked(S) && S.t > 990) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 7; i++) { const p = (t * .8 + i / 7) % 1; c.beginPath(); c.arc(1606 + p * 40 + i * 2, WATER + 3 + wave(1610, 0) - Math.sin(p * 3.1) * 8, 4.4 * (1 - p) + 1, 0, 7); c.fill(); c.beginPath(); c.arc(84 - p * 70, WATER + 2 + wave(80, 0) + (i % 3) * 2, 4 * (1 - p) + 1, 0, 7); c.fill(); } }
+    if (!docked(S) && S.t > 990) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 7; i++) { const p = (t * .8 + i / 7) % 1; c.beginPath(); c.arc(1606 + p * 40 + i * 2, WATER + 3 + wave(1610, 0) - Math.sin(p * 3.1) * (8 + 14 * foul), 4.4 * (1 - p) + 1, 0, 7); c.fill(); c.beginPath(); c.arc(84 - p * 70, WATER + 2 + wave(80, 0) + (i % 3) * 2, 4 * (1 - p) + 1, 0, 7); c.fill(); } }
   };
+
+  // Where each streak starts from, with no pattern to it, or they'd fall in columns.
+  const DROPS = Array.from({ length: 260 }, (_, i) => [127.1, 269.5].map(q => { const v = Math.sin(i * q + q) * 43758.5; return v - Math.floor(v); }));
+  // Rain, blown towards the stern as she goes. It's behind the ship, so it's in the sky and beyond the open decks, and never in a room. It
+  // stays where it is when you move the picture about, as the clouds do. w is the time by the weather, which stands still if you'd
+  // rather it did.
+  function rain(foul, w, dl, W, water) {
+    const k = V.z * V.dpr, s = Math.max(.75, Math.min(1.5, V.z)) * V.dpr, wrap = (v, n) => (v % n + n) % n, high = canvas.height, n = Math.min(DROPS.length, Math.round(W * high / (1500 * V.dpr * V.dpr))); if (water <= 0) return;
+    for (const near of [0, 1]) {
+      const len = (near ? 24 : 15) * s, tall = high + len, wide = W + len; c.strokeStyle = `rgba(236,242,250,${(near ? .5 : .32) * foul * (.45 + .55 * dl)})`; c.lineWidth = (near ? 1.3 : .9) * s; c.beginPath();
+      for (let i = near; i < n; i += 2) { const y = wrap(DROPS[i][1] * tall + w * (near ? 620 : 430) * s - V.y * k, tall); if (y - len > water) continue; const x = wrap(DROPS[i][0] * wide - y * .36 - V.x * k, wide); c.moveTo(x, y - len); c.lineTo(x - len * .36, y); }
+      c.stroke();
+    }
+  }
+  // White tops on the waves: one on the crest of each, thick in the middle and trailing off behind it, and scraps of it further out.
+  function foam(foul, w, wave, wide) {
+    c.fillStyle = `rgba(255,255,255,${.92 * foul})`; c.beginPath();
+    for (let n = Math.floor(((V.x - wide / 2 - 80) * .021 + w * 1.1) / 6.283); ; n++) {
+      const x = (n * 6.283 - 1.571 - w * 1.1) / .021; if (x > V.x + wide / 2 + 80) break;
+      for (let i = 0; i <= 12; i++) c[i ? 'lineTo' : 'moveTo'](x - 46 + i * 7, WATER - 1 + wave(x - 46 + i * 7, 0)); for (let i = 12; i >= 0; i--) c.lineTo(x - 46 + i * 7, WATER - 1 + wave(x - 46 + i * 7, 0) + Math.sin(i / 12 * 3.14) * (5 + i % 2 * 2.4));
+    }
+    for (let i = 0; i < 18; i++) { const x = ((i * 211 - w * 9) % 1960 + 1960) % 1960 - 130, y = WATER - 52 + (i * 47 % 44), l = 9 + i % 4 * 4; c.moveTo(x - l, y); c.quadraticCurveTo(x - l * .3, y - 5, x + l * .2, y - 3.4); c.lineTo(x + l * 1.6, y); }
+    c.fill();
+  }
 
   // The way off, while she's tied up: a door in the Lobby with a ramp down to the quay, and a sign that's lit when you can use it.
   function gangway(open, dl, sky) {

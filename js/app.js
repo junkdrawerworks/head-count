@@ -246,7 +246,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
   if (document.hidden || !G) return;
-  V.dtw = 0; V.fast = false;
+  V.dtw = 0; V.fast = false; V.still = still.matches;
   const S = G.S, m = S.me;
   if (view === 'title') { if (S.t < DUSK) { const from = performance.now(); do { tick(G, 15); m.food = m.rest = 100; G.scene = null; } while (S.t < DUSK && performance.now() - from < 24); G.out.length = 0; return; } canvas.classList.remove('wait'); V.dtw = dt * 1.4; tick(G, V.dtw); m.food = m.rest = 100; m.hidden = true; G.scene = null; if (S.t > 1440 + 1330) S.t = 1440 + 1330; } else {
     if (!paused && !S.waits && !sheet.open && !G.scene && !S.over) {

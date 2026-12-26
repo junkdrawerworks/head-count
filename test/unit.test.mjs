@@ -1160,7 +1160,7 @@ test('short answers go two to a row, in the same order, and never when it’s a 
 test('what you’re told about the drill, the weather and a locked door is so', () => {
   const G = fresh({ seed: 9, voyage: 'long' }), S = G.S, said = []; while (S.t < 1030) { tick(G, 1); said.push(...G.out.splice(0).filter(e => e.type === 'say').map(e => e.text)); G.scene = null; }
   assert.ok(said.includes('Lifeboat drill. Every passenger is out on deck until 17:45. The crew are still about below.')); assert.ok(Object.keys(S.npc).some(id => G.P[id].crew && ROOMS[S.npc[id].room] && ROOMS[S.npc[id].room].d < 3), 'nobody below after all');
-  // On a rough day nobody's plan has them outside, so nothing needs roping off, and you can go out there.
+  // On a rough day nobody's plan has them outside. The rope across the doors is only a rope, and you can go out there.
   const R = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => fresh({ seed, voyage: 'long' })).find(G => G.S.days.some(d => d.rough)), D = R.S.days.findIndex(d => d.rough); skip(R, D * 1440 + 660);
   assert.match(notebook(R, 'today'), /Rough weather\. The open decks are empty, and walking is slower\./); assert.ok(canEnter(R, 'sun')); for (const r of ['sun', 'prom', 'pool']) assert.deepEqual(inside(R, r).filter(id => !G.P[id].crew), [], `somebody’s out on the ${r}`);
   const panel = () => { Object.assign(R.S.me, { room: null, at: 'capt', d: 7, x: 860, wp: [] }); return herePanel(R, {}); }; assert.match(panel(), /An officer’s key ring opens it\. Officers carry them\./); R.S.tips.push('sauna'); assert.match(panel(), /key ring opens it\. Staff Captain Vane leaves his in the Spa/);
