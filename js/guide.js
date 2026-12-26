@@ -190,7 +190,8 @@ export function gate(G, { manned = false, out = G.S.me.out, kind } = {}) {
   } finally { [g.room, g.what, d.room, S.me.out] = was; }
 }
 const paxOut = S => pax(S) ? S.me.out : S.me.bag.find(b => b.k === 'outfit' && OUTFITS[b.o].k === 'pax')?.o;
-const bestGate = G => { const o = paxOut(G.S); return Math.max(gate(G, { manned: true }).p, o ? gate(G, { manned: true, out: o }).p : 0); };
+const ownGate = G => gate(G, { manned: true, out: paxOut(G.S) || 'casual' });      // out of a uniform, in clothes from the Laundry if you've none with you
+const bestGate = G => Math.max(gate(G, { manned: true }).p, paxOut(G.S) ? ownGate(G).p : 0);
 const LUNCH = 12.6;      // when the bosun's back from it on the last day, and there for good
 function nothing(G) {
   const S = G.S, had = pastBosun(G); if (today(S).last && hour(S) >= LUNCH) return `${had ? 'What you have may not' : 'You’ve nothing that will'} get you past the bosun, and he’s there until she sails at 16:00.`;
@@ -219,7 +220,10 @@ function porters(G) {
 // The two that take nothing but nerve, and are one go a day each.
 const NERVE = ['bluff', 'porter'], chancy = p => `${p >= .5 ? 'It’s better than even' : 'It’s a long shot'}, and you get one go. She sails at 16:00.`;
 // Out of a uniform, for what you'd do in your own clothes: o, or whatever you've got to show him.
-const toShow = (G, o) => wear(G, k => OUTFITS[k].k === 'pax', NERVE.includes(o?.kind) ? `In your own clothes you could still try “I’ll only be a minute”. ${chancy(o.p)}` : 'You’ve something to show the bosun, but not in a uniform.');
+function toShow(G, o) {
+  const why = NERVE.includes(o?.kind) ? `Out of a uniform you could still try “I’ll only be a minute”. ${chancy(o.p)}` : 'You’ve something to show the bosun, but not in a uniform.';
+  return paxOut(G.S) ? wear(G, k => OUTFITS[k].k === 'pax', why) : at(G, 'laundry', 'rack', { arg: 'casual', why });
+}
 // Down the gangway, with whatever onArrival() says is the thing to say.
 function down(G, o) {
   const s = at(G, 'lobby', 'gangway', { then: `Then “${o.t.replace(/^“|\.?”$/g, '')}”.`, why: o.open ? 'Nobody’s checking cards at the moment. It won’t last.' : NERVE.includes(o.kind) ? chancy(o.p) : o.p >= .6 ? 'She sails at 16:00, and from 13:00 the crew search every room.' : `${o.p >= .5 ? 'It’s better than even' : 'It’s a long shot'}, and it’s what’s left. She sails at 16:00.` });
@@ -231,8 +235,8 @@ function gangway(G) {
   if ((s = signOn(G)) || porterOdds(S) > best && (s = porters(G))) return s;
   if (h < OFF.gangway[0] - walk(G, 'lobby') / 60) return null;
   // While there's still his lunch to come, that's a surer way than anything you'd get one go at.
-  const o = onArrival(G), lunch = h < LUNCH, out = !pax(S) && paxOut(S), own = out && gate(G, { manned: true, out }), wise = o => !lunch || !NERVE.includes(o.kind);
-  if (!o.open && own && own.p > o.p + .05 && wise(own)) return toShow(G, own);
+  const o = onArrival(G), lunch = h < LUNCH, own = !pax(S) && ownGate(G), wise = o => !lunch || !NERVE.includes(o.kind);
+  if (!o.open && own && own.p > o.p + .05 && wise(own) && ((s = toShow(G, own)) || paxOut(S))) return s;
   if (!o.open && !lunch && (s = carry(G, o.p))) return s;
   if (o.open || o.p >= .6 && wise(o) || !lunch && o.t) return down(G, o);
   return lunch ? { slack: 1, ...waitHidden(G, S.tips.includes('gil') ? NOBODY : nothing(G)) } : null;
@@ -598,7 +602,7 @@ function plan(G) {
     if (pals(G) < 2 && !(company(G) && kept(G, strangers(G))) && (s = friend(G))) return step('friend', s);
     if (company(G) && (s = meet(G, because(G)))) return step('meet', s);
   }
-  if (day.last && h >= 7) return step('off', w && !(h < OFF.gangway[0] && SHOW.includes(w.id) && w.have) ? waitHidden(G, aiming(G, w)) : !w && bestGate(G) < .6 ? waitHidden(G, nothing(G)) : me.room === 'lobby' ? wait('', forGangway(G) ? 'She sails at 16:00, and you want to be off her by then.' : 'The gangway opens at 8:30.', forGangway(G)) : at(G, 'lobby', null, { then: 'The gangway opens at 8:30.', why: 'She sails at 16:00, and you want to be off her by then.' }));
+  if (day.last && h >= 7) return step('off', w && !(h < OFF.gangway[0] && SHOW.includes(w.id) && w.have) ? waitHidden(G, aiming(G, w)) : !w && ownGate(G).p < .6 ? waitHidden(G, nothing(G)) : me.room === 'lobby' ? wait('', forGangway(G) ? 'She sails at 16:00, and you want to be off her by then.' : 'The gangway opens at 8:30.', forGangway(G)) : at(G, 'lobby', null, { then: 'The gangway opens at 8:30.', why: 'She sails at 16:00, and you want to be off her by then.' }));
   if (s = joins(G)) return step('join', s);
   const then = next(G); return step('idle', idle(G, then.till, then.why, then.by, then.u));
 }

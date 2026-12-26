@@ -993,11 +993,23 @@ test('carrying a case down is one go a day too, a separate one, and after that t
     const G = fresh({ seed }), own = { k: 'outfit', o: 'casual', n: 'Your own clothes' }, says = (room = 'library') => { put(G, room); Object.assign(G.S.me, { food: 80, rest: 80, neat: 80, hidden: false }); Object.assign(G.S.npc.gil, { room: 'lobby', what: 'gate' }); G.hint = null; return advice(G); }; skip(G, last(G) + min); friendless(G); calm(G); Object.assign(G.S.me, { out: 'steward', bag: [own] });
     if (min < 690) { assert.match(says(), /The bosun won’t stand there all day/); assert.doesNotMatch(says(), /case/); } else { assert.match(says(), /Then “Pick up a case and carry it down”\. It’s better than even, and you get one go\. She sails at 16:00\./); sent++; }
     refused(G, 'gil', 'steward', bag); if (min < 690) { assert.match(says(), /The bosun’s got his eye on you now, and you’ve no card and no friend to walk off with/); assert.doesNotMatch(says(), /own clothes|case/); continue; }
-    assert.match(says(), /Wear Your own clothes”, from your bag\. In your own clothes you could still try “I’ll only be a minute”\. It’s a long shot, and you get one go\./); Object.assign(G.S.me, { out: 'casual', bag: [{ k: 'outfit', o: 'steward', n: 'Steward’s jacket' }] }); assert.match(says(), /Then “I’ll only be a minute”\. It’s a long shot, and you get one go\./);
+    assert.match(says(), /Wear Your own clothes”, from your bag\. Out of a uniform you could still try “I’ll only be a minute”\. It’s a long shot, and you get one go\./); Object.assign(G.S.me, { out: 'casual', bag: [{ k: 'outfit', o: 'steward', n: 'Steward’s jacket' }] }); assert.match(says(), /Then “I’ll only be a minute”\. It’s a long shot, and you get one go\./);
     refused(G, 'gil', 'casual', minute); assert.match(says(), /You’ve nothing that will get you past the bosun/); assert.doesNotMatch(says(), /gangway|case|minute/);
     end(G, 'caught', { how: 'gate', who: 'gil', port: null }); assert.match(lesson(G), /^Next time, get a key card, make a friend/);
   }
   assert.equal(sent, 9); assert.match(notebook(fresh(), 'why'), /one go a day at “I’ll only be a minute”, and one at carrying a case down in a uniform\./);
+});
+
+test('in a uniform on the last day, the box finds you day clothes to show a card in, and keeps you off the gangway when there’s nothing to show', () => {
+  const at = (seed, min, out, bag = [], o = {}) => { const G = fresh({ seed }), S = G.S; skip(G, last(G) + min); for (const id in S.npc) Object.assign(S.npc[id], { warm: 0, ally: 0, mode: null, sus: 0, wp: [] }); S.chase = null; put(G, 'library'); Object.assign(S.me, { food: 80, rest: 80, neat: 80, hidden: false, out, bag }); Object.assign(S.npc.gil, { room: 'lobby', what: 'gate' }); Object.assign(S.stats, o); G.hint = null; return G; }, says = G => { G.hint = null; return advice(G); };
+  // With nothing else to wear, there's the Laundry, whether or not you've had your go with the case, and however many people you've met.
+  for (const seed of [1, 3]) for (const min of [800, 900]) for (const met of [3, 14]) for (const gone of [0, 1]) for (const how of ['card', 'friend']) {
+    const G = at(seed, min, 'steward', [], { met }), S = G.S, who = pal(G); if (how === 'card') S.me.bag.push({ k: 'card', n: G.P[who].n, who }); else Object.assign(S.npc[who], { ally: 1, warm: 90 }); if (gone) S.used.suitcase = S.t;
+    assert.match(says(G), /^Go to the Laundry and press “Take clean day clothes”\. You’ve something to show the bosun, but not in a uniform\.$/); S.me.bag.push({ k: 'outfit', o: 'casual', n: 'Day clothes' }); assert.match(says(G), /press “Wear Day clothes”, from your bag\. You’ve something to show the bosun/i);
+    S.me.out = 'casual'; S.me.bag.pop(); assert.match(says(G), how === 'card' ? /Then “Hand over the card you borrowed”/ : /Then “Walk down with /);
+  }
+  // Early on the last morning a uniform is one go at the gangway and no more, so it isn't what you wait in the Lobby for. A friend is.
+  for (const seed of [1, 3]) for (const min of [425, 480, 495]) { const G = at(seed, min, 'officer', [{ k: 'outfit', o: 'casual', n: 'Day clothes' }]); assert.doesNotMatch(says(G), /Lobby|case/); assert.match(says(G), /You’ve no card and no friend to walk off with\. The bosun won’t stand there all day\.$/); Object.assign(G.S.npc[pal(G)], { ally: 1, warm: 90 }); assert.match(says(G), /^Go to the Lobby\. The gangway opens at 8:30\./); }
 });
 
 test('being caught is one of the twelve postcards, and not a way of leaving', () => {
