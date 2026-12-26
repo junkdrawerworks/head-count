@@ -537,8 +537,22 @@ test('lying down says when you’d wake, and says so when that’s too late', ()
     assert.ok(Math.abs(S.t - says) <= 2, `${room}: said ${says}, woke at ${S.t}`);
   }
   const G = fresh(), S = G.S; put(G, 'bag'); const sub = (t, rest) => { S.t = t; S.me.rest = rest; return actsHere(G).find(a => a.id === 'sleep').sub; };
-  assert.match(sub(last(G) + 120, 40), /Until about 9:05, after the gangway opens/); assert.match(sub(last(G) + 480, 20), /sleep past 16:00, and she sails/); assert.ok(!/after|past/.test(sub(last(G) - 60, 60)));
+  assert.match(sub(last(G) + 120, 40), /Until the ship’s horn, at 7:45/); assert.match(sub(last(G) + 480, 80), /Until about 10:20, after the gangway opens/); assert.match(sub(last(G) + 480, 20), /sleep past 16:00, and she sails/); assert.ok(!/after|past/.test(sub(last(G) - 60, 60)));
   S.t = 1440 + 780; S.days[1] = { ...S.days[1], last: false }; put(G, 'library'); assert.match(actsHere(G).find(a => a.id === 'nap').sub, /until 14:30/);
+});
+
+test('the ship’s horn wakes you on the last morning, and everything that says when you’d wake says so; after that, sleeping past her sailing is up to you', () => {
+  const alone = G => { for (const id in G.S.npc) Object.assign(G.S.npc[id], { room: 'ashore', mode: null, sus: 0, hold: 1e9 }); }, run = (G, t) => { while (G.S.t < t && G.S.me.asleep && !G.S.over) { alone(G); tick(G, 1); G.scene = null; G.S.audit = false; } };
+  for (const [voyage, room, t, o] of [['weekend', 'bag', 360, {}], ['long', 'linen3', 300, {}], ['cruise', 'card', 200, {}], ['cruise', 'bag', -90, { rest: 8 }], ['weekend', 'sofa', 240, {}]]) {
+    const G = fresh({ voyage }), S = G.S; skip(G, last(G) + t); alone(G); if (room === 'card') S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; if (room === 'sofa') S.sofa = { cabin: 304, until: last(G) + 540 };
+    put(G, room === 'card' ? `c${S.noshow.cabin}` : room === 'sofa' ? 'c304' : room); Object.assign(S.me, { rest: 2, food: 90, ...o }); assert.match(actsHere(G).find(a => a.id === 'sleep').sub, /Until the ship’s horn, at 7:45/, room); start(G, 'sleep'); assert.match(herePanel(G, {}), /You’ll wake at 7:45, when the ship’s horn goes/); G.out.length = 0; run(G, last(G) + 900);
+    assert.equal(S.me.asleep, null); assert.equal(clock(S.t), '7:45', `${room}, ${voyage}`); assert.deepEqual(G.out.filter(e => e.type === 'say').map(e => e.text), ['The horn. You’re tied up at Port Amity, and the gangway opens at half past eight.']);
+    if (S.sofa || S.id) continue;      // a sofa's theirs again at nine, and in a bed of your own you'd be up by a quarter past three
+    Object.assign(S.me, { rest: 2, hidden: false }); assert.match(actsHere(G).find(a => a.id === 'sleep').sub, /You’d sleep past 16:00, and she sails/); start(G, 'sleep'); run(G, last(G) + 965); assert.equal(S.over?.kind, 'again', `${room}, ${voyage}: you couldn’t have gone back to sleep`);
+  }
+  // At a port on the way she lets you sleep, and awake on the last morning you're told the same as ever.
+  let G = fresh({ voyage: 'cruise' }); skip(G, 2 * 1440 + 420); put(G, 'bag'); alone(G); Object.assign(G.S.me, { rest: 20, food: 90 }); start(G, 'sleep'); run(G, 2 * 1440 + 500); assert.ok(G.S.me.asleep && G.S.t >= 2 * 1440 + 500);
+  G = fresh(); skip(G, last(G) + 460); tick(G, 10); assert.ok(G.out.some(e => /^Tied up at Port Amity, the last port\./.test(e.text)));
 });
 
 test('the box keeps to one thing while you walk to it, and looking at it changes nothing', () => {

@@ -4,6 +4,7 @@ import { CABINS, cabinId } from './ship.js';
 
 export const DAY = 1440;
 export const START_H = 4;                       // the ship's day turns over at 4 a.m.
+export const HORN = 465;                        // minutes into a day in port when she ties up and sounds it
 
 // The crew's hours. 'bed' is asleep in their own bunk, 'own' is awake in it.
 const CREW_DAY = {

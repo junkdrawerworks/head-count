@@ -4,7 +4,7 @@ import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, at5, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace, lookingUntil } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, tipTimes, tipsKept, endingText, won, gaveAway, lesson } from './goals.js';
-import { actsHere, full, BAG, MEALS, wakeTime, shut, serving, whatsOn, EVENT, SHOW } from './acts.js';
+import { actsHere, full, BAG, MEALS, wakeTime, horn, shut, serving, whatsOn, EVENT, SHOW } from './acts.js';
 import { guide, there, tour, aimed } from './guide.js';
 import { reason } from './noticed.js';
 import { canTalk, feeling, met, oddsWord, wouldDo, LIKES } from './talk.js';
@@ -97,7 +97,7 @@ function sleeping(G) {
   const m = h >= 21 || h < 10 ? MEALS[0] : MEALS.find(m => m[2] > h), up = S.goal.id === 'log' && !S.goal.shots.bridge && (h >= 20 || h < 5.8) ? 'Old Pell shuts his eyes on the Bridge from just after 5:00 until 6:00.'
     : S.t > last - 240 && S.t < last + 540 && S.aim === 'porter' && aimed(G)?.have ? 'Porters carry the bags ashore from 7:45 to 9:00.' : S.t > last - 240 ? S.t < last + 510 ? S.goal.clues && !S.goal.done ? `${S.goal.id === 'letter' ? 'Birdie' : 'Whoever has the ring'} goes ashore ${h < 12 ? 'this morning' : 'tomorrow'}, any time from 8:30.` : 'The gangway opens at 8:30.' : 'The gangway’s open until 16:00.' : r?.num && r.num === S.sofa?.cabin && r.num !== S.id?.cabin ? 'The sofa’s yours until 9:00.'
     : m && `${cap(m[0])} is on in the Lido Buffet ${h >= m[1] && h < m[2] ? '' : `from ${five(m[1])} `}until ${five(m[2])}.`;
-  return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake about ${at5(wakes)}${safe ? '' : ', or if somebody finds you'}.`, up];
+  return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake ${wakes === horn(S) ? `at ${at5(wakes)}, when the ship’s horn goes` : `about ${at5(wakes)}`}${safe ? '' : ', or if somebody finds you'}.`, up];
 }
 // While you walk down the gangway there's nothing else to press.
 export function leavePanel(G) {

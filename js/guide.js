@@ -523,7 +523,7 @@ function plan(G) {
   // The room turning on you. If you're about to collapse, and there's food in front of you, you take some with you.
   if (away) { const eat = me.food < 25 && !away.shut && (roomy(S) && at(G, me.room, 'pocket', { why: 'Then eat it where nobody can see you.' }) || starving(G)); return eat && eat.act && (!eat.room || eat.room === me.room) ? step('food', eat, 1) : (G.left = { room: me.room, t: S.t }, step('stared', away, 1)); }
   if (me.room && !watchers(G).length && (s = dress(G))) return step('formal', s);
-  // Staying on your feet. On the last morning a long sleep would run past the gangway.
+  // Staying on your feet. On the last morning the horn gets you up at 7:45. Lie down after that, and a long sleep would run past the gangway.
   const late = day.last || lastNight(S) && h > 21, oversleeps = () => late && wakesAt(G) > (S.days.length - 1) * DAY + 690;
   // The porters are at it from quarter to eight, so with them in mind it's an early night, and not a long lie in.
   const bags = w?.id === 'porter' && w.have && (lastNight(S) && h >= 21 || lastNight(S) && h < 4 || day.last && h < 7.5) ? 'The bags go ashore from 7:45. Be up by 7:30.' : '';

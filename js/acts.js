@@ -5,6 +5,7 @@ import { LOST, lostThing, TOPICS } from './cast.js';
 import { OUTFITS, GRIMY, nailed, hour, dayOf, today, clock, at5, level, docked, inside, watchers, evidence, say, refuse, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd, comesAboard, again, nightsIn } from './world.js';
 import { challenge, deskScene, gangwayScene, onGate, talk } from './talk.js';
 import { SHOTS, TIPS, OFF, PORTER, ringLeft } from './goals.js';
+import { HORN } from './plan.js';
 
 const has = (S, k) => S.me.bag.some(b => b.k === k);
 export const BAG = 6;
@@ -211,13 +212,16 @@ function bed(G) {
 // Why you can't lie down just now, if you can't: anywhere but a cabin there's somebody watching, and in one you'd have to
 // come out of the wardrobe in front of them.
 const bedOff = G => { const { me, npc } = G.S, r = ROOMS[me.room]; return r.num ? me.hidden && inside(G, r.id).some(id => awake(G.S, npc[id])) ? 'Someone’s in here' : '' : watchers(G).length ? 'Someone’s watching' : ''; };
-// When you'd wake if you lay down now: rested, hungry, ten hours on, or when they want their sofa back, whichever comes first.
-export function wakesAt(G, q = bed(G)?.[0] ?? 8.5) { const { t, me, sofa } = G.S, till = sofa && ROOMS[me.room]?.num === sofa.cabin && G.S.id?.cabin !== sofa.cabin ? sofa.until - t : 600; return t + Math.max(0, Math.min(600, till, (100 - me.rest) / q * 60, (me.food - 6) / 1.5 * 60)); }
+// When the horn wakes you: on the last morning, as she ties up.
+export const horn = S => (S.days.length - 1) * 1440 + HORN;
+// When you'd wake if you lay down now: rested, hungry, ten hours on, when they want their sofa back, or when the horn goes on the
+// last morning, whichever comes first.
+export function wakesAt(G, q = bed(G)?.[0] ?? 8.5) { const { t, me, sofa } = G.S, goes = horn(G.S), till = sofa && ROOMS[me.room]?.num === sofa.cabin && G.S.id?.cabin !== sofa.cabin ? sofa.until - t : 600; return Math.min(goes > t ? goes : Infinity, t + Math.max(0, Math.min(600, till, (100 - me.rest) / q * 60, (me.food - 6) / 1.5 * 60))); }
 // Once you're asleep there's a longest you'll sleep for, as well.
 export const wakeTime = G => Math.min(wakesAt(G, G.S.me.asleep.q), G.S.me.asleep.until);
 function wakeLine(G) {
   const S = G.S, t = wakesAt(G), last = (S.days.length - 1) * 1440, at = at5(t);
-  return t > last + 960 ? 'You’d sleep past 16:00, and she sails' : t > last + 510 ? `Until about ${at}, after the gangway opens` : `Until about ${at}`;
+  return t > last + 960 ? 'You’d sleep past 16:00, and she sails' : t === horn(S) ? `Until the ship’s horn, at ${at}` : t > last + 510 ? `Until about ${at}, after the gangway opens` : `Until about ${at}`;
 }
 function sleep(G, q, dirt, mins, inBed) {
   const S = G.S, me = S.me, r = ROOMS[me.room];

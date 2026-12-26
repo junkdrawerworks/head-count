@@ -4,7 +4,7 @@
 import { chance, between, int, pick, shuffle } from './rng.js';
 import { ROOMS, CABINS, cabinId, route, zoneAt, STAIRS, the, inThe } from './ship.js';
 import { PARTIES, CREW, NOSHOWS, PORTS, HOME_PORT, LOST } from './cast.js';
-import { DAY, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
+import { DAY, HORN, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
 import { challenge, foundScene, caughtScene, collapseScene, telegramScene } from './talk.js';
 import { ACTS, SHOW } from './acts.js';
 import { setGoal, goalDone, tooLate } from './goals.js';
@@ -94,7 +94,7 @@ export function newGame({ seed = 1, voyage = 'cruise', goal = 'passage' } = {}) 
     if (D) at(S, b + 240, 'newday');
     if (D && !day.last) at(S, b + 1380, 'audit');
     at(S, b + 470, 'trays'); at(S, b + 545, 'notrays'); at(S, b + 1310, 'trays'); at(S, b + 1435, 'notrays');
-    if (day.port) { at(S, b + 465, 'dock'); if (!day.last) at(S, b + 1020, 'sail'); }
+    if (day.port) { at(S, b + HORN, 'dock'); if (!day.last) at(S, b + 1020, 'sail'); }
     if (day.blackout) { at(S, b + day.blackout * 60, 'dark'); at(S, b + day.blackout * 60 + 25, 'light'); }
     if (day.last) { at(S, b - 360, 'packing'); at(S, b + 960, 'turnaround'); }
     if (S.noshow.joins === D) at(S, b + 940, 'joins');
@@ -584,7 +584,8 @@ const DUE = {
   },
   trays: G => { const S = G.S; for (const c of CABINS) if (S.cabins[c.num].party && chance(S, .42)) S.trays[c.num] = hour(S) < 12 ? pick(S, ['Two cold pancakes and a grape', 'Toast, with one bite gone', 'A boiled egg, untouched', 'Half a croissant and jam']) : pick(S, ['Half a club sandwich', 'Chips under a silver lid', 'Most of a cheeseboard', 'A bread roll and a pat of butter']); },
   notrays: G => { G.S.trays = {}; },
-  dock: G => { const S = G.S, d = today(S); emit(G, 'horn', {}); say(G, d.last ? `Tied up at ${d.port}, the last port. People start going ashore at half past eight.` : `Tied up at ${d.port}. Most people will be ashore until four.`, 'good'); if (S.noshow.joins === Math.floor(S.t / DAY)) joining(G, () => 'here this afternoon'); },
+  // On the last morning it wakes you. Going back to sleep, and missing the port, is up to you.
+  dock: G => { const S = G.S, d = today(S); emit(G, 'horn', {}); if (d.last && S.me.asleep) wake(G, `The horn. You’re tied up at ${d.port}, and the gangway opens at half past eight.`); else say(G, d.last ? `Tied up at ${d.port}, the last port. People start going ashore at half past eight.` : `Tied up at ${d.port}. Most people will be ashore until four.`, 'good'); if (S.noshow.joins === Math.floor(S.t / DAY)) joining(G, () => 'here this afternoon'); },
   sail: G => { emit(G, 'horn', {}); say(G, 'All aboard. The gangway’s up.'); },
   dark: G => { G.S.dark = G.S.t + 25; emit(G, 'dark', {}); say(G, 'The lights go out, all over the ship. Nobody can see a thing.', 'good'); },
   light: G => say(G, 'The lights come back on. The engine room is very sorry.'),
