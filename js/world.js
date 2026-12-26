@@ -372,13 +372,18 @@ export function startReport(G, id, k) {
   const at = n.room && n.room !== me.room ? inThe(n.room) : n.room ? '' : 'in a passage', him = p.p === 'she' ? 'her' : 'him';
   say(G, `${nameOf(G, id)} is going to tell ${to === 'lobby' ? 'the purser' : 'Security'}. ${him === 'her' ? 'She' : 'He'}’s ${at ? `${at}, ` : ''}on the way ${to === 'lobby' ? `to ${the(to)}` : 'there'}. Catch ${him} and talk.`, 'bad');
 }
+// Once you've been reported, they look for what you had on for a whole day. Being reported again starts the day again.
+export const lookFor = (S, out) => { S.wanted = { out, until: S.t + DAY }; };
+const sails = S => S.wanted.until >= (S.days.length - 1) * DAY + 960 && 'until she sails';
+export const lookingUntil = S => sails(S) || `until ${at5(S.wanted.until)} ${Math.floor((S.wanted.until - 240) / DAY) > dayOf(S) ? 'tomorrow' : 'today'}`;
+const aDay = S => sails(S) || 'until this time tomorrow';
 function file(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   n.mode = null; n.sus = 35; n.cool = S.t + 260; n.go = true;
-  S.wanted = { out: n.lastOut || S.me.out };
+  lookFor(S, n.lastOut || S.me.out);
   const on = OUTFITS[S.wanted.out].a, told = p.sec || id === 'finch' ? 'has written down' : n.dest === 'security' ? 'has told Security about' : 'has told the purser about';
   const who = p.crew ? inBook(p) : `${p.n}, ${p.cabin}`, o = n.odd || odd(G, id), same = S.wanted.out === S.me.out;
-  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${on} who couldn’t say where they belonged.`, `${nameOf(G, id)} ${told} someone in ${on}. ${was(o)} ${same ? o.k === 'wanted' ? 'Wear something else.' : `Wear something else, and next time ${next(o)}.` : `You’ve changed since. Good. Next time, ${next(o)}.`}`);
+  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${on} who couldn’t say where they belonged.`, `${nameOf(G, id)} ${told} someone in ${on}. They’ll look for those clothes ${aDay(S)}. ${was(o)} ${same ? o.k === 'wanted' ? 'Wear something else.' : `Wear something else, and next time ${next(o)}.` : `You’ve changed since. Good. Next time, ${next(o)}.`}`);
 }
 // What goes in the purser's ledger. The line you see at the time can say more than he'd write down.
 export function evidence(G, n, text, line = text) {
@@ -431,7 +436,7 @@ function think(G, id, dt) {
     }
     const lost = S.t - n.since;
     if (lost > (n.mode === 'chase' ? 7 : 18)) {
-      if (n.mode === 'chase') { S.chase = null; say(G, `${nameOf(G, id)} has lost you.`, 'good'); }
+      if (n.mode === 'chase') { S.chase = null; say(G, `${nameOf(G, id)} has lost you.${S.wanted ? ` They’ll look for someone in ${OUTFITS[S.wanted.out].a} ${aDay(S)}${S.wanted.out === me.out ? ', so wear something else' : ''}.` : ''}`, 'good'); }
       n.mode = null; n.sus = 55; n.cool = S.t + 45; n.go = true; halt(n); return;
     }
     follow(G, n, dt); move(n, dt, n.mode === 'chase' ? 66 : n.v * 1.12); return;
@@ -649,6 +654,7 @@ function step(G, dt) {
   for (const id in S.npc) { think(G, id, dt); if (G.scene || S.over) return; }
   catStep(G, dt);
   if (S.dark && S.dark < S.t) S.dark = 0;
+  if (S.wanted && S.t >= (S.wanted.until ??= S.t + DAY)) { say(G, `The crew have stopped looking for someone in ${OUTFITS[S.wanted.out].a}.`, 'good'); S.wanted = null; }
 }
 // Runs the ship for some minutes, stopping when somebody speaks to you.
 export function tick(G, mins) {

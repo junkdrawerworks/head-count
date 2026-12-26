@@ -136,7 +136,7 @@ test('somebody off to report you goes straight away, and describes what they saw
     const G = fresh(), S = G.S, me = S.me; skip(G, t); put(G, 'library'); const id = who(G), n = S.npc[id]; Object.assign(n, { room: 'library', d: me.d, x: me.x + 16, lane: .5, wp: [], warm: 60, hold: 0, mode: null, sus: 0, lastOut: 'boiler' }); n.know.name = 1;
     G.out.length = 0; G.scene = talk(G, id); startReport(G, id); G.scene = null; const x = n.x, said = G.out.filter(e => e.tone === 'bad').map(e => e.text); for (const o in S.npc) if (o !== id) S.npc[o].sus = 0; tick(G, 2); assert.equal(n.mode, 'report'); assert.ok(n.room !== 'library' || Math.abs(n.x - x) > 5, 'still standing there');
     if (swap) me.out = 'steward'; for (let i = 0; i < 200 && n.mode === 'report'; i++) { Object.assign(me, { food: 90, rest: 90, hidden: true }); for (const o in S.npc) if (o !== id) S.npc[o].sus = 0; tick(G, 1); G.scene = null; }
-    assert.deepEqual(S.wanted, { out: 'casual' }, 'it’s what you had on when they saw you'); assert.match(S.ledger.at(-1).text, /a person in day clothes who couldn’t/);
+    assert.equal(S.wanted.out, 'casual', 'it’s what you had on when they saw you'); assert.match(S.ledger.at(-1).text, /a person in day clothes who couldn’t/);
     const line = G.out.filter(e => e.type === 'count').at(-1).text; assert.ok(line.includes(`has told ${desk} about someone in day clothes. `), line); assert.ok(line.includes(swap ? '. You’ve changed since. Good. Next time, ' : '. Wear something else, and next time '), line); assert.ok(line.includes(was(n.odd)) && line.endsWith(`${next(n.odd)}.`), line);
     assert.match(said[0], new RegExp(`is going to tell ${desk}\\. (He|She)’s (in .*, |on the .*, |at the .*, )?on the way (to the Lobby|there)\\. Catch (him|her) and talk\\.$`));
   }
@@ -307,6 +307,24 @@ test('when one of them believes you, the others on their way over turn back, exc
   G = scene('mess', ['joon'], 10.5); say(G, 'joon', /^Show your key card/); assert.deepEqual(lines(G), [], 'nobody else was coming');
   // Not believed: whoever was coming still comes.
   G = scene('bridge', ['vane', 'finch']); G.S.id = null; for (let r = 1, c; r < 60; r++) { G.S.r = r; Object.assign(G.S.npc.vane, { mode: null, usedLine: {}, challenged: 0 }); c = challenge(G, 'vane'); c.opts.find(o => /completely lost/.test(o.t)).f(); if (G.S.npc.vane.mode === 'report') break; G.S.npc.finch.mode = 'approach'; } assert.equal(G.S.npc.vane.mode, 'report'); assert.equal(G.S.npc.finch.mode, 'approach'); assert.ok(!lines(G).at(-1).includes('heard that'));
+});
+
+test('once you’re reported they look for those clothes until the same time tomorrow, and it says so, and says once when they’ve stopped', () => {
+  const G = fresh({ voyage: 'long' }), S = G.S; skip(G, 1440 + 900); put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); const n = S.npc.dragan, before = S.t, said = f => G.out.filter(e => f.test(e.text || '')).map(e => e.text), stops = /have stopped looking/;
+  Object.assign(n, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], odd: null, warm: 0, ally: 0, know: {} }); G.out.length = 0; startReport(G, 'dragan', 'took'); assert.deepEqual(S.wanted, { out: 'casual', until: before + 1440 });
+  assert.match(G.out.find(e => e.type === 'count').text, /^.* has written down someone in day clothes\. They’ll look for those clothes until this time tomorrow\. .*Wear something else, and next time /);
+  // While they are, day clothes stand out to the crew, the box says how long for, and so does the Count page.
+  const wary = () => { S.count = 60; put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual', hidden: false }); Object.assign(S.npc.joon, { room: 'library', d: S.me.d, x: S.me.x + 20, sus: 0, mode: null, cool: 0, warm: 0, ally: 0 }); return odd(G, 'joon').k; }; assert.equal(wary(), 'wanted');
+  give(G, { k: 'outfit', o: 'formal', n: 'Evening clothes' }); S.t = 1440 + 1080; for (const id in S.npc) if (S.npc[id].room === 'library') S.npc[id].room = 'dining'; G.hint = null; const s = guide(G); assert.equal(s.why, 'The crew are looking for someone in day clothes until 15:00 tomorrow.'); assert.ok(notebook(G, 'count').includes('The crew are looking for someone in day clothes until 15:00 tomorrow.'));
+  S.count = 80; assert.match(notebook(G, 'count'), /told what you were wearing/); assert.equal(level(S), 3);
+  // A minute before, they still are. Then they've stopped, and it says so the once. Nothing says they're looking for you when they aren't.
+  G.out.length = 0; const till = t => { while (S.t < t) { Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); S.count = 40; tick(G, Math.min(5, t - S.t)); G.scene = null; S.audit = false; } }, seen = []; const poll = t => { till(t); seen.push(...said(stops)); G.out.length = 0; };
+  poll(before + 1439); assert.ok(S.wanted && !seen.length); poll(before + 1442); assert.equal(S.wanted, null); poll(before + 2000); assert.deepEqual(seen, ['The crew have stopped looking for someone in day clothes.']);
+  assert.notEqual(wary(), 'wanted'); S.count = 80; assert.doesNotMatch(notebook(G, 'count'), /told what you were wearing|are looking for someone/);
+  // Reported again and it's a day from then. In the last day it's until she sails. One kept from before there was an end gets a day.
+  skip(G, 4 * 1440 + 600); startReport(G, 'finch', 'took'); const first = S.wanted.until; skip(G, 4 * 1440 + 1000); startReport(G, 'finch', 'took'); assert.equal(S.wanted.until, first + 400);
+  skip(G, last(G) + 500); G.out.length = 0; startReport(G, 'finch', 'took'); assert.match(G.out.find(e => e.type === 'count').text, /They’ll look for those clothes until she sails\. /); assert.match(notebook(G, 'count'), /in day clothes until she sails\./);
+  { const B = fresh({ voyage: 'cruise' }); B.S.t = 1440 + 700; B.S.wanted = { out: 'steward' }; const C = restore(JSON.parse(JSON.stringify(B.S))); tick(C, 1); assert.ok(Math.abs(C.S.wanted.until - C.S.t - 1440) < 2); }
 });
 
 test('getting caught says who, where and why, what gave you away, and one thing to do differently', () => {

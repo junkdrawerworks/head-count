@@ -5,7 +5,7 @@
 // button will be there comes from the act's own when(), and whether a room is empty from who's in it, never from a list
 // of hours. And it only knows what you do: it never names Birdie, whoever has the ring or the missing passenger first.
 import { ROOMS, cabinId, route, lengthOf, zoneAt, the, inThe } from './ship.js';
-import { OUTFITS, hour, dayOf, today, docked, level, clock, at5, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace, nightsIn, again, HUNGER } from './world.js';
+import { OUTFITS, hour, dayOf, today, docked, level, clock, at5, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace, nightsIn, again, lookingUntil, HUNGER } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
 import { goalDone, birdieGone, onReceipt, pastBosun, waysOff, OFF, PORTER } from './goals.js';
 import { gangwayScene, canTalk, met, pleased, truthOdds, OPENS, LIKES, FRIEND } from './talk.js';
@@ -527,7 +527,7 @@ function plan(G) {
   }
   if (S.t + walk(G, 'linen3') < 1064 && !S.flags.passkey && empty(G, 'linen3') && (s = at(G, 'linen3', 'passkey', { why: 'Every passenger is out on deck until 17:45, so hardly anybody’s about. It opens every cabin.' }))) return step('drill', s);
   if (S.wanted?.out === me.out && lv >= 2 && !me.hat) {
-    const why = `The crew are looking for someone in ${OUTFITS[me.out].a}.`, warm = h >= 17 || h < 6, passes = o => o !== me.out && (o === 'casual' || o === 'formal' && warm);
+    const why = `The crew are looking for someone in ${OUTFITS[me.out].a} ${lookingUntil(S)}.`, warm = h >= 17 || h < 6, passes = o => o !== me.out && (o === 'casual' || o === 'formal' && warm);
     s = wear(G, passes, why) || h > 8.2 && h < 23 && at(G, 'shop', 'hat', { why }) || wear(G, o => o !== me.out && OUTFITS[o].k === 'crew' && o !== 'officer', why); if (s) return step('wanted', s);
   }
   if (S.table === dayOf(S) && offer(G, 'dining', 'dinner') && (s = dress(G) || at(G, 'dining', 'dinner', { then: 'Before 20:15.', why: 'You’re invited, and it’s the best meal aboard.' }))) return step('dinner', s);

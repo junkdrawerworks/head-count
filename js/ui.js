@@ -2,7 +2,7 @@
 import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship.js';
 import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
-import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, at5, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace } from './world.js';
+import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, at5, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace, lookingUntil } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, tipTimes, tipsKept, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG, MEALS, wakeTime, shut, serving } from './acts.js';
 import { guide, there, tour, aimed } from './guide.js';
@@ -233,7 +233,7 @@ function whyTab(G) {
 function countTab(G) {
   const S = G.S, lv = level(S), byDay = {};
   for (const e of S.ledger) (byDay[Math.floor((e.t - 240) / 1440)] ||= []).push(e);
-  return `<h3>${LEVELS[lv].n}</h3><p>${LEVELS[lv].d}</p><p class="quiet" style="margin-top:6px">The purser is ${Math.round(S.count)}% sure there’s one more person aboard than there should be. At 100% he musters the ship and searches it. It fades a little on nights when nothing new turns up.</p>${S.ledger.length ? Object.keys(byDay).sort((a, b) => b - a).map(d => `<h3>Day ${+d + 1}</h3><ul class="lines">${byDay[d].slice().reverse().map(e => `<li class="${e.n < 0 ? 'off' : ''}"><time>${clock(e.t)}</time><span>${esc(e.text)}</span><b>${added(e.n)}</b></li>`).join('')}</ul>`).join('') : '<p style="margin-top:12px">Nothing in his ledger so far.</p>'}`;
+  return `<h3>${LEVELS[lv].n}</h3><p>${LEVELS[lv > 2 && !S.wanted ? 2 : lv].d}</p>${S.wanted ? `<p style="margin-top:6px">The crew are looking for someone in ${esc(OUTFITS[S.wanted.out].a)} ${lookingUntil(S)}.</p>` : ''}<p class="quiet" style="margin-top:6px">The purser is ${Math.round(S.count)}% sure there’s one more person aboard than there should be. At 100% he musters the ship and searches it. It fades a little on nights when nothing new turns up.</p>${S.ledger.length ? Object.keys(byDay).sort((a, b) => b - a).map(d => `<h3>Day ${+d + 1}</h3><ul class="lines">${byDay[d].slice().reverse().map(e => `<li class="${e.n < 0 ? 'off' : ''}"><time>${clock(e.t)}</time><span>${esc(e.text)}</span><b>${added(e.n)}</b></li>`).join('')}</ul>`).join('') : '<p style="margin-top:12px">Nothing in his ledger so far.</p>'}`;
 }
 
 // The purser's page, last thing at night. The list scrolls if it's been a busy day; what he makes of it is always in view.

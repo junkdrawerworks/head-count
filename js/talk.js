@@ -7,7 +7,7 @@ import { chance, pick, deal, between, shuffle, int } from './rng.js';
 import { TOPICS, LOST, lostThing, START_PORT } from './cast.js';
 import { ROOMS, CABINS, cabinId, inThe } from './ship.js';
 import { stewardOf } from './plan.js';
-import { OUTFITS, hour, dayOf, today, level, docked, stopBusy, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark, nameOf, lower } from './world.js';
+import { OUTFITS, hour, dayOf, today, level, docked, stopBusy, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark, nameOf, lower, lookFor } from './world.js';
 import { gossipTip, give, full, learn, meal } from './acts.js';
 import { goalDone } from './goals.js';
 import { reason, KEYS } from './noticed.js';
@@ -142,7 +142,7 @@ function run(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
   const cost = stopBusy(G, 1); if (cost) say(G, cost, 'warn');
   S.me.hidden = false; S.stats.ran = (S.stats.ran || 0) + 1;
-  if (p.sec) { n.mode = 'chase'; n.since = S.t; n.follow = 0; n.hold = S.t + 1.6; S.chase = id; n.lastOut = S.me.out; S.wanted = { out: S.me.out }; evidence(G, 9, `${inBook(p)} pursued a person in ${OUTFITS[S.me.out].a}. Person ran.`); say(G, 'Go. Get out of sight, then hide.', 'bad'); } else { n.lastOut = S.me.out; n.sus = 100; startReport(G, id); }
+  if (p.sec) { n.mode = 'chase'; n.since = S.t; n.follow = 0; n.hold = S.t + 1.6; S.chase = id; n.lastOut = S.me.out; lookFor(S, S.me.out); evidence(G, 9, `${inBook(p)} pursued a person in ${OUTFITS[S.me.out].a}. Person ran.`); say(G, 'Go. Get out of sight, then hide.', 'bad'); } else { n.lastOut = S.me.out; n.sus = 100; startReport(G, id); }
 }
 export function foundScene(G, id) {
   const S = G.S, p = G.P[id], n = S.npc[id], r = ROOMS[S.me.room];
