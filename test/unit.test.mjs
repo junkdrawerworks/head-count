@@ -13,7 +13,7 @@ import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
 import { deal } from '../js/rng.js';
 import { shipCode, readShip, again, wake, nameOf, tag, stopBusy, keepsake, nailed, awake, clock, docked, LEVELS } from '../js/world.js';
-import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, awaySheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet, backPanel, menuSheet, aimLine } from '../js/ui.js';
+import { notebook, herePanel, placesSheet, ending, endSheet, dayAndTime, titleHTML, setupSheet, awaySheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet, backPanel, menuSheet, aimLine } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -915,6 +915,11 @@ test('a link to a voyage deals the same ship, says nothing about you or who anyb
   assert.deepEqual(deals('1-weekend-letter-0'), ['Ursula Voss 207, Arnold Bixby 305, Alun Griffiths 203, Walt Hobbs 204, Ada Novak 301, Rosa Castellanos 205, Kenji Mori 308, Imogen Hart 314, Nathaniel Crane 310, Colonel Hugh Faversham 311, Yusuf Demir 401, Harriet Bell 313, Magda Szabo 202, Theo Blum 312, Per Lindqvist 303, Winifred Abernathy 201, Gerald Stroud 302, Frank Delgado 309, Vivian Moreau 304', 'Robin Ellery 206, leak 402', 'Gerald Stroud', 'sea, Balmoor, Port Amity']);
   assert.deepEqual(deals('1-cruise-letter-k3f9x'), ['Nathaniel Crane 202, Colonel Hugh Faversham 301, Kenji Mori 313, Per Lindqvist 302, Sister Maeve Doyle 314, Lou Petrakis 305, Theo Blum 203, Emeka Okafor 207, Magda Szabo 401, Otis Grady 312, Ada Novak 309, Imogen Hart 310, Vivian Moreau 308, Walt Hobbs 204, Rosa Castellanos 307, Gerald Stroud 304, Dev Rao 205, Alun Griffiths 201, Dolores Pike 402', 'Alex Tibbett 206, leak 303', 'Ada Novak', 'sea, sea, St. Odile, sea, Port Amity']);
   assert.deepEqual(deals('1-long-ring-zik0zj'), ['Imogen Hart 203, Emeka Okafor 314, Frank Delgado 312, Dev Rao 204, Alun Griffiths 310, Rosa Castellanos 206, Gerald Stroud 304, Ursula Voss 207, Dolores Pike 305, Ada Novak 201, Winifred Abernathy 308, Harriet Bell 313, Theo Blum 205, Walt Hobbs 301, Yusuf Demir 309, Otis Grady 303, Vivian Moreau 202, Per Lindqvist 302, Buck Tanner 311', 'Jo Vandermeer 401, leak 402', 'Felix Hart', 'sea, sea, Balmoor, sea, Port Merrit, sea, Cape Thorn, Port Amity']);
+});
+
+test('caught before she sails, the postmark and the picture say where she’s tied up', () => {
+  const at = t => { const G = newGame({ seed: 3 }); G.S.t = t; end(G, 'caught'); const { port, day, sees } = ending(G); assert.match(endSheet(G), new RegExp(`${port.toUpperCase()}<br>DAY ${day}`)); return [port, day, sees]; };
+  assert.deepEqual(at(970), [START_PORT, 1, `The whole ship, tied up at ${START_PORT}, at 16:10`]); assert.equal(at(989)[0], START_PORT); assert.deepEqual(at(991), ['At sea', 1, 'The whole ship, at sea, at 16:31']);
 });
 
 test('however it ends, the page says whether you did what you came for and who it was, and the result you copy doesn’t say who', () => {
