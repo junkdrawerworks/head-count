@@ -330,7 +330,8 @@ export function makeView(canvas) {
     if (V.demo || V.leave) return;
     const S = G.S, me = S.me, z = V.z, u = Math.max(.75, Math.min(1.5, 1.1 / z));
     const box = (r, col, w) => { const f = floorY(r.d); c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.roundRect(r.x0 - 1, f - 68, r.x1 - r.x0 + 2, 69, 3); c.stroke(); };
-    if (V.hover && !V.drag) box(ROOMS[V.hover], 'rgba(255,255,255,.85)', 1.6 * u);
+    // The room the pointer's on. The walls are white too, so on its own a white line wouldn't show.
+    if (V.hover && !V.drag) { box(ROOMS[V.hover], INK, 3.6 * u); box(ROOMS[V.hover], '#fff', 1.8 * u); }
     // Where the yellow box is sending you.
     const h = V.hint; if (h?.do && ROOMS[h.room] && me.room !== h.room && me.at !== h.room && !(me.goal === h.room && me.wp.length)) { c.setLineDash([7 * u, 5 * u]); box(ROOMS[h.room], INK, 5 * u); box(ROOMS[h.room], '#ffd35c', 2.8 * u); c.setLineDash([]); }
     if (me.goal && me.wp.length) { const r = ROOMS[me.goal]; c.setLineDash([6 * u, 5 * u]); c.lineDashOffset = -t * 12; box(r, '#fff', 2.2 * u); c.setLineDash([]); }

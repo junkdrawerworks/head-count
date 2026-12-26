@@ -274,7 +274,7 @@ function frame(now) {
     if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += ((V.leave ? V.door : m.x + (m.wp.length ? m.f * 40 : 0)) - V.x) * k; V.y += (floorY(m.d) - 44 + (small() ? feedTall / 2 / V.z : 0) - V.y) * k; V.clamp(); }      // clear of the captions
   }
   if (G.out.length) happened();
-  V.draw(G, dt); point(); if (view === 'game' && !$('label').hidden && !V.hover) place();
+  V.draw(G, dt); point(); if (view === 'game' && (pointing() || !$('label').hidden)) place();
   if (view === 'game') {
     if (toEnd && now > toEnd) finish();
     if ((beat += dt) > .14) { beat = 0; feedTall = $('feed').childElementCount ? $('feed').offsetHeight : 0; refresh(); listen(V.hint); ambient(); }
@@ -377,7 +377,7 @@ canvas.addEventListener('pointermove', e => {
   if (!was) { if (e.pointerType === 'mouse') { if (caption(e)) { V.hover = null; $('label').hidden = true; canvas.style.cursor = 'pointer'; } else hover(p); } return; }
   if (fingers.size === 1) {
     moved = Math.max(moved, Math.hypot(p[0] - from[0], p[1] - from[1]));      // how far from where it came down, not how much it shook on the way
-    if (moved > 10) { holding = false; V.drag = true; follow = false; canvas.classList.add('drag'); $('label').hidden = true; V.x -= (p[0] - was[0]) / V.z; V.y -= (p[1] - was[1]) / V.z; V.clamp(); }
+    if (moved > 10) { holding = false; V.drag = true; follow = false; canvas.classList.add('drag'); $('label').hidden = true; V.hover = null; V.x -= (p[0] - was[0]) / V.z; V.y -= (p[1] - was[1]) / V.z; V.clamp(); }
   }
   fingers.set(e.pointerId, p);
   if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { follow = false; zoom(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } pinch = d; }
@@ -391,24 +391,35 @@ const up = e => {
   const line = tap && !G.S.over && caption(e); if (line && downAt - line.born > 300) { book('today'); sheet.querySelector('#said')?.scrollIntoView({ block: 'nearest' }); } else if (tap) pressed(spot(e), e.pointerType === 'mouse');
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { if (view !== 'game') return; e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), ...spot(e)); else { V.x += e.deltaX / V.z; V.clamp(); } if (V.z > V.fit() * 1.02) follow = false; }, { passive: false });
+canvas.addEventListener('wheel', e => { if (view !== 'game') return; e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), ...spot(e)); else { V.x += e.deltaX / V.z; V.clamp(); } if (V.z > V.fit() * 1.02) follow = false; if (!fingers.size && !caption(e)) hover(spot(e)); }, { passive: false });
 // A finger leaves the picture every time it lifts, so only a mouse takes the name away with it.
 canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; V.hover = null; $('label').hidden = true; });
-function pressed(p) {
+function pressed(p, mouse) {
   if (G.scene || G.S.over) return;
   const [x, y] = V.toWorld(...p), who = whoAt(x, y), r = V.roomAt(x, y);
   if (who && canTalk(G, who)) { V.sel = who; speak(who); return; }
-  if (r && G.S.me.room !== r.id) { V.sel = null; go(r.id); tag(r); } else if (r && who) { V.sel = who; }
+  if (r && G.S.me.room !== r.id) { V.sel = null; if (mouse) V.hover = r.id; go(r.id); tag(r, null, mouse); } else if (r && who) { V.sel = who; }
 }
-// The name of a room, or a person, by the pointer.
-function tag(r, who) {
+// The name of a room, or a person, by the pointer or under your finger. With a mouse, a room whose own sign you can read isn't named
+// again. A finger is always told, as that's how you know that holding it there has worked.
+function tag(r, who, mouse) {
   const l = $('label'); if (!r && !who) { l.hidden = true; return; }
-  const n = who && G.S.npc[who]; tag.of = { r, who };
+  const n = who && G.S.npc[who]; tag.of = { r, who, mouse: mouse && !who };
   put(l, who ? `${esc(called(G, who))}<small>${!awake(G.S, n) ? 'Asleep' : n.sus > 40 ? 'Suspicious' : n.know.name || G.P[who].crew ? feeling(n) : 'You haven’t met'}</small>` : esc(r.name));
   l.hidden = false; place(); clearTimeout(tag.t); if (!V.hover) tag.t = setTimeout(() => { l.hidden = true; }, 1500);
 }
-function place() { const l = $('label'), { r, who } = tag.of, n = who && G.S.npc[who], [x, y] = who ? V.toScreen(n.x, floorY(n.d) - 46) : V.toScreen(r.cx, floorY(r.d) - 66), w = l.offsetWidth / 2 + 4; l.style.left = Math.max(w, Math.min(V.w - w, x)) + 'px'; l.style.top = Math.max(52, y) + 'px'; }
-function hover(p) { const [x, y] = V.toWorld(...p), who = whoAt(x, y), r = V.roomAt(x, y); V.hover = r && r.id !== G.S.me.room && !who ? r.id : null; canvas.style.cursor = r || who ? 'pointer' : 'grab'; tag(r, who); }
+// Whether the pointer's on a room. It can be still while its name comes or goes, because you've got closer or the picture has moved.
+const pointing = () => !!V.hover && tag.of?.mouse && !V.drag && !sheet.open;
+// Whether a room's own sign is up, all of it in the picture, with nothing over it and the lights on.
+function signed(r) {
+  const s = !(G.S.dark > G.S.t) && V.signs().find(s => s.r === r); if (!s) return false;
+  const c = canvas.getBoundingClientRect(), [x, y, w, h] = [s.x, s.top, s.w, s.h].map(v => v / V.dpr); return x >= 0 && y >= 0 && x + w <= V.w && y + h <= V.h && ![$('findme'), $('point'), ...$('feed').children].some(e => { const b = e.getBoundingClientRect(); return b.width && b.left < c.left + x + w && b.right > c.left + x && b.top < c.top + y + h && b.bottom > c.top + y; });
+}
+function place() {
+  const l = $('label'), { r, who, mouse } = tag.of; if (mouse) { const [a, top] = V.toScreen(r.x0, floorY(r.d) - 66), [b, foot] = V.toScreen(r.x1, floorY(r.d)); if (l.hidden = b < 0 || a > V.w || foot < 0 || top > V.h || signed(r)) return; }
+  const n = who && G.S.npc[who], [x, y] = who ? V.toScreen(n.x, floorY(n.d) - 46) : V.toScreen(r.cx, floorY(r.d) - 66), w = l.offsetWidth / 2 + 4; l.style.left = Math.max(w, Math.min(V.w - w, x)) + 'px'; l.style.top = Math.max(52, y) + 'px';
+}
+function hover(p) { const [x, y] = V.toWorld(...p), who = whoAt(x, y), r = V.roomAt(x, y); V.hover = r && r.id !== G.S.me.room && !who ? r.id : null; canvas.style.cursor = r || who ? 'pointer' : 'grab'; tag(r, who, true); }
 
 addEventListener('keydown', e => {
   if (view !== 'game' || sheet.open || e.metaKey || e.ctrlKey || e.altKey) return;
