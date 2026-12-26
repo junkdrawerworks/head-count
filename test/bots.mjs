@@ -2,7 +2,7 @@
 // The unit tests borrow play() to check that nothing breaks however you play.
 import { newGame, tick, wake, goTo, hour, today, docked, dayOf, level, inside, watchers, awake, VOYAGES } from '../js/world.js';
 import { actsHere, start, change, drop } from '../js/acts.js';
-import { talk, canTalk } from '../js/talk.js';
+import { talk, canTalk, LIKES } from '../js/talk.js';
 import { ROOMS, ROOM_LIST, CABINS } from '../js/ship.js';
 import { GOALS, SHOTS, won, goalDone, goalSteps, endingText } from '../js/goals.js';
 import { guide, fits, cabins } from '../js/guide.js';
@@ -36,7 +36,7 @@ function pickOpt(G, R, style) {
   if (S.told && f(new RegExp(`^“${S.told}`))) return f(new RegExp(`^“${S.told}`));
   // More than two comforts are behind one button, which says what's in there.
   const more = f(/^Ask a favour$/), within = re => more && re.test(more.s) && more;
-  return f(/Is this yours/) || f(/truth/) || (S.me.neat < 60 && (f(/shower/) || within(/shower/))) || (S.me.bag.length < 5 && (f(/from the buffet/) || f(/going spare/) || within(/plate/))) || f(/at your table/) || f(/sofa/) || within(/dinner|sofa/) || f(/your key card\?/) || known || (R() < .35 && f(/Heard anything/)) || f(/Where’s home/) || f(/What do you do/) || opts.find(o => o.topic) || f(/^“\d/) || f(/Heard anything/) || opts[opts.length - 1];
+  return f(/Is this yours/) || f(/truth/) || (S.me.neat < 60 && (f(/shower/) || within(/shower/))) || (S.me.bag.length < 5 && (f(/from the buffet/) || f(/going spare/) || within(/plate/))) || f(/at your table/) || f(/sofa/) || within(/dinner|sofa/) || f(/your key card\?/) || known || (R() < .35 && f(/Heard anything/)) || f(/Where’s home/) || f(/What do you do/) || f(/Which cabin/) || opts.find(o => o.topic) || f(/^“\d/) || f(/Heard anything/) || opts[opts.length - 1];
 }
 
 const go = (G, id) => { if (G.S.me.room === id) return false; if (G.S.me.goal !== id || !G.S.me.wp.length) { G.stuck = (G.S.me.at === id ? (G.stuck || 0) + 1 : 0); if (G.stuck > 1) { G.avoid = { ...(G.avoid || {}), [id]: G.S.t + 120 }; G.stuck = 0; return false; } goTo(G, id); } tick(G, .5); return true; };
@@ -128,10 +128,11 @@ function boxBot(G, R, log) {
   if (s.wait) { for (let n = 0; n < 12 && !G.scene && !S.over && guide(G).wait && !G.out.some(e => e.type === 'bells' || e.type === 'say' && /warn|bad/.test(e.tone)); n++) tick(G, 5); return; }
   tick(G, 3);
 }
-// "Check People against Why": whoever fits, going by what's written there, and for the ring, a cabin you've seen them go into.
+// "Check People against Why": whoever fits, going by what's written there, and for the ring, a cabin they've told you or you've seen them go into.
 function reader(G) {
   const S = G.S, me = S.me, ids = fits(G);
   if (S.goal.id === 'letter') { const id = ids.find(id => S.npc[id].room !== 'ashore' && awake(S, S.npc[id]) && ROOMS[S.npc[id].room] && !ROOMS[S.npc[id].room].num); if (!id) return tick(G, 5); if (canTalk(G, id)) { G.turns = 0; G.scene = talk(G, id); return; } if (!me.wp.length || me.goal !== S.npc[id].room) { if (me.room === S.npc[id].room) return tick(G, 2); goTo(G, S.npc[id].room); } return tick(G, .5); }
+  const ask = ids.find(id => !S.npc[id].know.cabin && S.npc[id].warm >= LIKES && canTalk(G, id) && !(S.npc[id].asked > S.t - 60)); if (ask) { S.npc[ask].asked = S.t; G.turns = 0; G.scene = talk(G, ask); return; }
   G.homes ||= {}; for (const id of ids) if (S.npc[id].know.cabin || S.npc[id].room === 'c' + G.P[id].cabin) G.homes[id] = 'c' + G.P[id].cabin;
   const room = ids.map(id => G.homes[id]).find(c => c && !inside(G, c).length && S.used['ransack' + ROOMS[c].num] === undefined && (me.room === c || hour(S) > 7.5 && hour(S) < 22));
   if (!room) return tick(G, 5);
@@ -152,6 +153,7 @@ function boxOpt(G) {
   if (f(/^Not yet$/)) return opts.find(o => o.kind && o.kind === S.aim) || opts.filter(o => o.t !== 'Not yet').sort((a, b) => best(b) - best(a))[0] || opts[0];
   const named = opts.find(o => NAME.test(o.s || '')); if (named) return named;
   if (f(/this is for you/) && fits(G).includes(who)) return f(/this is for you/);
+  if (S.goal.id === 'ring' && !goalDone(S) && f(/Which cabin/) && fits(G).includes(who)) return f(/Which cabin/);
   if (tense || opts.some(o => o.p && !/truth|ring from/.test(o.t))) return opts.filter(o => !/truth|ring from my/.test(o.t) || o.p > .8).sort((a, b) => best(b) - best(a))[0];
   if (S.told && f(new RegExp(`^“${S.told}`))) return f(new RegExp(`^“${S.told}`));
   return f(/^“\d/) || f(/Is this yours/) || opts.find(o => /truth/.test(o.t) && o.p > (['family', 'borrowed'].includes(S.aim) ? .69 : .8)) || opts.find(o => /^You know/.test(o.s || '')) || f(/Where’s home/) || S.goal.id === 'letter' && !goalDone(S) && f(/What do you do/) || opts.find(o => o.topic) || opts.find(o => o.bye) || opts[opts.length - 1];

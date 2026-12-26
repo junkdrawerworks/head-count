@@ -751,7 +751,7 @@ test('nobody’s offered the letter twice, a wrong guess says so, and so does a 
 test('each clue says how to check it, and the letter and the receipt open the page they’re on', () => {
   const chips = G => herePanel(G, {}).match(/<ul class="bag">([^]*?)<\/ul>/)?.[1].split('<li').slice(1) ?? [], heading = G => herePanel(G, {}).match(/([^<>]*(?:in your bag|bag’s full))<\/h3>$/)[1]; let one = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    const G = fresh({ seed, goal: 'ring' }), S = G.S, w = G.P[S.goal.who], page = notebook(G, 'why'), hint = page.match(/<small>(That[^<]*\d)</)[1], doors = hint.match(/\d+/g).map(Number), all = CABINS.map(c => c.num), last = /at the end/.test(S.goal.clues[2]);
+    const G = fresh({ seed, goal: 'ring' }), S = G.S, w = G.P[S.goal.who], page = notebook(G, 'why'), hint = page.match(/<small>(That[^<]*\d)\. Once somebody likes you, ask “Which cabin are you in\?”</)[1], doors = hint.match(/\d+/g).map(Number), all = CABINS.map(c => c.num), last = /at the end/.test(S.goal.clues[2]);
     // The doors it lists are every one the receipt could mean, and one of them is right.
     assert.ok(doors.includes(w.cabin)); assert.deepEqual(doors, all.filter(n => last ? n < 400 && String(n).endsWith(S.goal.clues[2].match(/the (\d) at the end/)[1]) : String(n).startsWith('4'))); assert.match(hint, doors.length > 1 ? /^That’s \d+(, \d+)* or \d+$/ : /^That can only be \d+$/); if (doors.length === 1) one++;
     // The receipt's there until you've got the ring. It isn't in your bag, so there's no leaving it behind, and it takes up no room.
@@ -1200,6 +1200,25 @@ test('anybody who likes you well enough can be asked about the ring, and being o
     { const G = restore(JSON.parse(kept)); G.S.goal.found = 1; beside(G, w, { warm: 80, met: 1 }); assert.ok(talk(G, w).opts.some(o => RING.test(o.t))); }
   }
   assert.ok(right > 10 && right < 86 && wrong > 200, `${right}, ${wrong}`); const G = fresh({ goal: 'letter', voyage: 'cruise' }); skip(G, 1440 + 700); beside(G, pal(G), { warm: 80, met: 1 }); assert.ok(!talk(G, pal(G)).opts.some(o => RING.test(o.t)));
+});
+
+test('somebody who likes you will tell you which cabin they’re in, and it goes in the Notebook', () => {
+  const ASKS = /^“Which cabin are you in\?”$/; let fitted = 0, ruled = 0;
+  for (const goal of Object.keys(GOALS)) for (const seed of [2, 5, 9]) {
+    const G0 = fresh({ seed, goal, voyage: 'cruise' }); skip(G0, 1440 + 700); for (const l of G0.S.lost) l.asked = 1; const kept = JSON.stringify(G0.S);
+    for (const id of Object.keys(G0.P)) for (const warm of [33, 34, 70]) {
+      const G = restore(JSON.parse(kept)), S = G.S, p = G.P[id], n = beside(G, id, { warm, met: 1, step: 100 }); n.know.name = 1; let c = talk(G, id); const o = c.opts.find(o => ASKS.test(o.t));
+      assert.equal(!!o, !p.crew && !p.kid && warm >= 34, `${p.n} at ${warm}`); if (!o) continue;
+      const left = c => +(c.hint.match(/They’ve time for (\d) more\./)?.[1] ?? 0), had = left(c); assert.ok(!notebook(G, 'people').includes(`Cabin ${p.cabin}`)); c = o.f(); if (/where have they put you/.test(c.text)) c = c.opts.at(-1).f();
+      assert.match(c.text, new RegExp(`^“${p.cabin}\\. |^“(Which end|They all look)`)); assert.equal(left(c), had - 1); assert.equal(n.warm, warm); assert.ok(notebook(G, 'people').includes(`Cabin ${p.cabin}`)); assert.ok(!c.opts.some(o => ASKS.test(o.t)), 'asked twice'); beside(G, id); assert.ok(!talk(G, id).opts.some(o => ASKS.test(o.t)));
+      // It checks the receipt, one way or the other.
+      if (goal === 'ring') { const w = G.P[S.goal.who], on = notebook(G, 'why').match(/<small>That[^<]*/)[0].includes(p.cabin); Object.assign(n.know, { home: 1, t0: 1, t1: 1, cabin: 0 }); const could = fits(G).includes(id); n.know.cabin = 1; if (could && on) { fitted++; assert.ok(fits(G).includes(id)); } if (could && !on) { ruled++; assert.ok(!fits(G).includes(id)); } if (id === w.id) assert.ok(on); }
+      // And somebody travelling alone could have lost their key card.
+      if (warm === 70) { S.t = 1440 + 1140; put(G, 'lobby'); assert.equal(deskScene(G, 'bea').opts.some(o => o.t === `“${p.n}, ${p.cabin}.”`), S.parties[p.party].ids.length === 1); }
+      S.me.out = 'steward'; n.know.cabin = 0; beside(G, id); assert.ok(!talk(G, id).opts.some(o => ASKS.test(o.t)), 'told a steward');
+    }
+  }
+  assert.ok(fitted > 5 && ruled > 0, `${fitted}, ${ruled}`);
 });
 
 test('hearing about somebody isn’t meeting them: they still introduce themselves, and it’s only then that you’ve met', () => {

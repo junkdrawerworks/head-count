@@ -248,6 +248,8 @@ function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
       }
       if (!p.crew && !n.know.home) opts.push({ t: '“Where’s home?”', f: () => { n.know.home = 1; warm(n, 4); return again(`“${p.home}. ${deal(S, 'home', HOME)}”`); } });
       else if (!p.crew && !n.know.job) opts.push({ t: '“What do you do?”', f: () => { n.know.job = 1; warm(n, 4); return again(p.kid ? '“I’m a kid,” they say, kindly.' : `It turns out ${first(p)} ${p.job}.`); } });
+      // Somebody who likes you will tell you where they sleep. Anybody else would want to know why you're asking.
+      if (guest(p) && n.warm >= LIKES && !n.know.cabin) opts.push({ t: '“Which cabin are you in?”', f: () => { n.know.cabin = 1; return again(`“${p.cabin}. ${deal(S, 'door', DOOR)}”`); } });
     }
     if (!n.used.includes('tip')) opts.push({ t: '“Heard anything?”', s: 'Gossip about rooms, keys and people', f: () => { n.used.push('tip'); const t = chance(S, .5) ? null : gossipTip(G, id); const f = t || learnOther(G, id); return again(f ? `“${f}”` : '“Nothing I’d repeat.” They wait to be asked again, and then the moment’s gone.'); } });
   }
@@ -284,6 +286,8 @@ function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
 }
 // After the name of the place. Nobody says the same as anybody else until they've all been used.
 const HOME = ['Have you been? No. Nobody has.', 'You’d know it if you’d been through it.', 'It’s all right. It’s home.', 'Born and stayed.', 'It’s nicer than it sounds.', 'Somebody has to be from there.', 'Everybody’s got a cousin there. Ask them.', 'It was bigger when I was small.', 'I left once. I went back.', 'They moved the post office. That was the news.', 'The weather’s not what you’d go for.', 'It’s on the way to somewhere else.'];
+// After the number of the cabin.
+const DOOR = ['The door sticks. You have to mean it.', 'Somebody next door sings.', 'The pipes start at six.', 'There’s a picture of a ship in it, in case we forget.', 'It’s bigger than our first flat.', 'I say it out loud when I leave, so I can find it again.', 'It has a lamp nobody can turn off.', 'I got lost twice yesterday.'];
 const WHERE = ['“Oh, nice. Is yours damp?”', '“That’s down by the linen cupboard, isn’t it.”', '“Lovely.” They won’t remember. Or they will.', '“Then you’ll have heard the pipes.” You say you have.', '“We asked for that one. They said it was taken.” That seems to settle something.', '“Is that the side with the view?” You say it depends what they mean by view.', '“I’ll never remember that,” they say, and say it twice under their breath.', '“And do they do your towels?” You say they do. So far it’s going well.'];
 function askCabin(G, id, c, text, notes) {
   const S = G.S, n = S.npc[id], p = G.P[id], opts = [];
