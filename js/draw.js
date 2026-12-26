@@ -189,7 +189,7 @@ export function makeView(canvas) {
     const amp = 2.6 + 4.4 * foul, wave = (x, p) => Math.sin(x * .021 + w * 1.1 + p) * amp + Math.sin(x * .047 - w * .8) * amp * .5;
     c.fillStyle = mix(s1, skyB, .28); c.fillRect(0, hor, W, Math.max(0, water - hor + amp * 1.5 * k + 2));      // to the bottom of the deepest trough, or there'd be a gap in it
     c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.3 * k; for (let i = 0; i < 26; i++) { const x = ((i * 173 + w * 3) % 1900) - 100, y = WATER - 54 + (i * 41 % 48); c.beginPath(); c.moveTo(ax(x), at(y)); c.lineTo(ax(x + 26 + i % 3 * 12), at(y)); c.stroke(); }
-    if (foul) rain(foul, w, dl, W, water);
+    if (foul) rain(foul, V.still ? 0 : dt, dl, W, water);
     // below the waterline
     g = c.createLinearGradient(0, water, 0, at(760)); g.addColorStop(0, s1); g.addColorStop(.35, s2); g.addColorStop(1, s3); c.fillStyle = g;
     c.beginPath(); c.moveTo(0, Hh); for (let px = 0; px <= W + 8; px += 8 * V.dpr) { const x = (px - W / 2) / k + V.x; c.lineTo(px, at(WATER + wave(x, 0))); } c.lineTo(W, Hh); c.fill();
@@ -221,27 +221,28 @@ export function makeView(canvas) {
     lights(G, h, dl, dark, up);
     marks(G, t, dark);
     // bow wave
-    if (!docked(S) && S.t > 990) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 7; i++) { const p = (t * .8 + i / 7) % 1; c.beginPath(); c.arc(1606 + p * 40 + i * 2, WATER + 3 + wave(1610, 0) - Math.sin(p * 3.1) * (8 + 14 * foul), 4.4 * (1 - p) + 1, 0, 7); c.fill(); c.beginPath(); c.arc(84 - p * 70, WATER + 2 + wave(80, 0) + (i % 3) * 2, 4 * (1 - p) + 1, 0, 7); c.fill(); } }
+    if (!docked(S) && S.t > 990) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 7; i++) { const p = (w * .8 + i / 7) % 1; c.beginPath(); c.arc(1606 + p * 40 + i * 2, WATER + 3 + wave(1610, 0) - Math.sin(p * 3.1) * (8 + 14 * foul), 4.4 * (1 - p) + 1, 0, 7); c.fill(); c.beginPath(); c.arc(84 - p * 70, WATER + 2 + wave(80, 0) + (i % 3) * 2, 4 * (1 - p) + 1, 0, 7); c.fill(); } }
   };
 
   // Where each streak starts from, with no pattern to it, or they'd fall in columns.
   const DROPS = Array.from({ length: 260 }, (_, i) => [127.1, 269.5].map(q => { const v = Math.sin(i * q + q) * 43758.5; return v - Math.floor(v); }));
   // Rain, blown towards the stern as she goes. It's behind the ship, so it's in the sky and beyond the open decks, and never in a room. It
-  // stays where it is when you move the picture about, as the clouds do. w is the time by the weather, which stands still if you'd
-  // rather it did.
-  function rain(foul, w, dl, W, water) {
-    const k = V.z * V.dpr, s = Math.max(.75, Math.min(1.5, V.z)) * V.dpr, wrap = (v, n) => (v % n + n) % n, high = canvas.height, n = Math.min(DROPS.length, Math.round(W * high / (1500 * V.dpr * V.dpr))); if (water <= 0) return;
+  // stays where it is when you move the picture about, as the clouds do. How far it's fallen, and how far the picture's been moved, are
+  // added up a frame at a time: worked out afresh from how close you are, they'd have every drop somewhere else as you pinched.
+  const air = { fell: [0, 0], x: 0, y: 0 };
+  function rain(foul, dt, dl, W, water) {
+    const k = V.z * V.dpr, s = Math.max(.75, Math.min(1.5, V.z)) * V.dpr, wrap = (v, n) => (v % n + n) % n, high = canvas.height, n = Math.min(DROPS.length, Math.round(W * high / (1500 * V.dpr * V.dpr)));
+    air.x += (V.x - (air.vx ?? V.x)) * k; air.y += (V.y - (air.vy ?? V.y)) * k; air.vx = V.x; air.vy = V.y; if (water <= 0) return;
     for (const near of [0, 1]) {
-      const len = (near ? 24 : 15) * s, tall = high + len, wide = W + len; c.strokeStyle = `rgba(236,242,250,${(near ? .5 : .32) * foul * (.45 + .55 * dl)})`; c.lineWidth = (near ? 1.3 : .9) * s; c.beginPath();
-      for (let i = near; i < n; i += 2) { const y = wrap(DROPS[i][1] * tall + w * (near ? 620 : 430) * s - V.y * k, tall); if (y - len > water) continue; const x = wrap(DROPS[i][0] * wide - y * .36 - V.x * k, wide); c.moveTo(x, y - len); c.lineTo(x - len * .36, y); }
+      const len = (near ? 24 : 15) * s, tall = high + len, wide = W + len, fell = air.fell[near] = (air.fell[near] + dt * (near ? 620 : 430) * s / tall) % 1; c.strokeStyle = `rgba(236,242,250,${(near ? .5 : .32) * foul * (.45 + .55 * dl)})`; c.lineWidth = (near ? 1.3 : .9) * s; c.beginPath();
+      for (let i = near; i < n; i += 2) { const y = wrap((DROPS[i][1] + fell) * tall - air.y, tall); if (y - len > water) continue; const x = wrap(DROPS[i][0] * wide - y * .36 - air.x, wide); c.moveTo(x, y - len); c.lineTo(x - len * .36, y); }
       c.stroke();
     }
   }
   // White tops on the waves: one on the crest of each, thick in the middle and trailing off behind it, and scraps of it further out.
   function foam(foul, w, wave, wide) {
     c.fillStyle = `rgba(255,255,255,${.92 * foul})`; c.beginPath();
-    for (let n = Math.floor(((V.x - wide / 2 - 80) * .021 + w * 1.1) / 6.283); ; n++) {
-      const x = (n * 6.283 - 1.571 - w * 1.1) / .021; if (x > V.x + wide / 2 + 80) break;
+    for (let n = Math.floor(((V.x - wide / 2 - 80) * .021 + w * 1.1) / 6.283), x; (x = (n * 6.283 - 1.571 - w * 1.1) / .021) <= V.x + wide / 2 + 80; n++) {
       for (let i = 0; i <= 12; i++) c[i ? 'lineTo' : 'moveTo'](x - 46 + i * 7, WATER - 1 + wave(x - 46 + i * 7, 0)); for (let i = 12; i >= 0; i--) c.lineTo(x - 46 + i * 7, WATER - 1 + wave(x - 46 + i * 7, 0) + Math.sin(i / 12 * 3.14) * (5 + i % 2 * 2.4));
     }
     for (let i = 0; i < 18; i++) { const x = ((i * 211 - w * 9) % 1960 + 1960) % 1960 - 130, y = WATER - 52 + (i * 47 % 44), l = 9 + i % 4 * 4; c.moveTo(x - l, y); c.quadraticCurveTo(x - l * .3, y - 5, x + l * .2, y - 3.4); c.lineTo(x + l * 1.6, y); }
