@@ -27,7 +27,7 @@ const list = [
   R('bridge', 'Bridge', 7, 1160, 1292, 'bridge', { spots: seats(.8, 'stand', 1262, 1226, 1192, 1176) }),
 
   R('pool', 'Pool', 6, 240, 432, 'pax', { open: 1, out: 1, sign: 370, spots: [...seats(.8, 'lie', 262, 302), ...seats(1, 'swim', 346, 372, 396), ...seats(.5, 'stand', 324, 420)] }),
-  R('lido', 'Lido Buffet', 6, 490, 790, 'pax', { open: 1, spots: [...seats(.5, 'stand', 520, 548, 576), ...seats(1, 'sit', 616, 642, 676, 702, 736, 762), ...seats(.6, 'sit', 628, 654, 688, 714, 748, 774)], staff: seats(1, 'stand', 534, 562) }),
+  R('lido', 'Lido Buffet', 6, 490, 790, 'pax', { open: 1, sign: 716, spots: [...seats(.5, 'stand', 520, 548, 576), ...seats(1, 'sit', 616, 642, 676, 702, 736, 762), ...seats(.6, 'sit', 628, 654, 688, 714, 748, 774)], staff: seats(1, 'stand', 534, 562) }),
   R('spa', 'Spa', 6, 850, 972, 'pax', { spots: [...seats(1, 'sit', 872, 888), ...seats(.6, 'stand', 916, 936)] }),
   R('gym', 'Gym', 6, 980, 1110, 'pax', { spots: [...seats(.9, 'ride', 1002), ...seats(.9, 'run', 1044), ...seats(.6, 'stand', 1080, 1098)] }),
   R('obs', 'Lookout Lounge', 6, 1160, 1332, 'pax', { spots: [...seats(.6, 'sit', 1182, 1202, 1222), ...seats(.8, 'sit', 1296, 1318), ...seats(.5, 'stand', 1240, 1280, 1308)], staff: seats(1, 'stand', 1198), piano: { x: 1258, l: .9, pose: 'sit' } }),
