@@ -4,7 +4,7 @@ import { newGame, tick, wake, goTo, hour, today, docked, dayOf, level, inside, w
 import { actsHere, start, change, drop } from '../js/acts.js';
 import { talk, canTalk, LIKES } from '../js/talk.js';
 import { ROOMS, ROOM_LIST, CABINS } from '../js/ship.js';
-import { GOALS, SHOTS, won, goalDone, goalSteps, endingText } from '../js/goals.js';
+import { GOALS, SHOTS, won, goalDone, goalSteps, groupOf, endingText } from '../js/goals.js';
 import { guide, fits, cabins } from '../js/guide.js';
 import { rng } from './rand.mjs';
 
@@ -103,6 +103,9 @@ function carefulBot(G, R, style) {
   if (who.length && (style !== 'shy' || R() < .1)) { S.npc[who[0]].lastTalk = S.t; G.turns = 0; G.scene = talk(G, who[0]); return; }
   if (style === 'shy') return hideAway(G, R, style);
   if (R() < .3 && doit(G, 'look')) return;
+  // Back to wherever they last saw somebody the Notebook says it could be, once for each time they've seen them.
+  const seek = (!me.moved || S.t > me.moved + 40) && ['letter', 'ring'].includes(g.id) && !g.done && Object.keys(S.npc).filter(id => { const n = S.npc[id]; return n.met && n.where && n.where !== me.room && n.sought !== n.when && n.when > S.t - 180 && groupOf(G, id)[0] === 'could'; }).sort((a, b) => S.npc[b].when - S.npc[a].when)[0];
+  if (seek) { const n = S.npc[seek]; n.sought = n.when; me.moved = S.t; return goTo(G, n.where); }
   if (!me.moved || S.t > me.moved + 40) { me.moved = S.t; const rs = pub.filter(r => r !== 'dining').sort((a, b) => inside(G, b).filter(i => !G.P[i].crew).length - inside(G, a).filter(i => !G.P[i].crew).length); return goTo(G, rs[Math.floor(R() * 5)]); }
   tick(G, 3);
 }

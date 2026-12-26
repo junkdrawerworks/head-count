@@ -259,10 +259,10 @@ export function enter(G, id) {
 const SIGHT = 150;
 export const awake = (S, n) => n.what !== 'doze' && !(n.pose === 'lie' && n.what === 'asleep') && !(n.what === 'asleep' && n.arrived);
 export const darkRoom = (S, room) => (S.dark && S.dark > S.t) || (room === 'theatre' && !today(S).last && hour(S) >= 21 && hour(S) < 22);
-export function sees(G, id) {
-  const S = G.S, n = S.npc[id], me = S.me;
-  if (me.hidden || n.room === 'ashore' || !awake(S, n)) return false;
-  if (S.dark > S.t) return false;
+// Whether you and somebody else could see each other: the same room with the lights on, or near enough out in the open.
+function inSight(S, n) {
+  const me = S.me;
+  if (n.room === 'ashore' || S.dark > S.t) return false;
   if (Math.abs(n.d - me.d) > .5) return false;
   if (me.d % 1 || n.d % 1) return Math.abs(n.x - me.x) < 30 && Math.abs(n.d - me.d) < .6;
   if (n.room && n.room === me.room) return !darkRoom(S, me.room);
@@ -271,6 +271,7 @@ export function sees(G, id) {
   if (me.room && !open(me.room)) return false;
   return Math.abs(n.x - me.x) < SIGHT;
 }
+export const sees = (G, id) => { const S = G.S, n = S.npc[id]; return !S.me.hidden && awake(S, n) && inSight(S, n); };
 export const watchers = G => Object.keys(G.S.npc).filter(id => sees(G, id));
 
 // Where the crew have business and passengers don't, and where each uniform does.
@@ -340,6 +341,8 @@ function perceive(G, dt) {
   for (const id in S.npc) {
     const n = S.npc[id], p = G.P[id];
     n.sees = sees(G, id);
+    // The last room you saw them in yourself, for the Notebook, and when. Not from under a towel, or in your sleep.
+    if (n.room && !me.hidden && !me.asleep && inSight(S, n)) { n.where = n.room; n.when = S.t; }
     if (!n.sees) { if (n.sus > 0 && !n.mode) n.sus = Math.max(0, n.sus - dt * .06); continue; }
     n.seen[crewy] += dt; n.last = S.t; if (!crewy) n.seenToday = (n.seenToday || 0) + dt;
     // The same face in a different jacket.

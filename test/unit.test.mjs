@@ -1221,6 +1221,21 @@ test('somebody who likes you will tell you which cabin they’re in, and it goes
   assert.ok(fitted > 5 && ruled > 0, `${fitted}, ${ruled}`);
 });
 
+test('the Notebook says where you last saw somebody, and only what you saw yourself', () => {
+  const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + 600); for (const id in S.npc) { delete S.npc[id].where; delete S.npc[id].when; } const id = pal(G), n = S.npc[id], p = G.P[id];
+  const row = () => notebook(G, 'people').split('<div class="known">').find(r => r.includes(`<strong>${p.n}<`)) || '', says = () => row().match(/Last seen: [^<]*/)?.[0], button = () => row().match(/<button[^>]*data-do="go" data-arg="([^"]*)">Last seen/)?.[1];
+  const stay = (room, me = 'casino') => { put(G, me); Object.assign(n, { room, d: ROOMS[room].d, x: ROOMS[room].cx, wp: [], mode: null, sus: 0, hold: S.t + 600 }); }, on = (m = 1) => { Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); tick(G, m); G.scene = null; };
+  stay('casino'); n.know.name = 1; on(); assert.equal(says(), undefined, 'you haven’t met them'); n.met = 1; const seen = clock(S.t); assert.equal(says(), `Last seen: the Casino, ${seen}`); assert.equal(button(), undefined, 'a button to where you are');
+  // They leave, and you're none the wiser. Nor are you asleep, out of sight, in the dark, or two decks away.
+  stay('library', 'galley'); on(5); assert.equal(says(), `Last seen: the Casino, ${seen}`); assert.equal(button(), 'casino');
+  for (const not of ['hidden', 'asleep', 'dark']) { stay('library', 'library'); if (not === 'hidden') S.me.hidden = true; if (not === 'asleep') S.me.asleep = { q: 1, dirt: 0, from: S.t, until: S.t + 500 }; if (not === 'dark') S.dark = S.t + 30; on(); Object.assign(S.me, { hidden: false, asleep: null }); S.dark = 0; put(G, 'galley'); assert.equal(says(), `Last seen: the Casino, ${seen}`, not); }
+  stay('c' + p.cabin, 'c' + p.cabin); on(); put(G, 'galley'); assert.match(says(), new RegExp(`^Last seen: cabin ${p.cabin}, \\d+:\\d\\d$`)); assert.equal(button(), 'c' + p.cabin); const then = clock(n.when);
+  // The next day it says so, and after that which day.
+  S.t = 2 * 1440 + 200; assert.equal(says(), `Last seen: cabin ${p.cabin}, ${then}`); S.t = 2 * 1440 + 300; assert.equal(says(), `Last seen: cabin ${p.cabin}, ${then} yesterday`); S.t = 3 * 1440 + 300; assert.equal(says(), `Last seen: cabin ${p.cabin}, ${then} on day 2`);
+  // Not a button while somebody's talking to you, and nothing at all in a voyage kept from before.
+  G.scene = { opts: [] }; assert.equal(button(), undefined); assert.ok(says()); G.scene = null; delete n.where; delete n.when; assert.equal(says(), undefined); assert.ok(row());
+});
+
 test('hearing about somebody isn’t meeting them: they still introduce themselves, and it’s only then that you’ve met', () => {
   const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S), told = new Set();
   // However you came by the name: gossip, serving their table, going through their cabin, or an afternoon folding sheets beside them.

@@ -186,11 +186,16 @@ function peopleTab(G, folded) {
   const clues = seek ? `<details class="fold"${folded ? '' : ' open'}><summary>${cluesHead(S)}</summary>${g.clues.map(c => `<p>${esc(c)}</p>`).join('')}</details>` : '';
   if (!ids.length) return `${you}${clues}<p style="margin-top:12px">You haven’t met anybody yet. What people tell you about themselves goes here, and so does what you’ve told them.</p>`;
   const rank = id => (met(S.npc[id]) ? 1000 : 0) + (S.npc[id].mode ? 500 : 0) + (S.npc[id].ally ? 200 : 0) + S.npc[id].warm + S.npc[id].sus * .4 + (S.npc[id].last || 0) / 1e4;
+  // Where you last saw somebody yourself, and when. Pressing it takes you there, if you aren't there and you can go.
+  const spotted = n => {
+    if (!met(n) || !ROOMS[n.where]) return ''; const d = dayOf(S) - dayOf({ t: n.when }), says = esc(`Last seen: ${the(n.where)}, ${clock(n.when)}${d < 1 ? '' : d < 2 ? ' yesterday' : ` on day ${dayOf({ t: n.when }) + 1}`}`);
+    return S.me.room === n.where || G.scene || S.over ? `<p class="quiet">${says}</p>` : `<button type="button" class="last" data-do="go" data-arg="${n.where}">${says}</button>`;
+  };
   const row = (id, note = '') => {
     const p = G.P[id], n = S.npc[id], k = n.know, likes = p.t.filter((_, i) => k['t' + i]).map(t => TOPICS[t].toLowerCase());
     const l = S.lost.find(l => l.who === id && l.asked && l.got !== 2), facts = [p.crew ? p.role : named(id) ? cap(p.d) : '', k.home && p.home && !note.startsWith('From') && `From ${p.home}`, !p.crew && k.job && p.job && !p.kid && cap(p.job), k.cabin && p.cabin && `Cabin ${p.cabin}`, likes.length && `Likes ${likes.join(' and ')}`].filter(Boolean).join('. ');
     const mood = n.sus > 40 && !n.ally ? '<p class="hot">Suspicious of you</p>' : `<p class="${n.ally || n.warm >= LIKES ? 'friend' : 'quiet'}">${[feeling(n), wouldDo(G, id)].filter(Boolean).join('. ')}</p>`;
-    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.crew || named(id) ? p.n : p.d)}</strong>${facts ? `<p>${esc(facts)}</p>` : ''}${note ? `<p class="told">${esc(note)}</p>` : ''}${l ? `<p class="told">Lost: ${lostThing(l.id).a}${l.got ? `. ${lostThing(l.id).many ? 'They’re' : 'It’s'} in your bag` : ''}</p>` : ''}${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}</div></div>`;
+    return `<div class="known"><img alt="" src="${face(G, id)}"><div><strong>${esc(p.crew || named(id) ? p.n : p.d)}</strong>${facts ? `<p>${esc(facts)}</p>` : ''}${note ? `<p class="told">${esc(note)}</p>` : ''}${l ? `<p class="told">Lost: ${lostThing(l.id).a}${l.got ? `. ${lostThing(l.id).many ? 'They’re' : 'It’s'} in your bag` : ''}</p>` : ''}${mood}${typeof n.told === 'number' ? `<p class="told">You told them you’re in ${n.told}</p>` : ''}${spotted(n)}</div></div>`;
   };
   ids.sort((a, b) => rank(b) - rank(a)); if (!seek) return you + ids.map(id => row(id)).join('');
   const at = {}; for (const id of ids) { const [k, note] = groupOf(G, id); (at[k] ||= []).push(row(id, note)); }
