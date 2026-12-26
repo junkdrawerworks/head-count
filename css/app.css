@@ -131,8 +131,10 @@ canvas.drag { cursor: grabbing; }
 .bag .x { min-width: 44px; text-align: center; color: var(--mute); font-size: 17px; } .bag .x.sure { padding: 0 11px; background: var(--red); color: #fff; font-size: 14.5px; font-weight: 600; }
 @media (hover: hover) { .bag button:not(.sure):hover { background: #c6b3d3; } }
 
-.dock { grid-area: dock; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #4a3856; padding-bottom: env(safe-area-inset-bottom); }
-.dock button { position: relative; min-height: 48px; background: var(--ink); color: #f7f0fa; text-align: center; font-weight: 600; font-size: 15.5px; }
+.dock { grid-area: dock; display: flex; gap: 1px; background: #4a3856; padding-bottom: env(safe-area-inset-bottom); }
+.dock button { flex: 1 1 0; min-width: 0; position: relative; min-height: 48px; background: var(--ink); color: #f7f0fa; text-align: center; font-weight: 600; font-size: 15.5px; }
+/* with a second button for waiting, the words are smaller, so that three lines of it are no taller than the row */
+.dock.four button { flex-grow: 1.05; font-size: 14.5px; line-height: 1.15; } .dock.four :is(#places, #wait) { flex-grow: .85; } .dock.four #until { flex-grow: 1.6; padding: 1px 6px 2px; font-size: 13.5px; line-height: 1.1; text-wrap: balance; } .dock.four i { top: 6px; right: 4px; margin: 0; }
 .leaving :is(.dock button, .aim) { opacity: .5; } .dock button.on { background: var(--brass); color: var(--ink); } .dock button:disabled { color: #8d7a99; } .key:disabled { opacity: .45; }
 @media (hover: hover) { .dock button:hover:not(.on, :disabled) { background: #453250; } }
 .dock i { position: absolute; margin: -2px 0 0 5px; width: 9px; height: 9px; border-radius: 50%; background: #ff7a5e; }

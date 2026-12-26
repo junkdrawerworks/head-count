@@ -4,9 +4,9 @@ import './nodom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play } from './bots.mjs';
-import { actsHere, meal } from '../js/acts.js';
+import { actsHere, meal, MEALS } from '../js/acts.js';
 import { goalSteps, endingText, won, GOALS } from '../js/goals.js';
-import { guide, there } from '../js/guide.js';
+import { guide, there, nextUp, untilLabel } from '../js/guide.js';
 import { ROOMS } from '../js/ship.js';
 import { reason, KEYS } from '../js/noticed.js';
 import { restore, people, nameOf, canEnter, watchers, oddness, outOfPlace, inside, awake, today, hour } from '../js/world.js';
@@ -32,7 +32,9 @@ export function truth(G, s) {
   if (s.id === 'idle' && s.wait && me.room && !me.hidden) is(!outOfPlace(S), 'only the crew go in here');
   if (/Be up by 4:45/.test(said)) is(hour(S) > 12 || hour(S) < 4.76, 'it’s later than that');
   const desk = said.match(/front desk from about (\d+):(\d+)/), dawn = S.t - S.t % 1440; if (desk) is(!S.npc.bea.plan.some(p => p.what === 'desk' && p.t > S.t + 30 && p.t < dawn + desk[1] * 60 + +desk[2] - 40), 'she’s there sooner than that');
-  if (s.wait && !s.hot) is(/“Wait an hour”/.test(s.do) && !S.chase, 'nothing to press');
+  // The button for waiting that it names is there, says the same, and is for something that hasn't happened yet: a meal when it starts, and nothing at all once she's as good as sailed.
+  if (s.wait && !s.hot) is(s.do.includes(`“${s.until ? untilLabel(s.until) : 'Wait an hour'}”`) && !S.chase, 'nothing to press');
+  for (const u of [s.until, nextUp(G)]) if (u) { is(!S.tour && u.t > S.t && u.t - S.t < 1440 && u.t < (S.days.length - 1) * 1440 + 960 && /^Wait until (.{3,30}, )?\d+:\d\d$/.test(untilLabel(u)), `“${untilLabel(u)}”`); const m = MEALS.find(m => m[0] === u.n); if (m) is(u.t % 1440 === m[1] * 60, 'that isn’t when it starts'); }
   for (const id in G.P) if (!G.P[id].crew && nameOf(G, id) !== G.P[id].n) is(!said.includes(G.P[id].n), 'you haven’t heard that name');
   if (!S.flags.noshow) is(!said.includes(S.noshow.n), 'you haven’t heard that name');
   if (S.flags.joined || S.flags.wire) is(s.id !== 'papers', 'they’re aboard, or on their way');

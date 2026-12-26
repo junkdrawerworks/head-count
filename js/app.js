@@ -3,8 +3,8 @@ import { ROOMS, floorY } from './ship.js';
 import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, level, tag as called, awake, docked, today } from './world.js';
 import { won, GOT } from './goals.js';
 import { START_PORT } from './cast.js';
-import { start, change, drop, wakeCall } from './acts.js';
-import { guide, there, onTour, stopped } from './guide.js';
+import { start, change, drop, wakeCall, itsTime } from './acts.js';
+import { guide, there, onTour, stopped, nextUp, untilLabel } from './guide.js';
 import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
@@ -23,7 +23,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
-let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, idle = false, tab = 'people', open = null, allFolk = false, news = { tabs: [], tips: [] };      // news: the pages of the Notebook with something you haven't seen, and which tips are new
+let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, due = null, idle = false, hot = '', tab = 'people', open = null, allFolk = false, news = { tabs: [], tips: [] };      // waiting: how many minutes more, and due is what for, if it isn't just an hour. news: the pages of the Notebook with something you haven't seen, and which tips are new
 let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, lifted = 0, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false, asked = 0, flash = null, ticked = null, begun = 0;      // flash: what's just gone in your bag
 
 setSound(prefs.sound);
@@ -189,11 +189,13 @@ function refresh(force) {
   $('app').classList.toggle('asking', !!G.scene); $('app').classList.toggle('leaving', !!V.leave); $('app').classList.toggle('chased', !!S.chase && !S.over); for (const b of [$('pause'), $('places')]) b.disabled = !!G.scene;
   put($('pause'), paused ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
   text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed ${['', '1×', '3×', '9×'][speed]}`);
-  text($('wait'), waiting > 0 ? 'Stop waiting' : 'Wait an hour'); $('wait').classList.toggle('on', waiting > 0); $('wait').disabled = !!m.asleep || !!G.scene;
   // Where the box is pointing. If it said to wait, waiting stops as soon as it has something better.
-  const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (waiting > 0 && idle && s.do && !s.wait) { waiting = 0; const why = stopped(G, s); if (why) feedLine(why, '', 0, true, false); }
+  // Waiting for something further off, it also stops for anything urgent that's come up since.
+  const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (!(waiting > 0)) due = null; else if (due && s.wait && !s.hot) idle = true; if (waiting > 0 && s.do && !s.wait && (idle || due && s.hot && s.id !== hot)) { waiting = 0; const why = stopped(G, s); if (why) feedLine(why, '', 0, true, false); }
   const done = onTour(G, s); if (done) ticked = { n: done, till: performance.now() + 2600 }; if (m.asleep && S.tour?.includes('sleep')) delete S.tour;      // one idea at a time, and the first night's the end of it
-  $('wait').classList.toggle('next', !!s.wait && !(waiting > 0));
+  const going = waiting > 0, to = going && due || s.until || nextUp(G), w = $('wait'), u = $('until');
+  text(w, going && !due ? 'Stop waiting' : 'Wait an hour'); w.classList.toggle('on', going && !due); w.classList.toggle('next', !!s.wait && !s.until && !going);
+  u.hidden = !to || !!S.tour; u.parentElement.classList.toggle('four', !u.hidden); if (to) text(u, going && due ? 'Stop waiting' : untilLabel(to)); u.classList.toggle('on', going && !!due); u.classList.toggle('next', !!s.until && !going); w.disabled = u.disabled = !!m.asleep || !!G.scene;
   $('unread').hidden = !news.tabs.length;
   const [sx, sy] = V.toScreen(m.x, floorY(m.d) - 20); $('findme').hidden = sx > -10 && sy > -10 && sx < V.w + 10 && sy < V.h + 10;
   if ((held || performance.now() < lifted) && !force) return;      // don't move a button that's being pressed, or has just been, in case you're about to press it again
@@ -238,7 +240,8 @@ function frame(now) {
   if (view === 'title') { if (S.t < DUSK) { const from = performance.now(); do { tick(G, 15); m.food = m.rest = 100; G.scene = null; } while (S.t < DUSK && performance.now() - from < 24); G.out.length = 0; return; } canvas.classList.remove('wait'); V.dtw = dt * 1.4; tick(G, V.dtw); m.food = m.rest = 100; m.hidden = true; G.scene = null; if (S.t > 1440 + 1330) S.t = 1440 + 1330; } else {
     if (!paused && !S.waits && !sheet.open && !G.scene && !S.over) {
       const rate = m.asleep ? 50 : waiting > 0 ? 40 : m.busy ? Math.max(9, SPEED[speed]) : S.chase ? 1.6 : SPEED[speed], was = S.t;
-      V.fast = rate > 8; tick(G, rate * dt); V.dtw = S.t - was; if (waiting > 0) waiting -= V.dtw; danger(dt); fade(dt);
+      V.fast = rate > 8; tick(G, waiting > 0 && !m.asleep ? Math.min(rate * dt, waiting) : rate * dt); V.dtw = S.t - was; danger(dt); fade(dt);
+      if (waiting > 0 && (waiting -= V.dtw) < .01) { waiting = 0; if (due?.now && !G.scene) feedLine(itsTime(due.t, due.now), '', 0, true, false); }
       if (S.t - saved > 45) save();
     }
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
@@ -287,7 +290,9 @@ const DO = {
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
   giveup: b => { if (!sure(b, 'Press again to hand yourself in')) return; shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
   pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; slowed = null; paused = false; refresh(); },
-  wait: () => { if (G.scene) return; waiting = waiting > 0 ? 0 : 60; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); }, findme: () => { follow = true; },
+  wait: () => { if (G.scene || $('wait').disabled) return; waiting = waiting > 0 && !due ? 0 : 60; due = null; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); },
+  // Until whatever's next. What the button says is what it does, so it goes by the box in the same way.
+  until: () => { if (G.scene || $('until').hidden || $('until').disabled) return; if (waiting > 0 && due) waiting = 0; else { const s = G.S.me.busy ? {} : guide(G); due = s.until || nextUp(G); if (!due) return; waiting = due.t - G.S.t; idle = !!s.wait; hot = s.hot ? s.id : ''; } paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (G.scene) return; show('places', placesSheet(G));
     // Opens at the room the box means, or the one you're in, or your deck: the list is three screens long.
     const m = G.S.me, b = sheet.querySelector('.body'), on = sheet.querySelector('.next') || sheet.querySelector('.here') || sheet.querySelector(`[data-arg="${m.at}"]`), at = on || b.querySelectorAll('h3')[7 - Math.round(m.d)], r = at.getBoundingClientRect(), o = b.getBoundingClientRect(); b.scrollTop = r.top - o.top - (on ? (b.clientHeight - r.height) / 2 : 0); if (keys) on?.focus({ preventScroll: true }); }, go: (b, arg) => { sheet.close(); go(arg); },
@@ -296,7 +301,7 @@ const DO = {
     const m = G.S.me; if (G.scene || G.S.over || m.busy || m.asleep) return;
     const s = guide(G); if (!there(G, s)) { if (m.goal === s.room && m.wp.length) { follow = true; paused = false; } else go(s.room); return; }
     if (s.tab) { book(s.tab); return; }
-    const b = s.wait ? $('wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
+    const b = s.wait ? $(s.until ? 'until' : 'wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
   },
   skip: () => { delete G.S.tour; delete G.S.waits; refresh(true); save(); },
   why: () => book('why'), notebook: () => book(news.tabs.at(-1) || tab), count: () => book('count'), tab: (b, arg) => { book(arg); sheet.querySelector(`[data-arg="${arg}"]`).focus(); },
@@ -385,7 +390,7 @@ addEventListener('keydown', e => {
   const pan = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
   if (pan && (idle || !panel.contains(on))) { follow = false; V.x += pan[0] * 90 / V.z; V.y += pan[1] * 72 / V.z; V.clamp(); e.preventDefault(); }
   else if (k === ' ' && idle) { DO.pause(); e.preventDefault(); } else if (/^[123]$/.test(k)) { speed = +k; slowed = null; paused = false; refresh(); }
-  else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 't') DO.step(); else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
+  else if (k === 'g') { DO.places(); e.preventDefault(); } else if (k === 't') DO.step(); else if (k === 'n') DO.notebook(); else if (k === 'w') DO.wait(); else if (k === 'u') DO.until(); else if (k === 'f') follow = true; else if (k === '+' || k === '=') zoom(1.25, V.w / 2, V.h / 2); else if (k === '-') zoom(.8, V.w / 2, V.h / 2);
 });
 // Put the phone away and the ship waits, until you press Carry on.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (view === 'game' && !G.scene && !G.S.over && !G.S.waits) { paused = true; refresh(); } save(); }); addEventListener('pagehide', () => save());

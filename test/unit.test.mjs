@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, end as end_, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route, the } from '../js/ship.js';
-import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, wakeTime, wakeCall, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
+import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, wakeTime, wakeCall, callFor, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, onGate, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
-import { advice, guide, gate, fits, cabins, aimed, tour, onTour, stopped, TOUR } from '../js/guide.js';
+import { advice, guide, gate, fits, cabins, aimed, tour, onTour, stopped, TOUR, nextUp, untilLabel } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
@@ -602,7 +602,7 @@ test('sent to a room with people in it, you find somebody there; and with nobody
   let sent = 0, later = 0;
   for (let seed = 1; seed <= 40; seed++) for (const [t, room] of [[101, 'linen3'], [1440 + 600, 'laundry'], [1440 + 835, 'bag'], [1440 + 1035, 'library'], [1440 + 1130, 'gym'], [1440 + 1275, 'lobby']]) {
     const G = fresh({ seed, voyage: seed % 2 ? 'cruise' : 'weekend', goal: ['passage', 'letter', 'ring'][seed % 3] }), S = G.S, me = S.me, calm = () => { G.scene = null; Object.assign(me, { food: 90, rest: 90, neat: 90, busy: null }); for (const id in S.npc) if (S.npc[id].mode || G.P[id].crew) Object.assign(S.npc[id], { mode: null, sus: 0 }); };
-    skip(G, t < 200 ? 960 + t : t); Object.assign(S, { id: { n: 'x', cabin: 301 }, count: 0 }); give(G, { k: 'passkey', n: 'Pass key' }); calm(); put(G, room); G.hint = null; const s = guide(G), says = `seed ${seed}, ${clock(S.t)}: ${s.do} ${s.why}`, at = s.do.match(/^You’re set until about (\d+):(\d+), when there’ll be people (?:in|on|at) (the [^.]+)\./);
+    skip(G, t < 200 ? 960 + t : t); Object.assign(S, { id: { n: 'x', cabin: 301 }, count: 0 }); give(G, { k: 'passkey', n: 'Pass key' }); calm(); put(G, room); G.hint = null; const s = guide(G), says = `seed ${seed}, ${clock(S.t)}: ${s.do} ${s.why}`, at = `${s.do} ${s.why}`.match(/“Wait until people turn up, (\d+):(\d+)”\. They’ll be (?:in|on|at) (the [^.]+)\./);
     if (s.some) { sent++; goTo(G, s.room); for (let i = 0; i < 300 && me.room !== s.room; i++) { calm(); tick(G, .25); } calm(); assert.equal(me.room, s.room, says); const n = guide(G); assert.ok(n.who && canTalk(G, n.who), `${says} At ${clock(S.t)}: ${n.do}`); }
     if (at) { later++; const r = Object.keys(ROOMS).find(r => the(r) === at[3]); skip(G, Math.floor(S.t / 1440) * 1440 + +at[1] * 60 + +at[2] + 5); assert.ok(Object.keys(S.npc).filter(id => S.npc[id].room === r && !G.P[id].crew).length > 1, `${says} At ${clock(S.t)} there’s nobody`); }
   }
@@ -1016,13 +1016,24 @@ test('sent down an empty gangway on the last day, you’re there before the bosu
   assert.ok(sent > 20 && held > 20, `${sent} sent, ${held} not`);
 });
 
+test('“Wait until” names what’s next on the ship’s clock, the box names the same button, and the first voyage’s tour hasn’t got it', () => {
+  const at = (t, how = {}, o = {}) => { const G = fresh({ seed: 3, voyage: 'cruise', ...how }); skip(G, t); G.scene = null; Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, ...o }); return G; }, D = 1440, on = (t, how, o) => { const u = nextUp(at(t, how, o)); return u && untilLabel(u); }, end = last(fresh({ voyage: 'cruise' }));
+  for (const [t, how, says] of [[970, {}, 'the drill, 17:00'], [1030, {}, 'supper, 22:00'], [D + 420, {}, 'lunch, 12:00'], [D + 1000, {}, 'supper, 22:00'], [D + 1330, {}, 'breakfast, 7:00'], [D + 1330, { goal: 'log' }, '4:45'], [2 * D + 290, { goal: 'log' }, 'Old Pell nods off, 5:05'], [end + 430, {}, 'the gangway opens, 8:30'], [end + 520, {}, 'lunch, 12:00'], [end + 730, {}, null]]) assert.equal(on(t, how), says ? `Wait until ${says}` : undefined, clock(t));
+  // Dinner, if you're invited. The bosun's lunch, once somebody's told you about it. And never “until she sails”.
+  let G = at(D + 1000); G.S.table = 1; assert.equal(untilLabel(nextUp(G)), 'Wait until dinner, 19:00'); G = at(end + 520); G.S.tips.push('gil'); assert.equal(untilLabel(nextUp(G)), 'Wait until the bosun’s lunch, 11:40');
+  // The same times and words as “Wake me at”.
+  for (const goal of ['passage', 'log']) { G = at(D + 1350, { goal }); const u = nextUp(G); put(G, 'bag'); Object.assign(G.S.me, { rest: 5, asleep: { q: 8.5, dirt: 0, from: G.S.t, until: G.S.t + 600 } }); assert.equal(wakeCall(G), u.t); assert.equal(callFor(u.t), u.now); }
+  // On a first voyage's tour there's the one button for waiting, and it's what the box names.
+  for (const tour of [undefined, []]) { G = at(1015, {}); if (tour) G.S.tour = tour; G.S.flags.trunk = 4; const s = guide(G); assert.equal(s.do, tour ? 'Press “Wait an hour”, and go at 17:00.' : 'Press “Wait until the drill, 17:00”.'); assert.equal(!!s.until, !tour); assert.equal(!!nextUp(G), !tour); }
+});
+
 test('on the last morning, with a card, it’s the gangway from seven until it opens; without one, a friend is for walking you down it', () => {
   const mins = { off: 0, friend: 0, meet: 0 };
   for (let seed = 1; seed <= 12; seed++) for (const goal of ['passage', 'ring']) for (const card of [true, false]) for (const room of ['lobby', 'library']) {
     const G = fresh({ seed, goal, voyage: seed % 2 ? 'cruise' : 'weekend' }), S = G.S; S.goal.done = true; skip(G, last(G) + 420); if (card) S.id = { n: S.noshow.n, cabin: S.noshow.cabin }; for (const id in S.npc) { S.npc[id].warm = 0; if (!card && seed % 3) S.npc[id].know.t0 = 1; } S.stats.met = 0;
     for (; S.t < last(G) + 510; tick(G, 1)) {
       G.scene = null; Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); for (const id in S.npc) if (S.npc[id].mode || !card) Object.assign(S.npc[id], { mode: null, sus: 0 }); put(G, room); G.hint = null; const s = guide(G), says = `${s.do} ${s.why}`, at = `seed ${seed}, ${goal}, ${S.t % 1440 / 60}: ${says}`; if (s.hot) continue; mins[s.id]++;
-      if (card) { assert.equal(s.id, 'off', at); assert.match(says, room === 'lobby' ? /^Press “Wait an hour”\. The gangway opens at 8:30\.$|“Go down the gangway”/ : /^Go to the Lobby\. The gangway opens at 8:30\.|^Go to the Lobby and press “Go down the gangway”/, at); }
+      if (card) { assert.equal(s.id, 'off', at); assert.match(says, room === 'lobby' ? /^Press “Wait until the gangway opens, 8:30”\. She sails at 16:00|“Go down the gangway”/ : /^Go to the Lobby\. The gangway opens at 8:30\.|^Go to the Lobby and press “Go down the gangway”/, at); }
       else if (s.id === 'friend' || s.id === 'meet') assert.match(s.why, /^A friend can walk you down the gangway\. It opens at 8:30\.$/, at);
     }
   }
@@ -1066,14 +1077,14 @@ test('with nothing to do, the box says what you’re waiting for and where you s
   const at = (room, o = {}, t = 1440 + 1110, how = {}) => { const G = fresh({ seed: 3, voyage: 'cruise', ...how }), S = G.S; skip(G, t); G.scene = null; delete S.muster; delete S.wanted; delete S.table; S.count = 0; S.days[Math.floor(t / 1440)].formal = 0; S.stats.met = 20; S.flags.burnt = 2; S.flags.passkey = 1; for (const id in S.npc) Object.assign(S.npc[id], { room: 'ashore', mode: null, sus: 0, warm: 0, ally: 0, wp: [] }); put(G, room); Object.assign(S.me, { food: 90, rest: 90, neat: 90, bag: [], ...o }); return G; };
   const sees = G => { Object.assign(G.S.npc[pal(G)], { room: G.S.me.room, d: G.S.me.d, x: G.S.me.x + 20, what: 'sit', pose: 'sit' }); return G; }, says = (G, re, why) => { G.hint = null; const s = guide(G); assert.equal(s.id, 'idle'); assert.match(`${s.do} ${s.why}`, re, why); return s; };
   // What you're waiting for, and what you still lack.
-  const set = 'You’re set until supper at 22:00\\. Press “Wait an hour”\\. ', card = { n: 'x', cabin: 301 }, none = 'You’ve no way past the bosun yet: a card or a friend\\.$';
-  says(at('library'), new RegExp(`^${set}${none}`)); says(at('laundry', { hidden: true }), new RegExp(`^Stay hidden\\. Press “Wait an hour”\\. You’re set until supper at 22:00\\. ${none}`));
+  const set = 'You’re set\\. Press “Wait until supper, 22:00”\\. ', card = { n: 'x', cabin: 301 }, none = 'You’ve no way past the bosun yet: a card or a friend\\.$';
+  says(at('library'), new RegExp(`^${set}${none}`)); says(at('laundry', { hidden: true }), new RegExp(`^Stay hidden\\. Press “Wait until supper, 22:00”\\. You’re set until then\\. ${none}`));
   let G = at('library'); G.S.id = card; says(G, new RegExp(`^${set}You have a card and a cabin\\. All that’s left is staying unnoticed until day 5, when you can get off\\.$`));
   G = at('library'); G.S.npc[pal(G)].ally = 1; says(G, /You have a friend to walk you off\. All that’s left/); G = at('library'); give(G, { k: 'card', n: 'Mr. X’s card', who: pal(G) }); says(G, /You have a card to show the bosun\. All that’s left/); G.S.count = 90; says(G, /What you have may not get you past the bosun\.$/);
   G = at('library', {}, 3 * 1440 + 1110); G.S.id = card; says(G, /Tomorrow from 8:30, go down the gangway in the Lobby and press “Hand over your key card”\.$/); G = at('library', {}, 1440 + 1110, { goal: 'ring' }); G.S.goal.done = 1; G.S.id = card; says(G, /until day 3, when you can get off/);
   // With lunch on, and you not hungry yet, it's when you will be, and then that's where you're sent. If that's after they've cleared it away, it's tea.
-  for (const food of [61, 63, 66]) { G = at('library', { food }, 1440 + 730); G.S.id = card; const [, h, m] = says(G, /^You’re set until about (\d+):(\d+), when you’ll want lunch\. Press “Wait an hour”\. /).do.match(/(\d+):(\d+)/), t = 1440 + h * 60 + +m; while (G.S.t < t - 6) { tick(G, 1); G.scene = null; assert.equal(guide(G).id, 'idle'); } tick(G, 6); G.scene = null; G.hint = null; assert.equal(guide(G).act, 'buffet', `${food}: ${h}:${m}`); }
-  G = at('library', { food: 80 }, 1440 + 730); G.S.id = card; says(G, /^You’re set until tea at 16:00\./);
+  for (const food of [61, 63, 66]) { G = at('library', { food }, 1440 + 730); G.S.id = card; const [, h, m] = says(G, /^You’re set\. Press “Wait until you want lunch, \d+:\d\d”\. /).do.match(/(\d+):(\d+)/), t = 1440 + h * 60 + +m; while (G.S.t < t - 6) { tick(G, 1); G.scene = null; assert.equal(guide(G).id, 'idle'); } tick(G, 6); G.scene = null; G.hint = null; assert.equal(guide(G).act, 'buffet', `${food}: ${h}:${m}`); }
+  G = at('library', { food: 80 }, 1440 + 730); G.S.id = card; says(G, /^You’re set\. Press “Wait until tea, 16:00”\./);
   // With no card, and somebody to see you, it's out of sight. With one, or in an empty room, it's where you are.
   let s = says(sees(at('library')), /^Go to .+ and press “Hide .+”\. You’re set until supper at 22:00\. The more people see you about with no card, the more it adds to the purser’s count tonight\.$/); assert.equal(stopped(G, s), 'You stop waiting: somebody can see you.');
   G = at(s.room); says(G, /^Press “Hide /, 'you’ve got there, and it’s changed its mind'); G.S.me.hidden = true; says(G, /^Stay hidden\./); G = sees(at('library')); G.S.id = card; says(G, new RegExp(`^${set}`));
@@ -1082,7 +1093,7 @@ test('with nothing to do, the box says what you’re waiting for and where you s
   // Sleep getting low, with a bed of your own: that comes before standing about.
   G = at('library', { rest: 40 }); G.S.id = card; says(G, /^Go to cabin 301 and press “Sleep”\. Sleep is getting low/); G = at('library', { rest: 40 }); says(G, new RegExp(`^${set}`), 'no bed of your own'); G = at('library', { rest: 40 }, undefined, { goal: 'letter' }); G.S.id = card; s = guide(G); assert.deepEqual([s.id, s.act], ['idle', undefined], 'Birdie’s still about somewhere, and you’d sleep through it'); G.S.goal.done = true; assert.equal(guide(G).act, 'sleep'); assert.equal(guide(sees(at('obs'))).room, 'bag'); assert.notEqual(guide(sees(at('obs', {}, undefined, { goal: 'letter' }))).room, 'bag', 'the bottom of the ship’s no place to wait for people to turn up'); G = at('library', { rest: 40 }, 1440 + 960, { goal: 'log' }); G.S.id = card; G.S.goal.shots.control = 1; for (const id in G.S.npc) G.S.npc[id].plan = G.S.npc[id].plan.filter(p => p.room !== 'control'); s = guide(G); assert.notEqual(s.act, 'sleep', 'the Staff Captain’s in the sauna at a quarter past five');
   // In port with what you came for there's always somebody checking cards, so you wait wherever's nearest.
-  G = at('laundry', { hidden: true }, 2 * 1440 + 600, { goal: 'ring' }); G.S.goal.done = 1; Object.assign(G.S.npc.gil, { room: 'lobby', what: 'gate', d: 4 }); s = says(G, /^Stay hidden\. Press “Wait an hour”\. You’re set until /); assert.doesNotMatch(s.why, /Lobby|gangway/);
+  G = at('laundry', { hidden: true }, 2 * 1440 + 600, { goal: 'ring' }); G.S.goal.done = 1; Object.assign(G.S.npc.gil, { room: 'lobby', what: 'gate', d: 4 }); s = says(G, /^Stay hidden\. Press “Wait until [^”]+, \d+:\d\d”\. You’re set until then\. /); assert.doesNotMatch(s.why, /Lobby|gangway/);
   // Why it's stopped you waiting. Whatever's been announced already isn't said twice.
   for (const [s, re] of [[{ id: 'stared', stop: 'the man with a cane is wondering about you' }, /the man with a cane is wondering about you/], [{ id: 'stared', stop: 'Passengers aren’t allowed on the Bridge.' }, /passengers aren’t allowed on the Bridge/], [{ id: 'eat', act: 'eatitem' }, /you’re getting hungry/], [{ id: 'goal' }, /there’s something for you to do/]]) assert.match(stopped(G, s), new RegExp(`^You stop waiting: ${re.source}\\.$`)); assert.equal(stopped(G, { id: 'coming' }), '');
 });
