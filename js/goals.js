@@ -38,8 +38,11 @@ export const OFF = { gangway: [8.5, 16], trunk: [21, 8], porter: [7.75, 9] };
 const at = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`, span = ([a, b]) => `${at(a)} to ${at(b)}`;
 export const PORTER = ['steward', 'boiler'];
 export const goalDone = S => S.goal.id === 'passage' || !!S.goal.done;
-// On the last day every passenger goes ashore for good, and so does Birdie. After that there's nobody to give the letter to.
-export const birdieGone = S => S.goal.id === 'letter' && !S.goal.done && !!today(S).last && S.npc[S.goal.who].room === 'ashore';
+// On the last day every passenger goes ashore for good, and so does whoever you came for: Birdie, or whoever has the ring, with
+// the ring. After that there's nobody to give the letter to, and nothing in the cabin.
+export const tooLate = S => ['letter', 'ring'].includes(S.goal.id) && !S.goal.done && !!today(S).last && S.npc[S.goal.who].room === 'ashore';
+// The ring's out of the cabin from when they set off for the gangway.
+export const ringLeft = S => { const n = S.npc[S.goal.who]; return S.goal.id === 'ring' && !!today(S).last && (n.room === 'ashore' || n.plan[0]?.room === 'ashore'); };
 // The cabins with the part of the number you can read on the receipt.
 export const onReceipt = G => { const c = G.P[G.S.goal.who].cabin; return CABINS.map(r => r.num).filter(n => c > 400 ? n > 400 : n < 400 && n % 10 === c % 10); };
 // Something to show the bosun: a card, or a friend who'd walk you off.
@@ -48,8 +51,8 @@ export function goalSteps(G) {
   const S = G.S, g = S.goal, end = S.days.length, port = `${S.days[end - 1].port}, day ${end}, ${span(OFF.gangway)}`;
   const off = [{ t: 'Find a way past the bosun: a card, or a friend’s arm', done: pastBosun(G) }, { t: g.id !== 'passage' && g.done ? `Get off the ship, at any port. The last is ${port}` : `Get off the ship: ${port}`, done: false }];
   if (g.id === 'passage') return [{ t: `Stay aboard until ${S.days[end - 1].port}`, done: !!today(S).last }, ...off];
-  if (g.id === 'letter') { const gone = birdieGone(S); return [{ t: 'Match somebody to the letter’s three clues', done: g.done, gone }, { t: g.done ? 'Give them the letter' : gone ? 'Give them the letter. They’ve gone ashore, so it’s too late' : `Give them the letter before they go ashore. On day ${end} that’s any time from ${at(OFF.gangway[0])}`, done: g.done, gone }, ...off]; }
-  if (g.id === 'ring') return [{ t: 'Work out who has the ring', done: !!g.found || g.done }, { t: 'Search their cabin while they’re out. You’ll need the pass key, or a door left open', done: g.done }, ...off];
+  if (g.id === 'letter') { const gone = tooLate(S); return [{ t: 'Match somebody to the letter’s three clues', done: g.done, gone }, { t: g.done ? 'Give them the letter' : gone ? 'Give them the letter. They’ve gone ashore, so it’s too late' : `Give them the letter before they go ashore. On day ${end} that’s any time from ${at(OFF.gangway[0])}`, done: g.done, gone }, ...off]; }
+  if (g.id === 'ring') { const gone = tooLate(S), knew = !!g.found || g.done; return [{ t: 'Work out who has the ring', done: knew, gone: gone && !knew }, { t: g.done ? 'Get the ring back' : gone ? 'Search their cabin. They’ve gone ashore with the ring, so it’s too late' : `Search their cabin while they’re out. You’ll need the pass key, or a door left open. On day ${end} the ring goes ashore with them, any time from ${at(OFF.gangway[0])}`, done: g.done, gone }, ...off]; }
   return [...Object.keys(SHOTS).map(k => ({ t: `Photograph ${SHOTS[k].n} (${SHOTS[k].where})`, done: !!g.shots[k], how: g.shots[k] ? '' : k === 'capt' && S.me.bag.some(b => b.k === 'keys') ? SHOTS[k].open : SHOTS[k].tip })), ...off];
 }
 // Every way off at the last port: what it takes, whether you have that, where and when, and whether it's too late for it. The ids
@@ -88,13 +91,13 @@ export function groupOf(G, id) {
   if (p.crew || p.kid) return ['crew'];
   if (n.wrong) return ['not', 'Not Birdie. You’ve asked'];
   if (there && there.searched) return ['not', `No ring in ${p.cabin}`];
-  if (there && there.box) return ['could', `The ring’s box is in ${p.cabin}. ${Math.floor(there.box / 1440) === Math.floor(S.t / 1440) ? 'Look again after midnight' : 'The ring should be back in it'}`];
+  if (there && there.box) return ['could', `The ring’s box is in ${p.cabin}. ${Math.floor(there.box / 1440) === Math.floor(S.t / 1440) ? 'Look again after midnight' : ringLeft(S) ? 'They’ve gone ashore with the ring' : 'The ring should be back in it until they go ashore'}`];
   return !k.home ? ['ask'] : p.home !== home ? ['not', `Not from ${home}`] : ['could', `From ${home}, like ${g.id === 'letter' ? 'the photograph' : 'the one you’re after'}. Check the other two clues`];
 }
 // The line that's always there: what you're doing, where it ends and by when. It has to fit on one line of a small phone.
 export function goalLine(G) {
   const S = G.S, g = S.goal, end = S.days.length, done = goalDone(S);
-  const birdie = g.id === 'letter' && !done && today(S).last; if (birdie) return birdieGone(S) ? 'Birdie’s gone ashore. Get off by 16:00' : 'Give Birdie the letter before they go ashore';
+  if (g.clues && !done && today(S).last) { const gone = tooLate(S); return g.id === 'letter' ? gone ? 'Birdie’s gone ashore. Get off by 16:00' : 'Give Birdie the letter before they go ashore' : gone ? 'The ring’s gone ashore. Get off by 16:00' : 'Get the ring back before it goes ashore'; }
   const todo = done ? '' : { letter: () => 'Give Birdie the letter', ring: () => 'Get the ring back', log: () => `Photograph pages unseen (${Object.values(g.shots).filter(Boolean).length}/3)` }[g.id]();
   const have = { letter: 'Birdie has it', ring: 'You have the ring', log: 'You have the pages' }[g.id];
   if (today(S).last) return done ? have ? `${have}. Get off today, by 16:00` : 'Get off today. She sails at 16:00' : `${todo}, ${g.id === 'log' ? '' : 'and be '}off by 16:00`;
@@ -194,7 +197,7 @@ export function lesson(G) {
   if (won(S)) return '';
   if (o.kind === 'again') return pastBosun(G) ? 'Next time, be at the gangway in the Lobby before 16:00 on the last day. You had a way off.' : `Next time, ${WAYS}.`;
   if (o.kind === 'early') return `Next time, stay aboard until ${port}. It’s the last port, on day ${end}.`;
-  if (o.kind !== 'caught') return { letter: 'Next time, ask more people where they’re from and what they do, then check People against Why in the Notebook.', ring: 'Next time, ask people where they’re from, find who fits what she remembered, and search their cabin while they’re out.', log: 'Next time, look at when each room is empty. The Notebook keeps what you hear, under Today.' }[S.goal.id] || '';
+  if (o.kind !== 'caught') return { letter: 'Next time, ask more people where they’re from and what they do, then check People against Why in the Notebook.', ring: 'Next time, ask people where they’re from, find who fits what she remembered, and search their cabin while they’re out, before the last morning.', log: 'Next time, look at when each room is empty. The Notebook keeps what you hear, under Today.' }[S.goal.id] || '';
   if (o.trunk) return S.count >= 50 ? 'Next time, climb in while the purser’s less than 50% sure. Above that it’s an even chance.' : 'It works nine times in ten. This was the tenth.';
   if (o.how === 'collapse') return o.why === 'rest' ? 'Next time, lie down before the Sleep bar turns red. Lifeboat 4 and the Baggage Hold are good places.' : 'Next time, eat more. The Lido Buffet serves four times a day.';
   if (o.how === 'gate' && S.tried) return atGate(G, S.tried);
@@ -211,7 +214,7 @@ const had = {
 };
 const hadnt = {
   letter: G => { const S = G.S, w = S.goal.who, he = G.P[w].p === 'she' ? 'She' : 'He', ashore = S.npc[w].room === 'ashore'; return `The letter’s still in your pocket. Birdie was ${whose(G)}.${time(G) || (S.over.kind === 'early' ? ` ${he} sailed on without it.` : !today(S).last ? '' : ashore || S.over.kind === 'again' ? ` ${he} went ashore this morning without it.` : ` ${he}’ll walk down that gangway without it.`)}`; },
-  ring: G => `You didn’t get the ring. ${G.S.goal.found ? `You’d worked out who had it, though: ${whose(G)}.` : `${G.P[G.S.goal.who].n} had it, cabin ${G.P[G.S.goal.who].cabin}.`}${time(G)}`,
+  ring: G => { const S = G.S, w = S.goal.who, he = G.P[w].p === 'she' ? 'She' : 'He'; return `You didn’t get the ring. ${S.goal.found ? `You’d worked out who had it, though: ${whose(G)}.` : `${G.P[w].n} had it, cabin ${G.P[w].cabin}.`}${time(G) || (S.over.kind === 'early' ? ` ${he} sailed on with it.` : !today(S).last ? '' : S.npc[w].room === 'ashore' || S.over.kind === 'again' ? ` ${he} went ashore with it this morning.` : ` ${he}’ll take it ashore with ${he === 'She' ? 'her' : 'him'}.`)}`; },
   log: G => { const n = Object.values(G.S.goal.shots).filter(Boolean).length; return `${caught(G) ? 'You’d' : 'You’ve'} got ${['none', 'one', 'two'][n]} of the three pages. Without ${['them', 'the others', 'the third'][n]} it’s only a story you tell.${time(G)}`; },
 };
 export function endingText(G) {

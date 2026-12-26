@@ -7,7 +7,7 @@ import { PARTIES, CREW, NOSHOWS, PORTS, HOME_PORT, LOST } from './cast.js';
 import { DAY, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
 import { challenge, foundScene, caughtScene, collapseScene, telegramScene } from './talk.js';
 import { ACTS } from './acts.js';
-import { setGoal, goalDone, birdieGone } from './goals.js';
+import { setGoal, goalDone, tooLate } from './goals.js';
 import { reason, was, next } from './noticed.js';
 
 export const VOYAGES = {
@@ -452,7 +452,7 @@ function think(G, id, dt) {
 }
 function arrived(G, id) {
   const S = G.S, n = S.npc[id], me = S.me, r = ROOMS[n.room];
-  if (id === S.goal.who && birdieGone(S) && !S.flags.missed) { S.flags.missed = 1; say(G, 'Whoever Birdie is, they’ve gone ashore. Get off yourself: she sails at 16:00.', 'bad'); }
+  if (id === S.goal.who && tooLate(S) && !S.flags.missed) { S.flags.missed = 1; say(G, `${S.goal.id === 'letter' ? 'Whoever Birdie is, they’ve gone ashore.' : 'Whoever has the ring, they’ve gone ashore with it.'} Get off yourself: she sails at 16:00.`, 'bad'); }
   if (!r) return;
   if (r.num && n.what === 'clean') {
     const c = S.cabins[r.num];
@@ -614,8 +614,8 @@ const DUE = {
   },
   musterlook: G => { const S = G.S, r = S.me.room; if (['prom', 'sun', 'lobby'].includes(r) && !S.me.hidden && !S.id) { const f = S.npc.finch; Object.assign(f, { room: r, d: ROOMS[r].d, x: S.me.x - 14, lane: .5, wp: [], go: true }); halt(S.me); S.me.goal = null; stopBusy(G); G.scene = challenge(G, 'finch', 'muster'); } },
   musterover: G => { const S = G.S; S.muster = null; S.count = 58; S.ledger.push({ t: S.t, n: -42, text: 'Full muster. Counted 54. It should have been 55. Counted again. 54.' }); emit(G, 'count', { n: -42 }); say(G, 'The muster’s over. They counted 54, twice, and Mr. Finch is not satisfied.', 'good'); },
-  // The evening before the last port. It's the letter's real deadline, long before she sails.
-  packing: G => { const { goal } = G.S; if (goal.id === 'letter' && !goal.done) say(G, 'Everyone packs tonight. Whoever Birdie is, they go ashore from half past eight tomorrow.', 'warn'); },
+  // The evening before the last port. It's the real deadline for the letter and the ring, long before she sails.
+  packing: G => { const { goal } = G.S; if (goal.clues && !goal.done) say(G, `Everyone packs tonight. ${goal.id === 'letter' ? 'Whoever Birdie is, they go' : 'Whoever has the ring goes'} ashore from half past eight tomorrow.`, 'warn'); },
   turnaround: G => { const S = G.S; if (!S.over) end(G, 'again'); },
 };
 // At night people who know each other compare notes. Two different cabins for the same face is a problem.

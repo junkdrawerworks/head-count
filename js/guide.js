@@ -7,7 +7,7 @@
 import { ROOMS, cabinId, route, lengthOf, zoneAt, the, inThe } from './ship.js';
 import { OUTFITS, hour, dayOf, today, docked, level, clock, at5, inside, watchers, awake, canEnter, nameOf, lower, odd, oddness, outOfPlace, nightsIn, again, lookingUntil, HUNGER } from './world.js';
 import { ACTS, full, MEALS, meal, trunkOdds, porterOdds, wakesAt } from './acts.js';
-import { goalDone, birdieGone, onReceipt, pastBosun, waysOff, OFF, PORTER } from './goals.js';
+import { goalDone, tooLate, onReceipt, pastBosun, waysOff, OFF, PORTER } from './goals.js';
 import { gangwayScene, canTalk, met, pleased, truthOdds, OPENS, LIKES, FRIEND } from './talk.js';
 import { TOPICS, TOPIC_CLUE } from './cast.js';
 import { reason } from './noticed.js';
@@ -239,7 +239,7 @@ const kept = (G, ids) => G.S.me.room && G.S.npc[G.named]?.room === G.S.me.room &
 // Passengers don't talk to a uniform.
 const civvies = G => pax(G.S) ? null : wear(G, o => o === 'casual' && !(G.S.wanted?.out === o && level(G.S) >= 2 && !G.S.me.hat), 'Passengers don’t chat to a uniform.') || at(G, 'laundry', 'rack', { arg: 'casual', why: 'Passengers don’t chat to a uniform.' });
 // A friend is made by talking about what they like. While you're looking for Birdie, what somebody does is worth as much to you.
-const finding = S => ['letter', 'ring'].includes(S.goal.id) && !goalDone(S) && !birdieGone(S), seeking = S => S.goal.id === 'letter' && finding(S);
+const finding = S => ['letter', 'ring'].includes(S.goal.id) && !goalDone(S) && !tooLate(S), seeking = S => S.goal.id === 'letter' && finding(S);
 // When somebody gets to a room they're due in. They set out when their timetable says, and it can be a long way.
 const arrives = (n, s) => { const a = ROOMS[planned(n, s.t - 1).room], b = ROOMS[s.room], from = a && { x: a.cx, d: a.d }; return s.t + (a ? mins(from, route(from, b, { x: b.cx }, -1), 50) : 10); };
 // Who you'd find in a room when you got there, going by their timetables: a deck that's about to empty is no good to you, and with
@@ -308,8 +308,10 @@ export function fits(G) {
     return !says.includes(false) && says.filter(Boolean).length >= 2;
   });
 }
-// Cabins with the part of the number that's on the receipt, empty, and not gone through yet, today or any other day.
-export const cabins = G => onReceipt(G).filter(n => !G.S.cabins[n].searched && G.S.used['ransack' + n] === undefined).map(cabinId).filter(r => offer(G, r, 'ransack') && empty(G, r, 12));
+// On the last day, gone ashore for good.
+const leftFor = (S, id) => !!today(S).last && S.npc[id].room === 'ashore';
+// Cabins with the part of the number that's on the receipt, empty, and not gone through yet, today or any other day, or left for good.
+export const cabins = G => onReceipt(G).filter(n => !G.S.cabins[n].searched && G.S.used['ransack' + n] === undefined && !(G.S.cabins[n].party || []).some(id => leftFor(G.S, id))).map(cabinId).filter(r => offer(G, r, 'ransack') && empty(G, r, 12));
 // The pass key, from the locker, while the stewards are off.
 const passkey = (G, why) => has(G.S, 'passkey') || !roomy(G.S) || !empty(G, 'linen3') ? null : at(G, 'linen3', 'passkey', { why });
 // Each photograph: a step if the room's clear and you could be there and done before anyone comes, or when that will be.
@@ -342,18 +344,18 @@ function shots(G) {
 }
 function goal(G) {
   const S = G.S, g = S.goal, h = hour(S), day = h >= 7 && h < 22.5;
-  if (goalDone(S) || birdieGone(S)) return null;
+  if (goalDone(S) || tooLate(S)) return null;
   if (g.id === 'log') return shots(G).find(s => !s.later) || null;
-  const known = fits(G);
+  const known = fits(G).filter(id => !leftFor(S, id)), soon = today(S).last && `${g.id === 'letter' ? 'Birdie goes ashore this morning, any time from half past eight.' : 'Whoever has the ring takes it ashore this morning, any time from half past eight.'}`;
   if (g.id === 'letter') {
-    const soon = today(S).last && 'Birdie goes ashore this morning, any time from half past eight.', sure = 'When you’re sure, talk to them and press “I think this is for you.”';
+    const sure = 'When you’re sure, talk to them and press “I think this is for you.”';
     return !day ? null : known.some(id => up(G, id) && CHAT.includes(S.npc[id].room)) ? civvies(G) || { tab: 'people', do: 'Somebody you know about fits the letter. In the Notebook, check People against Why.', why: soon ? `${soon} ${sure}` : `${sure} A wrong guess makes them suspicious.` } : meet(G, soon || 'One of them is Birdie. The letter gives you a home town, a job and something they love.');
   }
-  const key = passkey(G, 'It opens every cabin, and one of them has the ring in it.'); if (key) return key;
-  if (known.length && has(S, 'passkey')) return { tab: 'people', do: 'Somebody in your Notebook fits what your grandmother remembered. When their cabin’s empty, go there and press “Search the cabin”.', why: known.some(id => S.npc[id].know.cabin) ? 'The ring stays in the cabin, except on formal night, when it’s worn to dinner.' : today(S).last ? 'You don’t know which cabin yet. Most people are in theirs until breakfast, and ashore by half past ten.' : 'You don’t know which cabin yet. Everybody goes back to theirs at about half past five, to change.' };
-  const some = day ? meet(G, 'One of them has the ring. You know a home town, a subject and a digit of the cabin.') : null; if (some || !day || !has(S, 'passkey')) return some;
+  const key = passkey(G, `It opens every cabin, and one of them has the ring in it. ${soon || ''}`.trim()); if (key) return key;
+  if (known.length && has(S, 'passkey')) return { tab: 'people', do: 'Somebody in your Notebook fits what your grandmother remembered. When their cabin’s empty, go there and press “Search the cabin”.', why: known.some(id => S.npc[id].know.cabin) ? soon ? `${soon} Try while they’re at breakfast.` : 'The ring stays in the cabin, except on formal night, when it’s worn to dinner.' : soon ? `${soon} You don’t know which cabin yet. Most people are in theirs until breakfast.` : 'You don’t know which cabin yet. Everybody goes back to theirs at about half past five, to change.' };
+  const some = day ? meet(G, soon || 'One of them has the ring. You know a home town, a subject and a digit of the cabin.') : null; if (some || !day || !has(S, 'passkey')) return some;
   // Nobody left to ask just now. If a cabin that fits the receipt is standing empty, that's worth a look.
-  return cabins(G).length ? { tab: 'why', do: 'Search a cabin that fits the receipt, while it’s empty. In the Notebook, Why has the part of the number you can read.', why: 'Most people are out of theirs until about half past five, and again at dinner.' } : null;
+  return cabins(G).length ? { tab: 'why', do: 'Search a cabin that fits the receipt, while it’s empty. In the Notebook, Why has the part of the number you can read.', why: soon || 'Most people are out of theirs until about half past five, and again at dinner.' } : null;
 }
 
 // ---------- somebody else's name ----------
@@ -371,7 +373,7 @@ function papers(G) {
 // Where you stand: what you still lack, or that you lack nothing.
 function standing(G) {
   const S = G.S, g = S.goal, D = dayOf(S), off = S.days.findIndex((d, i) => i > D && (d.last || g.id !== 'passage' && d.port)) + 1;
-  const todo = goalDone(S) || birdieGone(S) ? '' : { letter: 'You’ve still to give Birdie the letter. ', ring: 'You’ve still to find the ring. ', log: 'You’ve still to get all three photographs. ' }[g.id];
+  const todo = goalDone(S) || tooLate(S) ? '' : { letter: 'You’ve still to give Birdie the letter. ', ring: 'You’ve still to find the ring. ', log: 'You’ve still to get all three photographs. ' }[g.id];
   const w = aimed(G), shows = w && SHOW.includes(w.id) && w.have; if (w && !shows) return `${todo}${aiming(G, w)}`;
   if (!pastBosun(G)) return `${todo}You’ve no way past the bosun yet: a card or a friend.`;
   const out = paxOut(S) || S.me.out; if ((shows ? gate(G, { manned: true, out, kind: w.id }).p : bestGate(G)) < .6) return `${todo}What you have may not get you past the bosun.`;

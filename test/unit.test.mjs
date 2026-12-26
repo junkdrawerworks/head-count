@@ -432,7 +432,8 @@ test('the page at the end fits how it ended, and one of anything is one', () => 
   const G0 = fresh({ voyage: 'cruise' }), end4 = last(G0) + 700, port = G0.S.days.findIndex(d => d.port && !d.last), call = port * 1440 + 700, sea = 1000 + 1440 * (port === 1 ? 2 : 1), P = G0.S.days[port].port, line = G => endingText(G).at(-1);
   const it = (G, re) => { const p = G.P[G.S.goal.who]; assert.match(line(G), new RegExp(re.source.replace('NAME', p.n).replace('N°', p.cabin).replace('HE', p.p === 'she' ? 'She' : 'He'))); };
   it(at('letter', 'card', end4, { port: HOME_PORT }), /^The letter’s still in your pocket\. Birdie was NAME, cabin N°\. HE went ashore this morning without it\.$/); it(at('letter', 'porter', last(G0) + 480, { port: HOME_PORT }), /\. HE’ll walk down that gangway without it\.$/); it(at('letter', 'early', call, { port: P }), /\. HE sailed on without it\.$/); it(at('letter', 'again', end4), /\. HE went ashore this morning without it\.$/); it(at('letter', 'paid', sea), /Birdie was NAME, cabin N°\. You’ve a ticket now, so there’s still time\.$/); it(at('letter', 'caught', sea), /^The letter’s still in your pocket\. Birdie was NAME, cabin N°\.$/);
-  let G = at('ring', 'card', end4, { port: HOME_PORT }); it(G, /^You didn’t get the ring\. NAME had it, cabin N°\.$/); G.S.goal.found = 1; it(G, /^You didn’t get the ring\. You’d worked out who had it, though: NAME, cabin N°\.$/);
+  let G = at('ring', 'card', end4, { port: HOME_PORT }); it(G, /^You didn’t get the ring\. NAME had it, cabin N°\. HE went ashore with it this morning\.$/); G.S.goal.found = 1; it(G, /^You didn’t get the ring\. You’d worked out who had it, though: NAME, cabin N°\. HE went ashore with it this morning\.$/);
+  it(at('ring', 'porter', last(G0) + 480, { port: HOME_PORT }), /cabin N°\. HE’ll take it ashore with (her|him)\.$/); it(at('ring', 'early', call, { port: P }), /\. HE sailed on with it\.$/); it(at('ring', 'again', end4), /\. HE went ashore with it this morning\.$/); it(at('ring', 'paid', sea), /NAME had it, cabin N°\. You’ve a ticket now, so there’s still time\.$/); it(at('ring', 'caught', sea), /^You didn’t get the ring\. NAME had it, cabin N°\.$/);
   G = at('log', 'card', end4, { port: HOME_PORT }); assert.equal(line(G), 'You’ve got none of the three pages. Without them it’s only a story you tell.'); G.S.goal.shots.capt = 1; assert.equal(line(G), 'You’ve got one of the three pages. Without the others it’s only a story you tell.'); G.S.goal.shots.bridge = 1; assert.equal(line(G), 'You’ve got two of the three pages. Without the third it’s only a story you tell.');
   G = at('passage', 'paid', sea); let h = endSheet(G); assert.match(h, /AT SEA<br>DAY/); assert.match(h, /Paid for, and staying aboard</); assert.match(shareText(G), /paid my fare on day \d/); G = at('passage', 'paid', call); assert.ok(endSheet(G).includes(P.toUpperCase())); assert.ok(shareText(G).includes(`at ${P}.`)); assert.match(endSheet(at('passage', 'paid', end4)), /free to go/);
   assert.match(endSheet(at('passage', 'caught', sea)), /AT SEA<br>/); for (const s of ['1</b>person met', '1</b>friend made', '1</b>story told', '1</b>meal you', '1</b>close call<']) assert.ok(h.includes(s), s); assert.match(shareText(G), /1 person met, 1 story told/);
@@ -506,8 +507,9 @@ test('the line under the needs says what you came to do, where and by when', () 
   for (const voyage of Object.keys(VOYAGES)) for (const goal of Object.keys(GOALS)) {
     const G = newGame({ seed: 4, voyage, goal }), S = G.S, end = S.days.length, seen = [], at = t => { S.t = t; const l = goalLine(G); seen.push(l); return l; };
     const sea = 1000, port = S.days.findIndex(d => d.port) * 1440 + 700, last = (end - 1) * 1440;
-    if (goal === 'passage') assert.equal(at(sea), `Get off at ${HOME_PORT} on day ${end}, by 16:00`); else { assert.match(at(sea), new RegExp(`${{ letter: 'Birdie', ring: 'ring', log: 'pages unseen \\(0/3\\)' }[goal]}.*, then get off`)); if (goal === 'letter') assert.equal(at(last + 480), 'Give Birdie the letter before they go ashore'); else assert.match(at(last + 600), new RegExp(`${{ ring: 'ring', log: 'pages unseen' }[goal]}.*by 16:00`)); }
+    if (goal === 'passage') assert.equal(at(sea), `Get off at ${HOME_PORT} on day ${end}, by 16:00`); else { assert.match(at(sea), new RegExp(`${{ letter: 'Birdie', ring: 'ring', log: 'pages unseen \\(0/3\\)' }[goal]}.*, then get off`)); if (goal === 'log') assert.match(at(last + 600), /pages unseen.*by 16:00/); else assert.equal(at(last + 480), { letter: 'Give Birdie the letter before they go ashore', ring: 'Get the ring back before it goes ashore' }[goal]); }
     if (goal === 'letter') { const b = S.npc[S.goal.who], was = b.room; b.room = 'ashore'; assert.equal(at(last + 600), 'Birdie’s gone ashore. Get off by 16:00'); assert.match(notebook(G, 'why'), /class="gone">Give them the letter\. They’ve gone ashore, so it’s too late</); b.room = was; assert.match(notebook(G, 'why'), new RegExp(`>Give them the letter before they go ashore\\. On day ${end} that’s any time from 8:30<`)); }
+    if (goal === 'ring') { const b = S.npc[S.goal.who], was = b.room; b.room = 'ashore'; assert.equal(at(last + 600), 'The ring’s gone ashore. Get off by 16:00'); assert.match(notebook(G, 'why'), /class="gone">Work out who has the ring<\/li><li class="gone">Search their cabin\. They’ve gone ashore with the ring, so it’s too late</); b.room = was; assert.match(notebook(G, 'why'), new RegExp(`>Search their cabin while they’re out\\. [^<]*On day ${end} the ring goes ashore with them, any time from 8:30<`)); }
     if (goal === 'log') { S.goal.shots.control = 1; assert.match(at(sea), /\(1\/3\)/); }
     if (goal !== 'passage') { S.goal.done = true; const has = { letter: 'Birdie has it', ring: 'You have the ring', log: 'You have the pages' }[goal]; assert.equal(at(port), `${has}. Get off here, or by day ${end}`); assert.equal(at(sea), `${has}. Now get off, at any port`); assert.equal(at(last + 300), `${has}. Get off today, by 16:00`); }
     else assert.equal(at(last + 300), 'Get off today. She sails at 16:00');
@@ -626,12 +628,19 @@ test('the box never knows more than you do', () => {
   assert.match(advice(G), new RegExp(`Lobby.*Say you’re ${S.noshow.n}, from ${S.noshow.home}`)); S.flags.wire = 1; G.hint = null; assert.ok(!advice(G).includes(S.noshow.n)); S.flags.wire = 0; S.flags.joined = 1; G.hint = null; assert.ok(!advice(G).includes(S.noshow.n));
 });
 
-test('the box doesn’t look for Birdie once they’ve gone ashore for good, or send you back to a cabin that hasn’t got the ring', () => {
+test('the box doesn’t look for Birdie or the ring once they’ve gone ashore for good, or send you back to a cabin that hasn’t got the ring', () => {
   // On the last morning, from before the first of them leaves until after the last of them has.
   let gone = 0; for (let seed = 1; seed <= 30; seed++) {
     const G = fresh({ seed, goal: 'letter' }), S = G.S, b = S.goal.who, looks = /One of them is Birdie|Birdie goes ashore|fits the letter/; S.t = last(G) - 600; skip(G, last(G) + 500); let before = 0;
     for (; S.t < last(G) + 660; skip(G, S.t + 20)) { put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); G.hint = null; const says = advice(G), ashore = S.npc[b].room === 'ashore'; if (ashore) { gone++; assert.doesNotMatch(says, looks, `seed ${seed} at ${S.t % 1440 / 60}`); } else if (looks.test(says)) before++; }
     assert.ok(before, `seed ${seed}: the box never looked for them that morning`);
+  }
+  assert.ok(gone > 60, `${gone}`);
+  // The ring's the same: with a key and somebody who fits, with nobody who does, and with nothing at all. It says how long you've got, and it doesn't send you to the cabin of somebody who's left.
+  gone = 0; for (let seed = 1; seed <= 12; seed++) for (const have of [2, 1, 0]) {
+    const G = fresh({ seed, goal: 'ring' }), S = G.S, w = S.npc[S.goal.who], soon = /Whoever has the ring takes it ashore this morning, any time from half past eight\./; S.t = last(G) - 600; skip(G, last(G) + 425); if (have) { S.flags.passkey = 1; S.me.bag = [{ k: 'passkey', n: 'Pass key' }]; } if (have > 1) Object.assign(w.know, { home: 1, t0: 1 }); let before = 0;
+    for (; S.t < last(G) + 660; skip(G, S.t + 15)) { put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, out: 'casual' }); G.hint = null; const s = guide(G), says = `${s.do} ${s.why}`; for (const r of cabins(G)) assert.ok((S.cabins[ROOMS[r].num].party || []).every(id => S.npc[id].room !== 'ashore'), `${r}, and they’ve left`); if (w.room === 'ashore') { gone++; assert.doesNotMatch(says, /ring|receipt|grandmother/, `seed ${seed} at ${S.t % 1440 / 60}`); } else if (soon.test(says)) before++; else assert.doesNotMatch(says, /has the ring|receipt|grandmother/, says); }
+    assert.ok(before, `seed ${seed}, ${have}: the box never said how long you’d got`);
   }
   assert.ok(gone > 60, `${gone}`);
   // Every wrong cabin the receipt fits, gone through on day 2, isn't worth going through again on day 3. Nor is whoever lives there worth asking about.
@@ -641,20 +650,22 @@ test('the box doesn’t look for Birdie once they’ve gone ashore for good, or 
     skip(G, 2 * 1440 + 700); for (const r of c) assert.ok(!cabins(G).includes(r), `${r} again, the day after`); assert.ok(!S.goal.done);
     // The right one's box, empty on formal night, is another matter.
     const f = S.days.findIndex(d => d.formal); skip(G, f * 1440 + 1170); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); ACTS.ransack.done(G); assert.ok(G.out.some(e => /It’ll be back in the cabin after midnight\.$/.test(e.text))); assert.ok(!S.goal.done && S.goal.found); assert.ok(fits(G).includes(w.id), 'the right cabin was ruled out'); assert.match(notebook(G, 'people'), new RegExp(`Could have the ring</h3>[^]*The ring’s box is in ${w.cabin}\\. Look again after midnight<`));
-    skip(G, last(G) + 20); assert.match(notebook(G, 'people'), new RegExp(`The ring’s box is in ${w.cabin}\\. The ring should be back in it<`)); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); assert.ok(actsHere(G).some(a => a.id === 'ransack')); ACTS.ransack.done(G); assert.ok(S.goal.done, 'it wasn’t back after midnight');
+    skip(G, last(G) + 20); assert.match(notebook(G, 'people'), new RegExp(`The ring’s box is in ${w.cabin}\\. The ring should be back in it until they go ashore<`)); for (const id in S.npc) if (S.npc[id].room === 'c' + w.cabin) S.npc[id].room = 'dining'; put(G, 'c' + w.cabin); assert.ok(actsHere(G).some(a => a.id === 'ransack')); ACTS.ransack.done(G); assert.ok(S.goal.done, 'it wasn’t back after midnight');
   }
   assert.ok(searched > 6, `${searched}`);
 });
 
-test('the letter has to be handed over before Birdie goes ashore for good, and you’re told the evening before, that morning and once it’s too late', () => {
-  const lines = [/^Everyone packs tonight\. Whoever Birdie is, they go ashore from half past eight tomorrow\.$/, /^Whoever Birdie is, they’ve gone ashore\. Get off yourself: she sails at 16:00\.$/];
-  for (const voyage of Object.keys(VOYAGES)) for (let seed = 1; seed <= 6; seed++) for (const [goal, done] of [['letter', false], ['letter', true], ['ring', false], ['log', false], ['passage', false]]) {
-    if (seed > 2 && (goal !== 'letter' || done)) continue; const G = newGame({ seed, voyage, goal }), S = G.S, at = [[], []], ids = Object.keys(G.P).filter(id => !G.P[id].crew); let gone = null; S.goal.done = done; S.t = last(G) - 700;
+test('the letter has to be handed over, and the ring got back, before whoever it is goes ashore for good, and you’re told the evening before, that morning and once it’s too late', () => {
+  const LINES = { letter: [/^Everyone packs tonight\. Whoever Birdie is, they go ashore from half past eight tomorrow\.$/, /^Whoever Birdie is, they’ve gone ashore\. Get off yourself: she sails at 16:00\.$/], ring: [/^Everyone packs tonight\. Whoever has the ring goes ashore from half past eight tomorrow\.$/, /^Whoever has the ring, they’ve gone ashore with it\. Get off yourself: she sails at 16:00\.$/] }, lines = Object.values(LINES).flat();
+  const STRIP = { letter: ['Birdie’s gone ashore. Get off by 16:00', 'Give Birdie the letter before they go ashore'], ring: ['The ring’s gone ashore. Get off by 16:00', 'Get the ring back before it goes ashore'] };
+  for (const voyage of Object.keys(VOYAGES)) for (let seed = 1; seed <= 6; seed++) for (const [goal, done] of [['letter', false], ['letter', true], ['ring', false], ['ring', true], ['log', false], ['passage', false]]) {
+    if (seed > 2 && (!LINES[goal] || done)) continue; const G = newGame({ seed, voyage, goal }), S = G.S, at = lines.map(() => []), ids = Object.keys(G.P).filter(id => !G.P[id].crew); let gone = null; S.goal.done = done; S.t = last(G) - 700;
     while (S.t < last(G) + 780) {
       Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: true, room: 'bag', d: 1, wp: [] }); S.count = 0; tick(G, 1); G.scene = null; S.audit = false; for (const e of G.out.splice(0)) lines.forEach((l, i) => { if (l.test(e.text)) at[i].push([S.t, e.tone]); });
-      const strip = goalLine(G); assert.ok(strip.length <= 46, strip); if (goal === 'letter' && !done && S.t >= last(G) + 240) { const g = S.npc[S.goal.who].room === 'ashore'; if (g) gone ??= S.t; assert.equal(strip, g ? 'Birdie’s gone ashore. Get off by 16:00' : 'Give Birdie the letter before they go ashore'); }
+      const strip = goalLine(G); assert.ok(strip.length <= 46, strip); if (STRIP[goal] && !done && S.t >= last(G) + 240) { const g = S.npc[S.goal.who].room === 'ashore'; if (g) gone ??= S.t; assert.equal(strip, STRIP[goal][g ? 0 : 1]); }
     }
-    if (goal !== 'letter' || done) { assert.deepEqual(at, [[], []], `${goal}, ${done}`); continue; }
+    if (!LINES[goal] || done) { assert.deepEqual(at.flat(), [], `${goal}, ${done}`); continue; }
+    const other = at.filter((_, i) => !LINES[goal].includes(lines[i])).flat(); assert.deepEqual(other, [], 'it was told about the other one'); at.splice(0, at.length, ...at.filter((_, i) => LINES[goal].includes(lines[i])));
     // Once each, on time, in a voice that stops you waiting; and nobody is off before half past eight or aboard after eleven.
     assert.deepEqual(at.map(a => a.length), [1, 1], `${voyage} ${seed}`); assert.ok(Math.abs(at[0][0][0] - (last(G) - 360)) <= 1.1); assert.ok(Math.abs(at[1][0][0] - gone) <= 1.1); assert.deepEqual(at.map(a => a[0][1]), ['warn', 'bad']); assert.ok(gone > last(G) + 510 && gone < last(G) + 660, `gone at ${gone % 1440 / 60}`);
     for (const id of ids) assert.ok(S.npc[id].room === 'ashore', id); for (const l of lines) assert.ok(!l.source.includes(G.P[S.goal.who].n.split(' ')[0]));
@@ -662,7 +673,26 @@ test('the letter has to be handed over before Birdie goes ashore for good, and y
   // That morning the box says it too, whichever step it's on.
   for (const known of [0, 1]) { const G = fresh({ goal: 'letter' }), S = G.S, w = S.npc[S.goal.who]; skip(G, last(G) + 500); if (known) Object.assign(w.know, { home: 1, job: 1 }); Object.assign(w, { room: 'lido', d: ROOMS.lido.d, x: ROOMS.lido.cx, what: 'eat', pose: 'sit' }); put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90 }); const s = guide(G); assert.equal(s.tab, known ? 'people' : undefined); assert.match(s.why, /^Birdie goes ashore this morning, any time from half past eight\./); if (known) assert.match(s.why, /“I think this is for you\.”$/); }
   // And so does the bed you're in, the last night.
-  const G = fresh({ goal: 'letter' }); skip(G, last(G) - 100); put(G, 'bag'); Object.assign(G.S.me, { hidden: true, food: 80, rest: 20 }); start(G, 'sleep'); assert.match(herePanel(G, {}), /Birdie goes ashore tomorrow, any time from 8:30\./);
+  for (const goal of ['letter', 'ring']) { const G = fresh({ goal }); skip(G, last(G) - 100); put(G, 'bag'); Object.assign(G.S.me, { hidden: true, food: 80, rest: 20 }); start(G, 'sleep'); assert.match(herePanel(G, {}), goal === 'letter' ? /Birdie goes ashore tomorrow, any time from 8:30\./ : /Whoever has the ring goes ashore tomorrow, any time from 8:30\./); }
+});
+
+test('the ring’s in the cabin until its owner sets off for the gangway on the last morning, and not after', () => {
+  const hears = G => G.out.filter(e => e.type === 'say').map(e => e.text).join(' '), alone = (G, r) => { for (const id in G.S.npc) if (G.S.npc[id].room === r) G.S.npc[id].room = 'dining'; put(G, r); G.out.length = 0; }; let left = 0;
+  for (const voyage of Object.keys(VOYAGES)) for (let seed = 1; seed <= 8; seed++) {
+    const G0 = newGame({ seed, voyage, goal: 'ring' }), w = G0.P[G0.S.goal.who], room = 'c' + w.cabin, look = (G, f) => { const B = restore(JSON.parse(JSON.stringify(G.S))); alone(B, room); f?.(B); ACTS.ransack.done(B); return [!!B.S.goal.done, hears(B), B]; };
+    // Ashore for the day at a port of call, they've left it behind.
+    const port = G0.S.days.findIndex(d => d.port && !d.last); if (port > 0) { skip(G0, port * 1440 + 700); assert.ok(look(G0)[0], 'gone at a port of call'); G0.S.npc[w.id].room = 'ashore'; assert.ok(look(G0)[0], 'gone at a port of call'); }
+    skip(G0, last(G0) + 500); const n = G0.S.npc[w.id]; assert.ok(look(G0)[0], 'gone before half past eight');
+    while (n.plan[0].room !== 'ashore') { assert.ok(look(G0)[0], 'gone before they were'); skip(G0, G0.S.t + 5); }
+    // On the way down with it, they can still be asked for it, and the cabin says where they are.
+    if (n.room !== 'ashore') { left++; const [got, says] = look(G0); assert.ok(!got, 'they left it behind'); assert.match(says, new RegExp(`${w.n} is on the way to the gangway, and so is the ring\\.$`)); }
+    skip(G0, G0.S.t + 30); assert.equal(n.room, 'ashore'); const [got, says, B] = look(G0); assert.ok(!got, 'they left it behind'); assert.match(says, new RegExp(`${w.n} has gone ashore, and so has the ring\\.$`)); assert.ok(B.S.goal.found && !/No ring\./.test(says)); assert.match(goalSteps(B)[0].t, /Work out who/); assert.ok(goalSteps(B)[0].done && goalSteps(B)[1].gone);
+    // The button in a cabin they've all left says so before you've spent the time, whoever's it was.
+    skip(G0, last(G0) + 670); for (const r of CABINS) { put(G0, r.id); const a = actsHere(G0).find(a => a.id === 'ransack'); if (a) assert.equal(/^They’ve packed and gone ashore\. So has the ring, if it was here$/.test(a.sub), !!G0.S.cabins[r.num].party?.length, a.sub); }
+  }
+  assert.ok(left > 5, `${left}`);
+  // Nobody who isn't after a ring is told about one.
+  const G = fresh(); skip(G, last(G) + 670); put(G, CABINS.find(r => G.S.cabins[r.num].party?.length).id); assert.doesNotMatch(actsHere(G).find(a => a.id === 'ransack').sub, /ring/);
 });
 
 test('doing what you came for is the first thing you’re told, before what it cost you, and you can see you’ve done it', () => {
