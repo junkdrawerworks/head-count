@@ -9,7 +9,7 @@ import { ROOMS, CABINS, cabinId, inThe } from './ship.js';
 import { stewardOf } from './plan.js';
 import { OUTFITS, hour, dayOf, today, level, docked, stopBusy, startReport, inBook, formal, evidence, end, say, emit, darkRoom, awake, odd, mark, nameOf, lower, lookFor } from './world.js';
 import { gossipTip, give, full, learn, meal } from './acts.js';
-import { goalDone } from './goals.js';
+import { goalDone, tooLate } from './goals.js';
 import { reason, KEYS } from './noticed.js';
 
 export const oddsWord = p => p >= .9 ? 'Very likely' : p >= .7 ? 'Good odds' : p >= .5 ? 'Better than even' : p >= .32 ? 'Risky' : p >= .14 ? 'Long shot' : 'Desperate';
@@ -260,7 +260,9 @@ function menu(G, id, c, text, { good, hint = '', heart, ran } = {}) {
   // more than two of those go behind one button, so nothing you've earned is ever left out. is names it there.
   const favours = [], comforts = [], gift = (to, o) => to.push(full(S) ? { ...o, s: 'Your bag’s full', off: 1 } : o);
   if (!crewMe || p.crew) {
-    if (S.goal.id === 'ring' && !S.goal.done && S.goal.who === id && n.warm >= 40) favours.push({ t: '“You bought a ring from my grandmother.”', p: clamp(.12 + n.warm / 220), f: () => { const pp = clamp(.12 + n.warm / 220); if (chance(S, pp)) { S.goal.done = true; S.goal.found = 1; emit(G, 'goal', {}); return { who: id, text: 'A long look. Then they turn it round on their finger, twice, and it comes off.\n“I remember her,” they say. “I’ve remembered her more often than I’d like.”', opts: [{ t: 'Take it', f: () => leave(G, id, c) }] }; } n.sus = 100; n.warm = 0; startReport(G, id, 'ring'); return { who: id, text: '“I’m sure I don’t know what you mean,” they say, and they put that hand in their pocket. “Which cabin did you say you were in?”', opts: [{ t: 'Oh no', f() {} }] }; } });
+    // Anybody who likes you well enough can be asked, and the button's the same whoever it is, so being offered it tells you nothing.
+    // Once you've found the box, or it's gone ashore, there's nobody else to ask.
+    if (S.goal.id === 'ring' && !S.goal.done && guest(p) && n.warm >= 40 && !n.wrong && !tooLate(S) && (!S.goal.found || S.goal.who === id)) favours.push({ t: '“You bought a ring from my grandmother.”', s: 'If it wasn’t them, they’ll like you less', p: clamp(.12 + n.warm / 220), f: () => { const pp = clamp(.12 + n.warm / 220); if (S.goal.who !== id) { n.wrong = 1; warm(n, -12); return again('“I’ve never bought a ring in my life,” they say. They look at their own hands, and then at you.\nNot the one, then.', 2); } if (chance(S, pp)) { S.goal.done = true; S.goal.found = 1; emit(G, 'goal', {}); return { who: id, text: 'A long look. Then they turn it round on their finger, twice, and it comes off.\n“I remember her,” they say. “I’ve remembered her more often than I’d like.”', opts: [{ t: 'Take it', f: () => leave(G, id, c) }] }; } n.sus = 100; n.warm = 0; startReport(G, id, 'ring'); return { who: id, text: '“I’m sure I don’t know what you mean,” they say, and they put that hand in their pocket. “Which cabin did you say you were in?”', opts: [{ t: 'Oh no', f() {} }] }; } });
     if (!n.ally && would(G, id, 'truth')) { const pp = truthOdds(p); favours.push({ t: 'Tell them the truth', s: 'If they take it well, they’ll cover for you from now on', p: pp, f: () => {
       if (chance(S, pp)) { n.ally = 1; n.warm = 100; calm(n); emit(G, 'ally', { id }); if (id === 'santos') S.flags.job = 1; return { who: id, text: (TRUE[p.n] || pick(S, YES)) + (id === 'santos' ? today(S).last ? ' “Ask me about the job.”' : ' “Find me on the last day and ask about the job.”' : ''), opts: [{ t: 'Thank them', s: 'They’ll cover for you from now on', f: () => leave(G, id, c) }] }; }
       n.sus = 100; n.warm = 10; startReport(G, id, 'truth'); return { who: id, text: pick(S, NO), opts: [{ t: 'Oh no', f() {} }] };

@@ -27,7 +27,7 @@ function pickOpt(G, R, style) {
   if (style === 'random') return opts[Math.floor(R() * opts.length)];
   if (G.scene.opts.some(o => o.t === 'Not yet')) { const o = opts.filter(o => o.t !== 'Not yet').sort((a, b) => best(b) - best(a))[0]; if (o && (best(o) >= .5 || hour(G.S) > 13.5)) return o; G.notyet = hour(G.S) < 11.7 ? 11.75 : hour(G.S) + .5; return opts.find(o => o.t === 'Not yet'); }
   G.turns = (G.turns || 0) + 1; if (G.turns > 14 && !tense) { const b = opts.find(o => o.bye); if (b) return b; }
-  if (tense || opts.some(o => o.p)) { const s = opts.filter(o => !/truth|ring from my/.test(o.t) || (o.p ?? 1) > .8).sort((a, b) => best(b) - best(a)); return s[0]; }
+  if (tense || opts.some(o => o.p && !/ring from my/.test(o.t))) { const s = opts.filter(o => !/truth|ring from my/.test(o.t) || (o.p ?? 1) > .8).sort((a, b) => best(b) - best(a)); return s[0]; }
   const f = re => opts.find(o => re.test(o.t));
   const S = G.S;
   if (S.flags.noshow) { const h = opts.find(o => NAME.test(o.s || '')); if (h) return h; }

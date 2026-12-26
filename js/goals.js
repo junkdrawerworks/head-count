@@ -84,12 +84,13 @@ export const GOT = { ring: ['You’ve got the ring', 'Now get off the ship with 
 // Who it turned out to be, for the page about why you're here, and for the end.
 export const whose = G => { const p = G.P[G.S.goal.who]; return `${p.n}, cabin ${p.cabin}`; };
 // Who you've ruled out, for the page of people: a heading and, if there's something to say, a line under the name. It goes only
-// by where somebody's told you they're from, a letter handed back, or a cabin you've been through. Matching the other two clues is up to you.
+// by where somebody's told you they're from, somebody you've asked outright, or a cabin you've been through. Matching the other
+// two clues is up to you.
 export const GROUPS = { letter: { could: 'Could be Birdie', ask: 'Don’t know where they’re from yet', not: 'Not Birdie', crew: 'Crew and children' }, ring: { could: 'Could have the ring', ask: 'Don’t know where they’re from yet', not: 'Haven’t got the ring', crew: 'Crew and children' } };
 export function groupOf(G, id) {
   const S = G.S, g = S.goal, p = G.P[id], n = S.npc[id], k = n.know, home = G.P[g.who].home, there = g.id === 'ring' && k.cabin && S.cabins[p.cabin];
   if (p.crew || p.kid) return ['crew'];
-  if (n.wrong) return ['not', 'Not Birdie. You’ve asked'];
+  if (n.wrong) return ['not', `Not ${g.id === 'letter' ? 'Birdie' : 'the one'}. You’ve asked`];
   if (there && there.searched) return ['not', `No ring in ${p.cabin}`];
   if (there && there.box) return ['could', `The ring’s box is in ${p.cabin}. ${Math.floor(there.box / 1440) === Math.floor(S.t / 1440) ? 'Look again after midnight' : ringLeft(S) ? 'They’ve gone ashore with the ring' : 'The ring should be back in it until they go ashore'}`];
   return !k.home ? ['ask'] : p.home !== home ? ['not', `Not from ${home}`] : ['could', `From ${home}, like ${g.id === 'letter' ? 'the photograph' : 'the one you’re after'}. Check the other two clues`];

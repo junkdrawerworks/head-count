@@ -1162,11 +1162,12 @@ test('stopped at the gangway, the last page names the way past that you had and 
 
 test('a friend never offers you less for liking you more: every favour you’ve earned can be asked for, all day, tidy or not', () => {
   let most = 0, folded = 0;
-  for (const goal of ['ring', 'passage']) for (const who of ['pal', 'winston', 'joon']) {
+  for (const goal of ['ring', 'passage']) for (const who of ['owner', 'pal', 'winston', 'joon']) {
+    if (who === 'owner' && goal !== 'ring') continue;
     const G0 = fresh({ goal, voyage: 'cruise' }); skip(G0, 1440 + 480); const kept = JSON.stringify(G0.S);
     for (let h = 8; h <= 22; h += .5) for (const neat of [95, 40]) for (const [warm, ally] of [[20, 0], [36, 0], [42, 0], [50, 0], [60, 0], [72, 0], [100, 1]]) {
-      const G = restore(JSON.parse(kept)), S = G.S, id = who === 'pal' ? goal === 'ring' ? S.goal.who : pal(G) : who; S.t = 1440 + h * 60; S.me.neat = neat; S.me.bag = []; beside(G, id, { warm, ally });
-      const pax = who === 'pal', want = { ring: pax && goal === 'ring' && warm >= 40, truth: !ally && warm >= 66, card: pax && ally, passkey: who === 'joon' && ally, plate: pax && warm >= 34 && MEALS.some(([, a, b]) => h >= a && h < b), table: pax && warm >= 40 && h > 9 && h < 19, shower: pax && warm >= 46 && neat < 72, sofa: pax && warm >= 58 && h > 15, spare: who === 'winston' && warm >= 40 };
+      const G = restore(JSON.parse(kept)), S = G.S, id = who === 'owner' ? S.goal.who : who === 'pal' ? pal(G) : who; S.t = 1440 + h * 60; S.me.neat = neat; S.me.bag = []; beside(G, id, { warm, ally });
+      const pax = ['owner', 'pal'].includes(who), want = { ring: pax && goal === 'ring' && warm >= 40, truth: !ally && warm >= 66, card: pax && ally, passkey: who === 'joon' && ally, plate: pax && warm >= 34 && MEALS.some(([, a, b]) => h >= a && h < b), table: pax && warm >= 40 && h > 9 && h < 19, shower: pax && warm >= 46 && neat < 72, sofa: pax && warm >= 58 && h > 15, spare: who === 'winston' && warm >= 40 };
       const c = talk(G, id), was = JSON.stringify(S), can = asks(c).map(o => o.t), at = `${who} at ${h}, ${warm}${ally ? ', on your side' : ''}, neat ${neat}`;
       for (const [k, re] of Object.entries(FAVOURS)) assert.equal(can.some(t => re.test(t)), !!want[k], `${k}: ${at}`);
       // What gets you off the ship, or what you came for, is on the first page and ahead of the comforts. More than two of those are behind one button.
@@ -1178,6 +1179,27 @@ test('a friend never offers you less for liking you more: every favour you’ve 
     }
   }
   assert.ok(most === 4 && folded > 50, `${most}, ${folded}`);
+});
+
+test('anybody who likes you well enough can be asked about the ring, and being offered the line tells you nothing', () => {
+  const RING = /^“You bought a ring from my grandmother\.”$/, heads = html => html.split('<h3>').find(h => h.startsWith('Haven’t got the ring'))?.split('<div class="known">') ?? []; let right = 0, wrong = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const G0 = fresh({ seed, goal: 'ring', voyage: 'cruise' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S), w = G0.S.goal.who, says = {};
+    for (const id of Object.keys(G0.P)) for (const warm of [39, 40, 58, 80]) {
+      const G = restore(JSON.parse(kept)), S = G.S, p = G.P[id], n = beside(G, id, { warm, met: 1 }); n.know.name = 1; const o = talk(G, id).opts.find(o => RING.test(o.t));
+      assert.equal(!!o, !p.crew && !p.kid && warm >= 40, `${p.n} at ${warm}`); if (!o) continue;
+      // The same button, word for word and odds for odds, whoever it is.
+      assert.deepEqual([o.s, o.p, !!o.off], says[warm] ||= [o.s, o.p, false], p.n); assert.match(o.s, /like you less/); if (id === w) continue;
+      G.out.length = 0; const c = o.f(); wrong++; assert.match(c.text, /^“I’ve never bought a ring in my life,”[^]*\nNot the one, then\.$/); assert.equal(n.warm, warm - 12); assert.ok(!n.mode && !n.sus && !S.goal.done && !G.out.some(e => ['count', 'report', 'goal'].includes(e.type)));
+      assert.ok(heads(notebook(G, 'people')).some(r => r.includes(`<strong>${p.n}<`) && r.includes('Not the one. You’ve asked')), p.n); assert.ok(!c.opts.some(o => RING.test(o.t))); n.warm = 90; beside(G, id); assert.ok(!talk(G, id).opts.some(o => RING.test(o.t)), 'asked twice');
+    }
+    // Whoever has it does as they always did: gives it back, or goes for the purser.
+    for (let i = 1; i <= 8; i++) { const G = restore(JSON.parse(kept)), S = G.S, n = beside(G, w, { warm: 60, met: 1 }); S.r = i * 7919; talk(G, w).opts.find(o => RING.test(o.t)).f(); right += !!S.goal.done; assert.equal(!S.goal.done, n.mode === 'report'); assert.equal(n.wrong, undefined); }
+    // Once you've found the box, or it's gone ashore, there's nobody else to ask.
+    for (const f of [S => { S.goal.found = 1; }, S => { S.t = last(G0) + 700; S.npc[w].room = 'ashore'; }]) { const G = restore(JSON.parse(kept)), id = pal(G); f(G.S); beside(G, id, { warm: 80, met: 1 }); assert.ok(!talk(G, id).opts.some(o => RING.test(o.t))); }
+    { const G = restore(JSON.parse(kept)); G.S.goal.found = 1; beside(G, w, { warm: 80, met: 1 }); assert.ok(talk(G, w).opts.some(o => RING.test(o.t))); }
+  }
+  assert.ok(right > 10 && right < 86 && wrong > 200, `${right}, ${wrong}`); const G = fresh({ goal: 'letter', voyage: 'cruise' }); skip(G, 1440 + 700); beside(G, pal(G), { warm: 80, met: 1 }); assert.ok(!talk(G, pal(G)).opts.some(o => RING.test(o.t)));
 });
 
 test('hearing about somebody isn’t meeting them: they still introduce themselves, and it’s only then that you’ve met', () => {
