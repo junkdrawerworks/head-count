@@ -7,7 +7,7 @@ import { PARTIES, CREW, NOSHOWS, PORTS, HOME_PORT, LOST } from './cast.js';
 import { DAY, HORN, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
 import { challenge, foundScene, caughtScene, collapseScene, telegramScene } from './talk.js';
 import { ACTS, SHOW, callFor, itsTime } from './acts.js';
-import { setGoal, goalDone, tooLate } from './goals.js';
+import { GOALS, setGoal, goalDone, tooLate } from './goals.js';
 import { reason, was, next } from './noticed.js';
 
 export const VOYAGES = {
@@ -104,6 +104,14 @@ export function newGame({ seed = 1, voyage = 'cruise', goal = 'passage' } = {}) 
   planDay(G, 0, 960);
   for (const id in S.npc) settle(G, id);
   return G;
+}
+// A ship you can send somebody, for a link: how long, why you're aboard, and the number everything else is dealt from. Nothing about you,
+// and nothing you'd have to find out. README.md has it under Links, which people keep, so they have to go on working: the 1 is how
+// newGame deals. If a number would ever deal other people, or put them in other cabins, that's 2, and 1 goes on dealing these.
+export const shipCode = S => `1-${S.voyage}-${S.goal.id}-${S.seed.toString(36)}`;
+export function readShip(code) {
+  const [, voyage, goal, n] = /^1-([a-z]+)-([a-z]+)-([0-9a-z]{1,6})$/.exec(code) || [], seed = parseInt(n, 36);
+  return Object.hasOwn(VOYAGES, voyage) && Object.hasOwn(GOALS, goal) && seed < 2 ** 31 ? { seed, voyage, goal } : null;
 }
 // What goes in the save: S, and who was in the middle of asking you something. What you could say back is code, so the
 // question itself can't be kept.

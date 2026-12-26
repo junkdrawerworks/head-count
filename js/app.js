@@ -1,6 +1,6 @@
 // Keeps time, listens to fingers and keys, saves, and puts ui.js on the page.
 import { ROOMS, floorY } from './ship.js';
-import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, level, tag as called, awake, docked, today } from './world.js';
+import { newGame, readShip, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, level, tag as called, awake, docked, today } from './world.js';
 import { won, GOT } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop, wakeCall, itsTime } from './acts.js';
@@ -47,15 +47,20 @@ function save({ claim, quiet } = {}) {
 function elsewhere() { away = true; waiting = 0; show('away', awaySheet(voyage(), G.S), true); }
 addEventListener('storage', e => {
   if (e.key !== SAVE && e.key !== null) return;
-  if (view === 'title') { if (!sheet.open) { $('title').innerHTML = titleHTML(voyage()); five(); } } else if (!G.S.over && !away && load(SAVE)?.tab !== TAB) elsewhere();
+  if (view === 'title') { if (!sheet.open) { front(); five(); } } else if (!G.S.over && !away && load(SAVE)?.tab !== TAB) elsewhere();
 });
 
 // ---------- the front page ----------
+// A voyage somebody's sent you, in the link you opened. It's on offer until you take it or choose your own, reloads and all, and it's only
+// ever for the one voyage. A link that can't be read is the ordinary front page.
+let sent = readShip(new URLSearchParams(location.search).get('ship'));
+function unsent() { if (!sent) return; sent = null; try { const u = new URL(location.href); u.searchParams.delete('ship'); history.replaceState(null, '', u); } catch { /* then it's on offer again next time */ } }
+const front = () => { $('title').innerHTML = titleHTML(voyage(), sent); };
 const five = () => { const s = $('title').querySelector('.strip'); if (s) s.style.transform = 'translateY(-50%)'; return s; };
 function home() {
   shut(); save({ quiet: true });
   view = 'title'; $('app').dataset.view = 'title'; toEnd = 0; V.leave = null; V.busy = false; away = false; $('app').classList.remove('asking', 'leaving', 'chased'); $('banner').hidden = $('label').hidden = true; $('feed').innerHTML = '';
-  $('title').innerHTML = titleHTML(voyage());
+  front();
   // The ship goes about its evening behind the title. Getting there takes a slow phone a while, so the title comes up first,
   // on an evening sky, and frame() sails her there a bit at a time.
   G = newGame({ seed: 5, voyage: 'cruise', goal: 'passage' }); canvas.classList.add('wait');
@@ -81,8 +86,8 @@ function begin(S) {
 function sure(b, ask) { const now = performance.now(); if (b.dataset.sure) return now - b.dataset.sure > 350; b.dataset.sure = now; b.textContent = ask; return false; }
 function fresh(b) {
   const old = voyage(); if (old) { $('over').textContent = overLine(old); if (!sure(b, 'Press again to slip aboard')) return; }
-  const f = new FormData($('setup')); prefs.face = +f.get('face'); prefs.voyage = f.get('voyage'); prefs.goal = f.get('goal'); keep();
-  const N = newGame({ seed: seed || Math.floor(Math.random() * 2 ** 31), voyage: prefs.voyage, goal: prefs.goal }); N.S.me.face = prefs.face;
+  const f = new FormData($('setup')); prefs.face = +f.get('face'); if (!sent) { prefs.voyage = f.get('voyage'); prefs.goal = f.get('goal'); } keep();
+  const N = newGame(sent || { seed: seed || Math.floor(Math.random() * 2 ** 31), voyage: prefs.voyage, goal: prefs.goal }); unsent(); N.S.me.face = prefs.face;
   if (!prefs.seen.tour && !Object.keys(prefs.found).length) { N.S.tour = []; N.S.waits = 1; } prefs.seen.tour = 1; keep();      // the first voyage has a tour, and only the first, and its clock waits for you
   begin(N); banner('Day 1', `${START_PORT}. She sails at half past four`); play('hide');
   if (!G.few && Object.values(prefs.found).reduce((n, k) => n + k, 0) >= 3) once('hints', 'You know the ship by now. If you’d rather work things out yourself, you can have fewer hints: it’s in the menu.');
@@ -291,7 +296,7 @@ const step = next => { if (G.S.over) { G.scene = null; } else G.scene = next || 
 // again. A press that was meant for the one, and comes a moment late, doesn't do the other.
 const justEnded = () => ran && !(waiting > 0) || ended && performance.now() - ended < 500;
 const DO = {
-  new: () => show('setup', setupSheet(prefs, voyage())), start: fresh, home: () => home(),
+  new: () => show('setup', setupSheet(prefs, voyage(), sent)), start: fresh, own: () => { prefs.face = +new FormData($('setup')).get('face'); unsent(); front(); five(); DO.new(); }, home: () => home(),
   continue: () => { const S = voyage(); if (!S) { home(); return; } begin(restore(S)); if (G.scene || S.over || S.waits) return; paused = back = true; refresh(true); if (keys) panel.querySelector('.big').focus(); },
   resume: () => { paused = false; refresh(true); },
   how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found, lastPost(), prefs.done)); }, close: () => sheet.close(),
@@ -327,7 +332,7 @@ const DO = {
     if (now - leaving.t < 350) return; leaving = null; drop(G, +i); happened(); refresh(true);
   },
   rest: () => { const o = hid()[0][0]; if (o) panel.scrollBy({ top: o.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8, behavior: still.matches ? 'auto' : 'smooth' }); }, stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, call: () => { const a = G.S.me.asleep; if (!a) return; if (a.call) delete a.call; else a.call = wakeCall(G) || undefined; play('tap'); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
-  share: async () => { const t = (open === 'end' ? post : lastPost()).share, out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; const box = out.firstChild; box.style.height = `${box.scrollHeight + 4}px`; box.select(); } out.scrollIntoView({ block: 'nearest' }); },
+  share: async () => { const t = (open === 'end' ? post : lastPost()).share, out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like. The link in it is to this same ship.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; const box = out.firstChild; box.style.height = `${box.scrollHeight + 4}px`; box.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };
 // A first voyage's clock starts with the first thing you tap, or the first key: not with opening the menu to leave, and not
 // with the second half of a double tap on “Slip aboard”. That press does whatever it always does, but for Pause and Space, as the

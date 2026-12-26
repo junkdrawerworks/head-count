@@ -2,7 +2,7 @@
 import { ROOMS, ROOM_LIST, CABINS, DECK_NAMES, zoneAt, the, inThe } from './ship.js';
 import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
-import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, at5, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace, lookingUntil } from './world.js';
+import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, at5, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace, lookingUntil, shipCode } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, tipTimes, tipsKept, endingText, won, gaveAway, lesson } from './goals.js';
 import { actsHere, full, BAG, MEALS, wakeTime, wakeCall, horn, shut, serving, whatsOn, EVENT, SHOW } from './acts.js';
 import { hint, there, tour, aimed } from './guide.js';
@@ -252,17 +252,23 @@ export function auditSheet(G, first) {
 }
 
 export const overLine = old => `You have a voyage on day ${dayNo(old)}. Slipping aboard again ends it.`;
-// This tab has fallen behind: the voyage went on, or ended, in another one.
+// This tab has fallen behind: the voyage went on, or ended, in another one. The same ship begun again from a link is a new voyage, so if
+// it's well behind this one it's that.
 export function awaySheet(old, mine) {
-  const same = old && old.seed === mine.seed && old.goal.id === mine.goal.id, [head, line, go] = !old ? ['This voyage is over', 'It ended in another tab. If there was a postcard, it’s in Postcards.', '']
+  const same = old && shipCode(old) === shipCode(mine) && old.t > mine.t - 60, [head, line, go] = !old ? ['This voyage is over', 'It ended in another tab. If there was a postcard, it’s in Postcards.', '']
     : same ? ['This voyage is open in another tab', `It’s at ${dayAndTime(old).toLowerCase()} there, so it’s stopped here.`, 'Carry on here'] : ['There’s a new voyage in another tab', `Only one is kept, so this one has ended. The new one is at ${dayAndTime(old).toLowerCase()}.`, 'Carry on with the new one'];
   return `${sheetHead(head)}<div class="body"><p>${line}</p></div><footer${go ? ' class="two"' : ''}><button type="button" class="big${go ? ' alt' : ''}" data-do="home">${go ? 'Leave it' : 'Front page'}</button>${go ? `<button type="button" class="big" data-do="continue">${go}</button>` : ''}</footer>`;
 }
 // The lengths you've finished a reason on, in the order they're offered. p.done has a tick for each: { letter: { cruise: 1 } }.
 const lengths = (done, k) => Object.keys(VOYAGES).filter(v => done?.[k]?.[v]).map(v => VOYAGES[v].n);
-export function setupSheet(p, old) {
+// sent is a voyage somebody's sent you, in a link: how long and why are settled, and the face is yours to choose.
+const SENT = 'Somebody sent you this voyage. The same people are in the same cabins.';
+export function setupSheet(p, old, sent) {
   const radio = (name, v, on, inner, label) => `<label><input type="radio" name="${name}" value="${v}" ${on ? 'checked' : ''} ${label ? `aria-label="${label}"` : ''}><span>${inner}</span></label>`;
-  return `${sheetHead('Before you go aboard')}<form class="body" id="setup"><h3 id="q-face">Which one is you?</h3><div class="pick faces" role="radiogroup" aria-labelledby="q-face">${YOU.map((_, i) => radio('face', i, p.face === i, `<img alt="" src="${portrait(myLook({ face: i, out: 'casual' }), GROUND[i], 150)}">`, YOU[i].n)).join('')}</div><h3 id="q-trip">How long a trip?</h3><div class="pick three" role="radiogroup" aria-labelledby="q-trip">${Object.entries(VOYAGES).map(([k, v]) => radio('voyage', k, p.voyage === k, `${v.n}<small>${v.d}</small>`)).join('')}</div><h3 id="q-why">Why are you aboard?</h3><div class="pick" role="radiogroup" aria-labelledby="q-why">${Object.entries(GOALS).map(([k, g]) => radio('goal', k, p.goal === k, `${g.n}<small>${g.d}</small><small class="how">${g.how}</small>${lengths(p.done, k).length ? `<b class="did">Done: ${lengths(p.done, k).join(', ')}</b>` : ''}`)).join('')}</div></form><footer><p class="over" id="over" role="status">${old ? overLine(old) : ''}</p><button type="button" class="big" data-do="start">Slip aboard</button></footer>`;
+  const trip = ([k, v]) => `${v.n}<small>${v.d}</small>`, why = ([k, g]) => `${g.n}<small>${g.d}</small><small class="how">${g.how}</small>${lengths(p.done, k).length ? `<b class="did">Done: ${lengths(p.done, k).join(', ')}</b>` : ''}`;
+  const choose = () => `<h3 id="q-trip">How long a trip?</h3><div class="pick three" role="radiogroup" aria-labelledby="q-trip">${Object.entries(VOYAGES).map(e => radio('voyage', e[0], p.voyage === e[0], trip(e))).join('')}</div><h3 id="q-why">Why are you aboard?</h3><div class="pick" role="radiogroup" aria-labelledby="q-why">${Object.entries(GOALS).map(e => radio('goal', e[0], p.goal === e[0], why(e))).join('')}</div>`;
+  const given = () => `<h3>The voyage</h3><div class="pick"><span>${trip([sent.voyage, VOYAGES[sent.voyage]])}</span><span>${why([sent.goal, GOALS[sent.goal]])}</span></div><button type="button" class="own" data-do="own">Choose my own voyage instead</button>`;
+  return `${sheetHead('Before you go aboard')}<form class="body" id="setup">${sent ? `<p class="lesson">${SENT}</p>` : ''}<h3 id="q-face">Which one is you?</h3><div class="pick faces" role="radiogroup" aria-labelledby="q-face">${YOU.map((_, i) => radio('face', i, p.face === i, `<img alt="" src="${portrait(myLook({ face: i, out: 'casual' }), GROUND[i], 150)}">`, YOU[i].n)).join('')}</div>${sent ? given() : choose()}</form><footer><p class="over" id="over" role="status">${old ? overLine(old) : ''}</p><button type="button" class="big" data-do="start">Slip aboard</button></footer>`;
 }
 
 // last is the page about your last voyage. It's shut until you open it, so that the postcards are on the screen too.
@@ -300,13 +306,14 @@ export function shareText(G) {
   const how = { card: 'walked off under another name', family: 'walked off on a friend’s arm', borrowed: 'walked off on somebody else’s card', porter: 'carried the bags off and kept walking', trunk: 'left as luggage', lunch: 'walked off while the bosun was at lunch', bluff: 'talked my way off with nothing at all', job: 'got taken on as crew', paid: 'got caught, and a friend paid my fare', early: 'got off early', again: 'am still aboard', caught: 'got caught' }[o.kind];
   // Whether you did it, but never who it was: somebody else has still to find out.
   const g = S.goal, did = { letter: `Letter ${g.done ? '' : 'not '}delivered. `, ring: `Ring ${g.done ? '' : 'not '}recovered. `, log: `Pages: ${Object.values(g.shots || {}).filter(Boolean).length} of 3. ` }[g.id] || '';
-  return `Head Count, ${v}: I ${how}${o.kind === 'again' ? '' : o.kind === 'caught' || port === 'At sea' ? ` on day ${dayNo(S)}` : ` at ${port}`}. ${did}${plural(S.stats.met, 'person', 'people')} met, ${plural(S.stats.stories, 'story', 'stories')} told, and the purser was ${Math.round(S.count)}% sure.\nhttps://head-count.junkdrawer.works/`;
+  return `Head Count, ${v}: I ${how}${o.kind === 'again' ? '' : o.kind === 'caught' || port === 'At sea' ? ` on day ${dayNo(S)}` : ` at ${port}`}. ${did}${plural(S.stats.met, 'person', 'people')} met, ${plural(S.stats.stories, 'story', 'stories')} told, and the purser was ${Math.round(S.count)}% sure.\nThe same ship, if you’d like a go: https://head-count.junkdrawer.works/?ship=${shipCode(S)}`;
 }
 // The switch for the yellow box, and what it comes to.
 export const hintsLabel = few => `Hints: ${few ? 'only when it’s urgent' : 'all'}`;
 export const hintsLine = (few, tour) => few ? `The yellow box only speaks up for danger, when Food or Sleep is running out, and on the last day.${tour ? ' That’s from when the tour’s over.' : ''}` : 'The yellow box always says what to do next.';
 export const menuSheet = (sound, inGame, kept, few, tour) => `${sheetHead('Head Count')}<div class="body"><div class="menu"><button type="button" class="big alt" data-do="sound" aria-pressed="${sound}">Sound is ${sound ? 'on' : 'off'}</button><button type="button" class="big alt" data-do="hints" aria-describedby="hints-are">${hintsLabel(few)}</button><p class="quiet" id="hints-are" role="status">${hintsLine(few, tour)}</p><button type="button" class="big alt" data-do="how">How it works</button><button type="button" class="big alt" data-do="album">Postcards</button>${inGame ? `<button type="button" class="big alt" data-do="home">${kept ? 'Leave it for now' : 'Leave it, and lose the voyage'}</button><button type="button" class="big alt" data-do="giveup">Give yourself up</button>` : ''}</div><p class="foot quiet" style="text-shadow:none;margin-top:16px"><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> · <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></div>`;
 
-export function titleHTML(save) {
-  return `<div class="name"><h1>Head Count</h1><div class="tally" aria-hidden="true">${tally(0)}</div><p>You’re a stowaway. The manifest says 54 people are aboard the Second Wind, and you make 55. Eat, sleep, look as if you belong, and get off at the last port.</p></div><div><div class="gates">${save ? `<button type="button" class="big" data-do="continue">Carry on: ${dayAndTime(save).toLowerCase()}</button><button type="button" class="big alt" data-do="new">New voyage</button>` : '<button type="button" class="big" data-do="new">Slip aboard</button>'}<div class="row"><button type="button" class="big alt" data-do="how">How it works</button><button type="button" class="big alt" data-do="album">Postcards</button></div></div><p class="foot"><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> · <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></div>`;
+export function titleHTML(save, sent) {
+  const note = sent ? `<p class="sent">${SENT}</p>` : '';      // over the button it's about
+  return `<div class="name"><h1>Head Count</h1><div class="tally" aria-hidden="true">${tally(0)}</div><p>You’re a stowaway. The manifest says 54 people are aboard the Second Wind, and you make 55. Eat, sleep, look as if you belong, and get off at the last port.</p></div><div><div class="gates">${save ? `<button type="button" class="big" data-do="continue">Carry on: ${dayAndTime(save).toLowerCase()}</button>${note}<button type="button" class="big alt" data-do="new">${sent ? 'The voyage you were sent' : 'New voyage'}</button>` : `${note}<button type="button" class="big" data-do="new">Slip aboard</button>`}<div class="row"><button type="button" class="big alt" data-do="how">How it works</button><button type="button" class="big alt" data-do="album">Postcards</button></div></div><p class="foot"><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> · <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></div>`;
 }

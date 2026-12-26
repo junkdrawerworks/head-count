@@ -12,8 +12,8 @@ import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
 import { deal } from '../js/rng.js';
-import { again, wake, nameOf, tag, stopBusy, keepsake, nailed, awake, clock, docked, LEVELS } from '../js/world.js';
-import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet, backPanel, menuSheet, aimLine } from '../js/ui.js';
+import { shipCode, readShip, again, wake, nameOf, tag, stopBusy, keepsake, nailed, awake, clock, docked, LEVELS } from '../js/world.js';
+import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, awaySheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet, backPanel, menuSheet, aimLine } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -899,6 +899,22 @@ test('Mr. Santos says when to come and ask him about the job', () => {
   for (const [t, says] of [[1440 + 700, /“Find me on the last day and ask about the job\.”$/], [2 * 1440 + 420, /“Ask me about the job\.”$/]]) {
     const G = fresh(), S = G.S; skip(G, t); put(G, 'library'); Object.assign(S.npc.santos, { room: 'library', d: S.me.d, x: S.me.x + 20, wp: [], mode: null, sus: 0, warm: 100, told: 'vague', what: 'sit', pose: 'sit' }); S.id = { n: 'x', cabin: 301 }; const c = talk(G, 'santos').opts.find(o => o.t === 'Tell them the truth').f(); assert.equal(S.flags.job, 1); assert.match(c.text, says);
   }
+});
+
+test('a link to a voyage deals the same ship, says nothing about you or who anybody is, and one that can’t be read is no link', () => {
+  const link = G => shareText(G).match(/https:\/\/head-count\.junkdrawer\.works\/\?ship=(\S+)$/)?.[1];
+  for (const seed of [0, 1, 35, 36, 123456789, 2 ** 31 - 1]) for (const voyage of Object.keys(VOYAGES)) for (const goal of Object.keys(GOALS)) {
+    const G = newGame({ seed, voyage, goal }), was = JSON.stringify(G.S), code = shipCode(G.S); assert.deepEqual(readShip(code), { seed, voyage, goal }); assert.equal(JSON.stringify(newGame(readShip(code)).S), was);
+    assert.match(code, /^1-(weekend|cruise|long)-(passage|letter|ring|log)-[0-9a-z]{1,6}$/); assert.equal(encodeURIComponent(code), code); if (seed === 36 && voyage === 'weekend') { Object.assign(G.S.me, { face: 4, out: 'cook' }); G.S.count = 71; G.S.stats.met = 9; G.S.goal.done = true; skip(G, 1440 + 700); end(G, 'caught'); assert.equal(link(G), code, 'it isn’t the last thing in the result, or it says something about you'); }
+  }
+  for (const bad of [null, undefined, '', '1', '1-cruise-letter', '1-cruise-letter-', '0-cruise-letter-5', '2-cruise-letter-5', '1-cruise-letter-5-5', '1-cruise-letter-zik0zk', '1-cruise-letter-zzzzzz', '1-cruise-letter-1000000', '1-cruise-letter--5', '1-cruise-letter-5.', ' 1-cruise-letter-5', '1-voyage-letter-5', '1-cruise-birdie-5', '1-constructor-letter-5', '1-cruise-constructor-5', '1-CRUISE-letter-5', '1-cruise-letter-5\n']) assert.equal(readShip(bad), null, JSON.stringify(bad));
+  // The same ship begun again in another tab is a new voyage, and not this one gone on.
+  { const mine = newGame({ seed: 7 }).S, old = newGame({ seed: 7 }).S; mine.t = 2000; old.t = 2030; assert.match(awaySheet(old, mine), /open in another tab/); old.t = 990; assert.match(awaySheet(old, mine), /There’s a new voyage/); old.t = 2030; old.voyage = 'long'; assert.match(awaySheet(old, mine), /There’s a new voyage/); }
+  // Links people have been sent go on dealing these. If this fails, somebody's friend has other people aboard: see Links in README.md.
+  const deals = code => { const { S, P } = newGame(readShip(code)); return [S.parties.map(p => `${P[p.ids[0]].n} ${p.cabin}`).join(', '), `${S.noshow.n} ${S.noshow.cabin}, leak ${S.leak}`, S.goal.who ? P[S.goal.who].n : '', S.days.map(d => d.port || 'sea').join(', ')]; };
+  assert.deepEqual(deals('1-weekend-letter-0'), ['Ursula Voss 207, Arnold Bixby 305, Alun Griffiths 203, Walt Hobbs 204, Ada Novak 301, Rosa Castellanos 205, Kenji Mori 308, Imogen Hart 314, Nathaniel Crane 310, Colonel Hugh Faversham 311, Yusuf Demir 401, Harriet Bell 313, Magda Szabo 202, Theo Blum 312, Per Lindqvist 303, Winifred Abernathy 201, Gerald Stroud 302, Frank Delgado 309, Vivian Moreau 304', 'Robin Ellery 206, leak 402', 'Gerald Stroud', 'sea, Balmoor, Port Amity']);
+  assert.deepEqual(deals('1-cruise-letter-k3f9x'), ['Nathaniel Crane 202, Colonel Hugh Faversham 301, Kenji Mori 313, Per Lindqvist 302, Sister Maeve Doyle 314, Lou Petrakis 305, Theo Blum 203, Emeka Okafor 207, Magda Szabo 401, Otis Grady 312, Ada Novak 309, Imogen Hart 310, Vivian Moreau 308, Walt Hobbs 204, Rosa Castellanos 307, Gerald Stroud 304, Dev Rao 205, Alun Griffiths 201, Dolores Pike 402', 'Alex Tibbett 206, leak 303', 'Ada Novak', 'sea, sea, St. Odile, sea, Port Amity']);
+  assert.deepEqual(deals('1-long-ring-zik0zj'), ['Imogen Hart 203, Emeka Okafor 314, Frank Delgado 312, Dev Rao 204, Alun Griffiths 310, Rosa Castellanos 206, Gerald Stroud 304, Ursula Voss 207, Dolores Pike 305, Ada Novak 201, Winifred Abernathy 308, Harriet Bell 313, Theo Blum 205, Walt Hobbs 301, Yusuf Demir 309, Otis Grady 303, Vivian Moreau 202, Per Lindqvist 302, Buck Tanner 311', 'Jo Vandermeer 401, leak 402', 'Felix Hart', 'sea, sea, Balmoor, sea, Port Merrit, sea, Cape Thorn, Port Amity']);
 });
 
 test('however it ends, the page says whether you did what you came for and who it was, and the result you copy doesn’t say who', () => {

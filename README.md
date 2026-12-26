@@ -23,6 +23,7 @@
 - **Friends help.** Find out what someone likes and talk about it. They'll bring you a plate, lend you a shower or a sofa, and if you tell them the truth, some of them will lie for you. On days at sea you can join in the bingo, the quiz or the dancing, which is worth a name or two.
 - **The purser is counting.** Every missing sandwich goes in his ledger, and the counter in the corner rolls from 54 towards 55. When he's sure, there's a full muster and a search.
 - **Four reasons to be aboard,** three lengths of voyage, and twelve ways it can end. You get a postcard for each, with a picture of the ship where you left her, in the light of that hour, and Postcards keeps the whole page about your last voyage until the next one ends. A stamp on each reason says which lengths you've finished it on. Every voyage deals a different set of passengers into different cabins.
+- **Copy the result** at the end, or later from Postcards, and the link in it is to the same ship. Whoever opens it gets the same people in the same cabins, with the same reason and length, and picks their own face. It doesn't say who anybody turned out to be. If they have a voyage of their own, it's asked about before it's replaced.
 - On a computer: Space pauses, 1 to 3 set the speed, or answer when somebody's asking, the arrow keys look around, + and - go closer and further away, G lists the rooms, T takes you where the yellow box says, N opens the notebook, W waits an hour, U waits until whatever's next and F finds you.
 - No account and no server. Your voyage and postcards stay in your browser, and if you leave in the middle of a question, they're still asking when you come back. Put the phone away and the ship is paused when you come back. With the game open in two tabs, the one you opened last has the voyage. It works offline and installs to a phone's home screen.
 
@@ -41,6 +42,17 @@ node tools/stamp.mjs          # after changing a file: updates the fingerprint i
 ```
 
 To put it online with GitHub Pages: **Settings → Pages → Build and deployment → Deploy from a branch**, then pick `main` and `/ (root)`.
+
+### Links
+
+`https://head-count.junkdrawer.works/?ship=1-cruise-letter-k3f9x` deals a particular ship, in four parts:
+
+- `1`: how ships are dealt.
+- `weekend`, `cruise` or `long`: the length.
+- `passage`, `letter`, `ring` or `log`: the reason.
+- the number everything else is dealt from, below 2147483648, in base 36 (0 to 9, then a to z).
+
+There's nothing in it about whoever sent it. A link that isn't like that opens the ordinary front page. People keep links, so these have to go on working: `npm test` has a few with the ships they deal. If a change to `newGame`, or to the lists it deals from in `js/cast.js`, would put other people aboard for the same number, call the new way `2` and go on dealing `1` as it is.
 
 ### Files
 
