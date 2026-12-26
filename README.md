@@ -22,7 +22,7 @@
 - **What you wear matters.** Passengers look through a uniform. The people who really wear one look twice.
 - **Friends help.** Find out what someone likes and talk about it. They'll bring you a plate, lend you a shower or a sofa, and if you tell them the truth, some of them will lie for you. On days at sea you can join in the bingo, the quiz or the dancing, which is worth a name or two.
 - **The purser is counting.** Every missing sandwich goes in his ledger, and the counter in the corner rolls from 54 towards 55. When he's sure, there's a full muster and a search.
-- **Four reasons to be aboard,** three lengths of voyage, and twelve ways it can end. You get a postcard for each. Every voyage deals a different set of passengers into different cabins.
+- **Four reasons to be aboard,** three lengths of voyage, and twelve ways it can end. You get a postcard for each, with a picture of the ship where you left her, in the light of that hour. Every voyage deals a different set of passengers into different cabins.
 - On a computer: Space pauses, 1 to 3 set the speed, or answer when somebody's asking, the arrow keys look around, + and - go closer and further away, G lists the rooms, T takes you where the yellow box says, N opens the notebook, W waits an hour, U waits until whatever's next and F finds you.
 - No account and no server. Your voyage and postcards stay in your browser, and if you leave in the middle of a question, they're still asking when you come back. Put the phone away and the ship is paused when you come back. With the game open in two tabs, the one you opened last has the voyage. It works offline and installs to a phone's home screen.
 
@@ -52,7 +52,7 @@ To put it online with GitHub Pages: **Settings → Pages → Build and deploymen
 - `js/acts.js`: everything you can do in a room. `js/talk.js`: everything you can say.
 - `js/goals.js`: why you're aboard, what's left of it to do, and the endings.
 - `js/guide.js`: the yellow box: the one thing worth doing next, where, and with which button. It asks each button whether it will be there, so a new act or a changed timetable needs no change here, and it only goes by what you've found out.
-- `js/draw.js`, `js/rooms.js`, `js/figure.js`: the ship, what's in the rooms, and the people, all drawn in code.
+- `js/draw.js`, `js/rooms.js`, `js/figure.js`: the ship, what's in the rooms, and the people, all drawn in code. The postcard at the end is the same drawing, taken once.
 - `js/sound.js`: the sea, the engine, the horn and the rest, also made in code.
 - `js/ui.js`: the words and buttons on the page. `js/app.js`: time, fingers, keys and saving.
 - `js/edge-guard.js`: keeps a drag near the side of a phone's screen from counting as Back.

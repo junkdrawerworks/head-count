@@ -6,10 +6,10 @@ import { START_PORT } from './cast.js';
 import { start, change, drop, wakeCall, itsTime } from './acts.js';
 import { hint, there, onTour, stopped, nextUp, untilLabel } from './guide.js';
 import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
-import { makeView } from './draw.js';
+import { makeView, photo } from './draw.js';
 import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, below, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, hintsLabel, hintsLine, titleHTML } from './ui.js';
+import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, below, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, ending, endSheet, shareText, menuSheet, hintsLabel, hintsLine, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
@@ -130,8 +130,8 @@ function record() {
   if (walksOff(o)) { toEnd = now + WALK; V.leave = { from: now, k: 0, who: o.was === 'family' ? o.who : null }; follow = true; play('horn'); }
 }
 function finish() {
-  toEnd = 0; V.busy = false; const S = G.S, k = S.over.kind;
-  show('end', endSheet(G, first), true); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught' && !V.leave) play('horn');
+  toEnd = 0; V.busy = false; const S = G.S, k = S.over.kind, e = ending(G); try { e.pic = photo(G); } catch { /* it's only the picture */ }
+  show('end', endSheet(G, first, e), true); play(won(S) ? 'goal' : k === 'caught' ? 'bad' : 'good'); if (k !== 'caught' && !V.leave) play('horn');
 }
 
 // For anybody listening to the page: where you've got to, what to do next when that changes, a gauge running low, and the
