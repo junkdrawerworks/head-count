@@ -45,8 +45,8 @@ function grown(G, id, after) {
 }
 // How likely somebody is to take the truth well, once they like you enough to be told it.
 export const truthOdds = p => clamp(p.strict < .25 ? .97 : 1.04 - p.strict * .85);
-// You can know who somebody is without ever having said a word to them. Working beside them counts.
-export const met = n => !!(n.met || n.worked);
+// You can know who somebody is without ever having said a word to them. Working beside them counts, and so does bingo.
+export const met = n => !!(n.met || n.worked || n.joined);
 export const feeling = n => n.ally ? 'Knows the truth, and is on your side' : n.warm >= FRIEND ? 'A friend' : n.warm >= LIKES ? 'Likes you' : n.warm >= 15 ? 'On nodding terms' : met(n) ? 'Barely knows you' : n.know.name ? 'Heard about, not met' : 'Stranger';
 const isCrewNow = S => OUTFITS[S.me.out].k === 'crew';
 

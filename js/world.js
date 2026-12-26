@@ -6,7 +6,7 @@ import { ROOMS, CABINS, cabinId, route, zoneAt, STAIRS, the, inThe } from './shi
 import { PARTIES, CREW, NOSHOWS, PORTS, HOME_PORT, LOST } from './cast.js';
 import { DAY, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
 import { challenge, foundScene, caughtScene, collapseScene, telegramScene } from './talk.js';
-import { ACTS } from './acts.js';
+import { ACTS, SHOW } from './acts.js';
 import { setGoal, goalDone, tooLate } from './goals.js';
 import { reason, was, next } from './noticed.js';
 
@@ -258,7 +258,7 @@ export function enter(G, id) {
 // ---------- who sees you ----------
 const SIGHT = 150;
 export const awake = (S, n) => n.what !== 'doze' && !(n.pose === 'lie' && n.what === 'asleep') && !(n.what === 'asleep' && n.arrived);
-export const darkRoom = (S, room) => (S.dark && S.dark > S.t) || (room === 'theatre' && !today(S).last && hour(S) >= 21 && hour(S) < 22);
+export const darkRoom = (S, room) => (S.dark && S.dark > S.t) || (room === 'theatre' && !today(S).last && hour(S) >= SHOW[0] && hour(S) < SHOW[1]);
 // Whether you and somebody else could see each other: the same room with the lights on, or near enough out in the open.
 function inSight(S, n) {
   const me = S.me;
@@ -337,13 +337,15 @@ export function odd(G, id, k) {
 }
 
 function perceive(G, dt) {
-  const S = G.S, me = S.me, crewy = OUTFITS[me.out].k === 'crew' ? 1 : 0;
+  const S = G.S, me = S.me, crewy = OUTFITS[me.out].k === 'crew' ? 1 : 0, among = ACTS[me.busy?.id]?.among;
   for (const id in S.npc) {
     const n = S.npc[id], p = G.P[id];
     n.sees = sees(G, id);
     // The last room you saw them in yourself, for the Notebook, and when. Not from under a towel, or in your sleep.
     if (n.room && !me.hidden && !me.asleep && inSight(S, n)) { n.where = n.room; n.when = S.t; }
     if (!n.sees) { if (n.sus > 0 && !n.mode) n.sus = Math.max(0, n.sus - dt * .06); continue; }
+    // Whoever you've joined is looking at their own cards. The crew look at you as they always do.
+    if (among && !p.crew && n.room === me.room) { if (!n.mode) n.sus = Math.max(0, n.sus - dt * .5); continue; }
     n.seen[crewy] += dt; n.last = S.t; if (!crewy) n.seenToday = (n.seenToday || 0) + dt;
     // The same face in a different jacket.
     if (n.seen[1 - crewy] > 5 && !n.ally && (n.swap ?? -999) < S.t - 600 && n.seen[crewy] > .6) {

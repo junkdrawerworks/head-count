@@ -98,6 +98,10 @@ function carefulBot(G, R, style) {
     const k = S.npc[g.who].know, p = G.P[g.who]; if ((k.home || k.t0) && !inside(G, 'c' + p.cabin).length && h > 9 && h < 21) { if (can(G, 'c' + p.cabin)) { if (go(G, 'c' + p.cabin)) return; if (doit(G, 'ransack')) return; } }
   }
   if (me.wp.length) return tick(G, .5);
+  // Whatever's on, before anybody in particular.
+  if (style !== 'shy' && doit(G, 'join')) return;
+  const on = style !== 'shy' && today(S).events.find(e => e.room !== me.room && h >= e.h && h < e.h + .8 && S.used['join' + e.n] === undefined);
+  if (on && me.went !== on.n + dayOf(S)) { me.went = on.n + dayOf(S); me.moved = S.t; return goTo(G, on.room); }
   // company
   const who = Object.keys(S.npc).filter(id => canTalk(G, id) && !G.P[id].crew && !G.P[id].kid && S.npc[id].sus < 60 && !(S.npc[id].lastTalk > S.t - 150)).sort((a, b) => S.npc[b].warm - S.npc[a].warm);
   if (who.length && (style !== 'shy' || R() < .1)) { S.npc[who[0]].lastTalk = S.t; G.turns = 0; G.scene = talk(G, who[0]); return; }

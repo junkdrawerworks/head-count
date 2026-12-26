@@ -116,8 +116,8 @@ for (const [width, height] of [[844, 390], [390, 844], [360, 640]]) {
   assert.match(await page.textContent('h2 + .locked'), /^It’s locked\. An officer’s key ring opens it\./); assert.ok(await inView('.locked'), `why the door won’t open is out of sight at ${width} by ${height}`); assert.ok(await page.evaluate(() => document.querySelector('.locked').getBoundingClientRect().bottom < document.querySelector('.step').getBoundingClientRect().top));
 }
 await page.setViewportSize({ width: 390, height: 844 });
-// With nothing to do it's the Wait button, and waiting stops when there's something to do again.
-await scene({ t: 1440 + 690, me: { food: 59, hidden: true }, goal: 'passage', room: 'bag' }); await page.evaluate(() => { headcount.G.S.stats.met = 20; headcount.G.S.id = { n: headcount.G.S.noshow.n, cabin: headcount.G.S.noshow.cabin }; headcount.refresh(true); });
+// With nothing to do, and nothing on, it's the Wait button, and waiting stops when there's something to do again.
+await scene({ t: 1440 + 690, me: { food: 59, hidden: true }, goal: 'passage', room: 'bag' }); await page.evaluate(() => { headcount.G.S.stats.met = 20; for (const d of headcount.G.S.days) d.events = []; headcount.G.S.id = { n: headcount.G.S.noshow.n, cabin: headcount.G.S.noshow.cabin }; headcount.refresh(true); });
 assert.match(await page.textContent('.step'), /Press “Wait an hour”/); assert.ok(await page.isVisible('#wait.next')); await tap('#wait'); await until(async () => await page.textContent('#wait') === 'Wait an hour', 15000, 'never stopped waiting'); assert.ok(await S('S.t') < 1440 + 735, 'waited straight through the start of lunch'); assert.match(await page.textContent('#feed'), /You stop waiting: lunch (is on|starts at 12:00)\./, 'nothing said why');
 
 // A question mark is explained the first time one appears, and never again.

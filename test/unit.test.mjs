@@ -1236,6 +1236,54 @@ test('the Notebook says where you last saw somebody, and only what you saw yours
   G.scene = { opts: [] }; assert.equal(button(), undefined); assert.ok(says()); G.scene = null; delete n.where; delete n.when; assert.equal(says(), undefined); assert.ok(row());
 });
 
+test('whatever’s on for the passengers can be joined while it’s on, and it’s a third as good as talking to somebody', () => {
+  const acts = (G, id) => actsHere(G).filter(a => a.id === id), pax = (G, r) => inside(G, r).filter(id => !G.P[id].crew && !G.P[id].kid), said = G => G.out.filter(e => e.type === 'say').at(-1)?.text, kinds = new Set(), others = ['library', 'obs', 'casino', 'theatre', 'sun', 'gym', 'prom', 'lido', 'pool'];
+  // On an hour, in the one room, with one button that says until when, and in your own clothes. The day's list and the list of rooms agree.
+  for (let seed = 1; seed <= 14; seed++) {
+    const G = newGame({ seed, voyage: ['long', 'cruise'][seed % 2], goal: 'passage' }), S = G.S;
+    for (const [D, day] of S.days.entries()) for (const e of day.events) {
+      kinds.add(e.n); const T = D * 1440 + e.h * 60; if (S.t > T - 2) continue; skip(G, T - 2); put(G, e.room); assert.equal(acts(G, 'join').length, 0, `${e.n}, early`); skip(G, T + 25); put(G, e.room); S.me.out = 'casual';
+      const a = acts(G, 'join')[0], till = clock(T + 60); assert.equal(acts(G, 'join').length, 1, e.n); assert.equal(a.mins, 35); assert.match(a.label, /^(Join|Sit) in/); assert.equal(!!a.off, !pax(G, e.room).some(id => awake(S, S.npc[id])), e.n); assert.match(a.sub, a.off ? /^Nobody’s turned up$/ : /^Learn a name or two\. The passengers here stop wondering about you/);
+      put(G, 'bag'); assert.ok(placesSheet(G).match(new RegExp(`data-arg="${e.room}">[^]*?</button>`))[0].includes(` until ${till}`), e.n); assert.match(notebook(G, 'today'), new RegExp(`<li class=""><time>${clock(T)}</time><span>${e.n.replace(/[:.]/g, '.')}, `));
+      for (const r of others) { put(G, r); if (!day.events.some(o => o.room === r && Math.abs(o.h - S.t % 1440 / 60 + .5) <= .5)) assert.equal(acts(G, 'join').length, 0, `${r} during ${e.n}`); }
+      put(G, e.room); S.me.out = 'steward'; assert.equal(acts(G, 'join').length, 0, 'in uniform'); S.me.out = 'casual';
+      skip(G, T + 61); put(G, e.room); assert.equal(acts(G, 'join').length, 0, `${e.n}, late`); assert.match(notebook(G, 'today'), new RegExp(`<li class="past"><time>${clock(T)}</time><span>${e.n.replace(/[:.]/g, '.')}, `));
+    }
+  }
+  assert.equal(kinds.size, 10);
+  // What you get for it, and what it does to the people there: the passengers stop wondering, the crew don't, and nobody at it brings you up at the end of the day.
+  let both = 0; for (let seed = 1; seed <= 8; seed++) {
+    const G = fresh({ seed, voyage: 'cruise' }), S = G.S, D = S.days.findIndex(d => d.events.length), ids = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid).slice(0, 5), crew = 'winston'; skip(G, D * 1440 + 860); S.days[D].events = [{ n: 'Bingo', room: 'theatre', h: 14.5 }]; S.t = D * 1440 + 880;
+    const seat = G => { for (const id in G.S.npc) Object.assign(G.S.npc[id], ids.includes(id) || id === crew ? { room: 'theatre', d: ROOMS.theatre.d, x: ROOMS.theatre.cx + 10, wp: [], hold: G.S.t + 300, mode: null, sus: 20, seenToday: 0, seen: [0, 0], cool: 0, warm: 0, what: 'event', pose: 'sit', know: {} } : { room: 'galley', d: 1, wp: [], hold: G.S.t + 300, mode: null }); }; seat(G);
+    put(G, 'theatre'); const idle = restore(JSON.parse(JSON.stringify(S))), run = G => { for (let i = 0; i < 35; i++) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 40 }); tick(G, 1); } return G.S.npc; };
+    start(G, 'join'); assert.equal(S.me.busy.label, 'Join in the bingo'); const a = run(G), b = run(idle); assert.equal(S.me.busy, null); assert.equal(a[crew].sus, b[crew].sus, 'the crew looked away'); assert.ok(a[crew].sus > 20);
+    for (const id of ids) { assert.ok(a[id].sus < 20 && a[id].sus < b[id].sus, 'still wondering'); assert.ok(a[id].seenToday < 1 && b[id].seenToday > 30); }
+    const got = ids.filter(id => a[id].know.name); assert.equal(got.length, 2); for (const id of got) { const p = G.P[id]; assert.equal(a[id].warm, 8); assert.equal(p.t.filter((_, i) => a[id].know['t' + i]).length, 1); assert.ok(said(G).includes(`${p.n} likes ${TOPICS[p.t.find((_, i) => a[id].know['t' + i])].toLowerCase()}`), said(G)); assert.ok(notebook(G, 'people').includes(p.n)); assert.equal(feeling(a[id]), 'Barely knows you'); }
+    assert.ok(ids.filter(id => !got.includes(id)).every(id => a[id].warm === 0 && !a[id].know.name)); assert.equal(acts(G, 'join').length, 0, 'twice');
+    // A good conversation with one of them is worth three of those, and they still say hello.
+    const id = got[0], n = beside(G, id, { warm: 0 }); let c = talk(G, id); assert.ok(c.text.includes(G.P[id].hi)); for (let i = 0; i < 3; i++) { const o = c.opts.find(o => o.topic && G.P[id].t.some(t => o.t === `Talk about ${TOPICS[t].toLowerCase()}`)) || c.opts.find(o => /Where’s home|What do you do/.test(o.t)); if (!o) break; c = o.f(); if (/where have they put you/.test(c.text)) c = c.opts.at(-1).f(); } if (n.warm >= 22) both++;
+    // Stop half way and there's nothing in it.
+    { const H = restore(JSON.parse(JSON.stringify(idle.S))); H.S.t = D * 1440 + 880; seat(H); put(H, 'theatre'); start(H, 'join'); tick(H, 20); stopBusy(H); assert.ok(ids.every(id => !H.S.npc[id].know.name && !H.S.npc[id].warm)); assert.equal(acts(H, 'join').length, 1);
+      // Everybody's left before the end, and pressing it once it's over does nothing.
+      start(H, 'join'); tick(H, 34); for (const id of ids) Object.assign(H.S.npc[id], { room: 'galley', d: 1 }); tick(H, 2); assert.match(said(H), /Everybody else had gone by the end\.$/); H.S.used = {}; H.S.t = D * 1440 + 960; start(H, 'join'); assert.equal(H.S.me.busy, null); }
+  }
+  assert.ok(both > 4, `${both}`);
+  // The show: in the dark till ten, whenever you sit down, and nobody sees you.
+  for (const t of [1262, 1290, 1312]) { const G = fresh({ voyage: 'cruise' }), S = G.S; skip(G, 1440 + t); put(G, 'theatre'); const [a] = acts(G, 'watch'); assert.equal(a.label, 'Watch the show'); assert.equal(a.mins, 1320 - t); assert.match(a.sub, /^In the dark until 22:00/); for (const id in S.npc) S.npc[id].sus = 0; start(G, 'watch'); while (S.me.busy) { assert.deepEqual(watchers(G), []); tick(G, 1); } assert.ok(Math.abs(S.t % 1440 - 1320) <= 1); assert.equal(acts(G, 'watch').length, 0); }
+  { const G = fresh({ voyage: 'cruise' }); skip(G, last(G) + 1270 - 1440); assert.ok(G.S.days.at(-1).show === null); put(G, 'library'); assert.equal(acts(G, 'watch').length, 0); }
+});
+
+test('with nothing better to do, the box sends you to whatever’s on, and not when you’d learn nothing by it', () => {
+  let sent = 0; for (let seed = 1; seed <= 10; seed++) {
+    const G = fresh({ seed, voyage: 'cruise' }), S = G.S, D = S.days.findIndex(d => d.events.length), e = S.days[D].events.at(-1), T = D * 1440 + e.h * 60 + 20; skip(G, T); put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: false }); Object.assign(S.flags, { passkey: 1, wire: 1, wired: 1, noshow: 1, nohome: 1 }); S.stats.met = 12; for (const id in S.npc) { S.npc[id].sus = 0; S.npc[id].know = { name: 1, home: 1 }; }
+    G.hint = null; const s = guide(G); if (s.act !== 'join') continue; sent++; assert.match(s.do, /[Pp]ress “(Join|Sit) in/); assert.match(s.why, /You’ll learn a name or two, and something they like\.$/); assert.ok(S.days[D].events.some(e => e.room === s.room));
+    put(G, s.room); G.hint = null; const there = guide(G); if (there.act === 'join') assert.ok(actsHere(G).some(a => a.id === 'join' && !a.off));
+    // Three friends and nobody to look for, or in a uniform, and it leaves you be.
+    put(G, 'library'); const f = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid).slice(0, 3); for (const id of f) S.npc[id].warm = 70; G.hint = null; assert.notEqual(guide(G).act, 'join');
+  }
+  assert.ok(sent > 4, `${sent}`);
+});
+
 test('hearing about somebody isn’t meeting them: they still introduce themselves, and it’s only then that you’ve met', () => {
   const G0 = fresh({ voyage: 'cruise' }); skip(G0, 1440 + 700); const kept = JSON.stringify(G0.S), told = new Set();
   // However you came by the name: gossip, serving their table, going through their cabin, or an afternoon folding sheets beside them.
@@ -1528,7 +1576,7 @@ test('nobody describes home the way somebody else has, till it’s all been said
 });
 
 test('whatever you press, something answers: a line, a sound or somebody talking', () => {
-  const seen = new Set(), did = new Set(), saves = []; for (const [goal, ...at] of [['log', 100, 480, 1040], ['ring', 740, 1170]]) for (const t of at) { const G = fresh({ voyage: 'cruise', goal }); skip(G, 1440 + t); saves.push(JSON.stringify(G.S)); }
+  const seen = new Set(), did = new Set(), saves = []; for (const [goal, ...at] of [['log', 100, 480, 1040, 1275], ['ring', 740, 1170]]) for (const t of at) { const G = fresh({ voyage: 'cruise', goal }); skip(G, 1440 + t); if (t === 740) G.S.days[1].events = [{ n: 'Napkin folding', room: 'lido', h: 12.2 }]; saves.push(JSON.stringify(G.S)); }
   for (const t of [-120, 515]) { const G = fresh({ goal: 'log' }); skip(G, last(G) + t); saves.push(JSON.stringify(G.S)); }
   const answered = G => !!G.scene || !!G.S.over || G.out.some(e => e.type === 'say' || e.type === 'count' && e.text || HEAR[e.type]);
   for (const then of saves) for (const r of ROOM_LIST) for (const out of ['casual', 'steward', 'swim', 'boiler']) for (const alone of [0, 1]) for (const hidden of [false, true]) {

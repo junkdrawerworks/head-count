@@ -1,7 +1,7 @@
 // What you can do where you are. Each act: label, a line about it, how long it takes, when it's offered, what it does.
-import { chance, pick, deal, between } from './rng.js';
+import { chance, pick, deal, between, shuffle } from './rng.js';
 import { ROOMS, CABINS, cabinId, zoneAt } from './ship.js';
-import { LOST, lostThing } from './cast.js';
+import { LOST, lostThing, TOPICS } from './cast.js';
 import { OUTFITS, GRIMY, nailed, hour, dayOf, today, clock, at5, level, docked, inside, watchers, evidence, say, refuse, emit, nameOf, canEnter, enter, end, awake, darkRoom, mark as saw, odd, comesAboard, again, nightsIn } from './world.js';
 import { challenge, deskScene, gangwayScene, onGate, talk } from './talk.js';
 import { SHOTS, TIPS, OFF, PORTER, ringLeft } from './goals.js';
@@ -44,9 +44,25 @@ const dinnerSub = S => { const dressed = S.me.out === 'formal', guest = S.table 
 const BEDS = { boat: [8.5, 1.3, 'Under the canvas in Lifeboat 4'], bag: [8.5, 1.2, 'Behind the trunks, on somebody’s fur coat'], linen3: [8, .4, 'On forty clean towels'], linen2: [8, .4, 'On forty clean towels'], stores: [6.5, .8, 'On a sack of rice'], engine: [6, 2.6, 'Behind the boiler, where it’s warm'], laundry: [7, .3, 'In a cart of warm sheets'] };
 const NAPS = { sun: 7.5, pool: 7, library: 7.5, theatre: 7 };
 
+// What's on for the passengers on a day at sea, by its name on the Today page: what it's called in the list of rooms, the button,
+// how it went, and whether you sit down to it. Each is on for an hour. The show's at nine, and the lights are down until ten.
+export const EVENT = 1, SHOW = [21, 22];
+const JOIN = {
+  Quoits: ['Quoits', 'Join in the quoits', 'One of yours went into the sea.'], 'Napkin folding': ['Napkin folding', 'Join in the napkin folding', 'Yours is meant to be a swan.', 1], 'Deck walk, led by Skip': ['Deck walk', 'Join in the deck walk', 'Six times round, and you’re back where you started.'],
+  'Stretching for the reluctant': ['Stretching', 'Join in the stretching', 'Something clicked. You don’t know what.'], 'Trivia quiz': ['Quiz', 'Join in the quiz', 'You came fourth.', 1], Bingo: ['Bingo', 'Join in the bingo', 'You needed one more number the whole way through.', 1],
+  'Tea dance': ['Dancing', 'Join in the dancing', 'Nobody was hurt.'], 'Watercolours of the sea': ['Painting', 'Join in the painting', 'Yours is mostly blue.', 1], 'Whist drive': ['Whist', 'Join in the whist', 'You lost, politely.', 1], 'Talk: Knots and Why': ['A talk', 'Sit in on the talk', 'You can do one knot now, and you can’t undo it.', 1],
+};
+const onNow = (S, room) => today(S).events.find(e => e.room === room && JOIN[e.n] && hour(S) >= e.h && hour(S) < e.h + EVENT);
+// For the list of rooms.
+export const whatsOn = (S, room) => { const e = onNow(S, room); return e ? `${JOIN[e.n][0]} until ${clock((e.h + EVENT) * 60)}` : ''; };
+// Who's at it. The crew who are in there are working.
+const players = G => inside(G, G.S.me.room).filter(id => !G.P[id].crew && !G.P[id].kid && awake(G.S, G.S.npc[id]) && !G.S.npc[id].mode);
+// How much more somebody likes you for half an hour of it: about a third of what a good conversation does.
+const JOINED = 8;
+
 // arg is what the act is about: an item's place in the bag, a cabin number, an outfit. done also gets when you started,
 // because breakfast is still breakfast if they clear it away while you're sitting there. adds means it goes in your bag, so
-// it's no good if that's full.
+// it's no good if that's full. among means that the passengers in the room are taken up with it too, and stop wondering about you.
 // Getting the Staff Captain's keys out of his locker before he comes out of the sauna: on your own, and with somebody else there.
 const LOCKER = { alone: .88, seen: .45 }, lockerOdds = G => watchers(G).some(id => id !== 'vane') ? LOCKER.seen : LOCKER.alone;
 export const ACTS = {
@@ -142,6 +158,16 @@ export const ACTS = {
   work: { label: G => ({ laundry: 'Fold sheets for a while', galley: 'Peel potatoes', lido: 'Carry plates', engine: 'Hold the lamp', control: 'Read out the gauges', mess: 'Do the washing-up' }[G.S.me.room]), sub: () => 'People stop wondering about someone useful', mins: 35,
     when: (G, r) => r && !asPax(G.S) && ({ laundry: ['steward'], galley: ['cook', 'steward'], lido: ['steward', 'cook'], engine: ['boiler'], control: ['boiler'], mess: ['steward', 'cook', 'boiler'] }[r.id] || []).includes(G.S.me.out) && crewIn(G, r.id).length && once(G.S, 'work' + r.id),
     done(G) { const S = G.S, r = S.me.room; mark(S, 'work' + r); S.flags.worked = (S.flags.worked || 0) + 1; S.me.rest = Math.max(0, S.me.rest - 4); if (['galley', 'lido', 'mess'].includes(r)) feed(S, 14); for (const id of crewIn(G, r)) { const n = S.npc[id]; n.sus = Math.max(0, n.sus - 34); n.warm = Math.min(100, n.warm + 13); n.worked = 1; n.know.name = 1; } say(G, 'Nobody asks who you are. They ask if you’ve finished.', 'good'); } },
+  join: { label: G => JOIN[onNow(G.S, G.S.me.room).n][1], sub: G => players(G).length ? 'Learn a name or two. The passengers here stop wondering about you' : 'Nobody’s turned up', off: G => !players(G).length, mins: 35, among: 1,
+    when: (G, r) => { const e = r && asPax(G.S) && onNow(G.S, r.id); return e && once(G.S, 'join' + e.n); },
+    done(G, _, at) {
+      const S = G.S, e = onNow({ ...S, t: at }, S.me.room); if (!e) return; mark(S, 'join' + e.n); S.stats.joined = (S.stats.joined || 0) + 1;
+      // Two of them, and strangers before anybody you know: who they are, and one thing they like.
+      const news = id => { const k = S.npc[id].know; return !k.name * 2 + G.P[id].t.some((_, i) => !k['t' + i]); }, with2 = shuffle(S, players(G)).sort((a, b) => news(b) - news(a)).slice(0, 2), told = [];
+      for (const id of with2) { const p = G.P[id], n = S.npc[id], i = p.t.findIndex((_, i) => !n.know['t' + i]); n.know.name = n.joined = 1; n.warm = Math.min(100, n.warm + JOINED); if (i >= 0) { n.know['t' + i] = 1; told.push(`${p.n} likes ${TOPICS[p.t[i]].toLowerCase()}`); } }
+      say(G, `${JOIN[e.n][2]} ${told.length ? `${told.join(', and ')}. That’s in your Notebook.` : with2.length ? 'You know everybody here by now.' : 'Everybody else had gone by the end.'}`, with2.length ? 'good' : undefined);
+    } },
+  watch: { label: () => 'Watch the show', sub: () => `In the dark until ${clock(SHOW[1] * 60)}, where nobody can see you`, mins: G => Math.ceil((SHOW[1] - hour(G.S)) * 60 - .01), when: (G, r) => r?.id === 'theatre' && !!today(G.S).show && hour(G.S) >= SHOW[0] && hour(G.S) < SHOW[1] - .1, done(G) { say(G, 'The lights come up. It was what it said on the poster.'); } },
   cat: { label: () => 'Stroke the cat', sub: () => 'He’s called Ballast', mins: 2, when: G => { const S = G.S, c = S.cat, me = S.me; return !me.hidden && Math.abs(c.d - me.d) < .1 && Math.abs(c.x - me.x) < 70 && (c.room || null) === (me.room || null) && !(S.used.cat > S.t - 60); }, done(G) { const S = G.S; mark(S, 'cat'); S.stats.cat++; emit(G, 'purr', {}); say(G, pick(S, ['He leans his whole weight on you.', 'He isn’t on the manifest either.', 'He has had, by your count, nine breakfasts.', 'He looks at you as if you’re the one who’ll have to explain.'])); if (S.stats.cat === 3) { S.me.rest = Math.min(100, S.me.rest + 6); } } },
 
   // Why you're here
@@ -256,7 +282,7 @@ export function actsHere(G) {
   const S = G.S, me = S.me, out = [];
   if (me.busy || me.asleep || G.scene || S.over) return out;
   const r = !me.wp.length && me.room ? ROOMS[me.room] : null, num = me.wp.length ? null : ROOMS[me.at || me.room]?.num;      // the cabin you're outside, or just inside the door of
-  const push = (id, arg) => { const a = ACTS[id], off = a.off?.(G), no = !off && a.adds && full(S); out.push({ id, arg, label: a.label(G, arg), sub: no ? 'Your bag’s full' : a.sub(G, arg), p: a.p?.(G), cost: no || off ? 0 : a.cost?.(G, arg) || 0, mins: no ? 0 : a.mins, off: no || off }); };
+  const push = (id, arg) => { const a = ACTS[id], off = a.off?.(G), no = !off && a.adds && full(S); out.push({ id, arg, label: a.label(G, arg), sub: no ? 'Your bag’s full' : a.sub(G, arg), p: a.p?.(G), cost: no || off ? 0 : a.cost?.(G, arg) || 0, mins: no ? 0 : lasts(G, a), off: no || off }); };
   if (me.hidden) { if (r) { for (const id of ['sleep', 'intrunk', 'unhide', 'eatitem']) { if (id === 'eatitem') { const i = me.bag.findIndex(b => b.k === 'food'); if (i >= 0) push(id, i); } else if (ACTS[id].when(G, r)) push(id); } } return out; }
   for (const id in ACTS) {
     const a = ACTS[id];
@@ -267,12 +293,13 @@ export function actsHere(G) {
   }
   return out;
 }
+const lasts = (G, a) => typeof a.mins === 'function' ? a.mins(G) : a.mins;
 export function start(G, id, arg) {
-  const S = G.S, me = S.me, a = ACTS[id];
-  if (!a || me.busy || me.asleep) return;
-  if (!a.mins) { a.done(G, arg); return; }
-  me.pose = ['buffet', 'dinner', 'messmeal', 'olives', 'eatitem'].includes(id) ? 'sit' : 'work';
-  me.busy = { id, arg, at: S.t, left: a.mins, total: a.mins, label: a.label(G, arg) };
+  const S = G.S, me = S.me, a = ACTS[id], mins = a && lasts(G, a);
+  if (!a || me.busy || me.asleep || id === 'join' && !onNow(S, me.room)) return;
+  if (!mins) { a.done(G, arg); return; }
+  me.pose = ['buffet', 'dinner', 'messmeal', 'olives', 'eatitem', 'watch'].includes(id) ? 'sit' : id === 'join' ? JOIN[onNow(S, me.room).n][3] ? 'sit' : 'stand' : 'work';
+  me.busy = { id, arg, at: S.t, left: mins, total: mins, label: a.label(G, arg) };
 }
 export function change(G, i) {
   const S = G.S, me = S.me, b = me.bag[i];

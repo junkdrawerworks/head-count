@@ -369,6 +369,14 @@ function papers(G) {
   const b = S.npc.bea, there = b.room === 'lobby' && b.what === 'desk' && planned(b, S.t + walk(G, 'lobby') + 3).what === 'desk';
   return there ? pax(S) ? at(G, 'lobby', 'desk', { then: `Say you’re ${N.n}, from ${N.home}.`, why: 'A card of your own gets you a cabin, your meals and the gangway.' }) : civvies(G) : null;
 }
+// ---------- joining in ----------
+// Whatever the passengers have on, when there's nothing better to do than wait, and it would still tell you something.
+function joins(G) {
+  const S = G.S; if (!pax(S) || !(finding(S) || pals(G) < 3)) return null;
+  const e = today(S).events.filter(e => !wary(G, e.room) && offer(G, e.room, 'join')).sort((a, b) => walk(G, a.room) - walk(G, b.room))[0];
+  return e ? at(G, e.room, 'join', { why: `${S.id ? '' : 'The passengers there won’t wonder about you while you’re at it. '}You’ll learn a name or two, and something they like.` }) : null;
+}
+
 // ---------- nothing to do but wait ----------
 // Where you stand: what you still lack, or that you lack nothing.
 function standing(G) {
@@ -565,6 +573,7 @@ function plan(G) {
     if (company(G) && (s = meet(G, because(G)))) return step('meet', s);
   }
   if (day.last && h >= 7) return step('off', w && !(h < OFF.gangway[0] && SHOW.includes(w.id) && w.have) ? waitHidden(G, aiming(G, w)) : !w && bestGate(G) < .6 ? waitHidden(G, nothing(G)) : me.room === 'lobby' ? wait('', 'The gangway opens at 8:30.') : at(G, 'lobby', null, { then: 'The gangway opens at 8:30.', why: 'She sails at 16:00, and you want to be off her by then.' }));
+  if (s = joins(G)) return step('join', s);
   const then = next(G); return step('idle', idle(G, then.till, then.why, then.by));
 }
 

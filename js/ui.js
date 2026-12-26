@@ -4,7 +4,7 @@ import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, at5, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace, lookingUntil } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, tipTimes, tipsKept, endingText, won, gaveAway, lesson } from './goals.js';
-import { actsHere, full, BAG, MEALS, wakeTime, shut, serving } from './acts.js';
+import { actsHere, full, BAG, MEALS, wakeTime, shut, serving, whatsOn, EVENT, SHOW } from './acts.js';
 import { guide, there, tour, aimed } from './guide.js';
 import { reason } from './noticed.js';
 import { canTalk, feeling, met, oddsWord, wouldDo, LIKES } from './talk.js';
@@ -159,7 +159,7 @@ export const sheetHead = t => `<header><h2>${t}</h2><button type="button" class=
 export function placesSheet(G) {
   const S = G.S, me = S.me, means = G.scene || me.busy || me.asleep ? null : guide(G).room, row = r => {
     const n = inside(G, r.id).length, here = S.me.room === r.id, locked = r.lock && !canEnter(G, r.id);
-    const tray = r.num && S.trays[r.num] && 'Tray outside', yours = r.num && (S.id?.cabin === r.num ? 'Your cabin' : S.sofa?.cabin === r.num ? `Your sofa until ${clock(S.sofa.until)}` : ''), off = !r.num && !locked && outOfPlace(S, r.id), on = r.id === 'lido' && serving(S), first = yours && tray ? `${yours}, tray outside` : yours || tray || (locked ? 'Locked' : off) || on;
+    const tray = r.num && S.trays[r.num] && 'Tray outside', yours = r.num && (S.id?.cabin === r.num ? 'Your cabin' : S.sofa?.cabin === r.num ? `Your sofa until ${clock(S.sofa.until)}` : ''), off = !r.num && !locked && outOfPlace(S, r.id), on = r.id === 'lido' && serving(S) || whatsOn(S, r.id), first = yours && tray ? `${yours}, tray outside` : yours || tray || (locked ? 'Locked' : off) || on;
     const sub = here ? 'You’re here' : S.chase && r.hide && !locked && !n ? 'Empty. You can hide here' : [first, n ? `${n}\u00a0there` : yours || tray || locked ? '' : first ? 'empty' : 'Empty'].filter(Boolean).join(', ');
     const lives = r.num && Object.keys(S.npc).find(id => G.P[id].cabin === r.num && S.npc[id].know.cabin && S.npc[id].know.name);      // whose it is, once you know
     return `<button type="button" class="${here ? 'here' : r.id === means ? 'next' : ''}" data-do="go" data-arg="${r.id}"${here ? ' aria-current="true"' : ''}>${r.num ? '<span class="sr">Cabin </span>' : ''}${esc(r.num || r.name.replace(/, [AB] Deck$/, ''))}${lives ? `<i>${esc(G.P[lives].n.split(' ').pop())}</i>` : ''}<small>${sub}</small>${r.id === means && !here ? '<small class="means">The yellow box means here</small>' : ''}</button>`;
@@ -207,8 +207,8 @@ function todayTab(G, _, news = []) {
   if (dayOf(S) === 0) L.push([16.5, 'Sail from ' + START_PORT], [17, 'Lifeboat drill. Every passenger out on deck']);
   if (day.port) L.push([7.75, `Arrive ${day.port}`], ...(day.last ? [[OFF.gangway[0], 'Passengers go ashore. Gangway in the Lobby', OFF.gangway[1]], [13, 'Crew go through every room'], [16, 'She sails. Be off her by then']] : [[17, `Sail from ${day.port}`]]));
   const guest = S.table === dayOf(S), host = guest && S.tableWith?.find(id => S.npc[id].know.name), dinner = guest ? `Dinner at ${host ? `${G.P[host].n}’s` : 'your friends’'} table, in the Dining Room` : 'Dinner in the Dining Room, by table';
-  if (!day.last) { if (dayOf(S)) L.push([7, 'Breakfast, in the Lido until ten', 10]); if (dayOf(S)) L.push([12, 'Lunch, in the Lido until half past two', 14.5]); if (dayOf(S)) L.push([16, 'Tea, in the Lido', 17.2]); L.push([19, dinner, 20.3], [21, `${day.show}, in the Theatre`], [22, 'Late supper, in the Lido', 23.6]); if (day.formal) L.push([18.25, 'Formal night. Captain’s cocktails in the Lobby']); }
-  for (const e of day.events) L.push([e.h, `${e.n}, ${inThe(e.room)}`]);
+  if (!day.last) { if (dayOf(S)) L.push([7, 'Breakfast, in the Lido until ten', 10]); if (dayOf(S)) L.push([12, 'Lunch, in the Lido until half past two', 14.5]); if (dayOf(S)) L.push([16, 'Tea, in the Lido', 17.2]); L.push([19, dinner, 20.3], [SHOW[0], `${day.show}, in the Theatre`, SHOW[1]], [22, 'Late supper, in the Lido', 23.6]); if (day.formal) L.push([18.25, 'Formal night. Captain’s cocktails in the Lobby']); }
+  for (const e of day.events) L.push([e.h, `${e.n}, ${inThe(e.room)}`, e.h + EVENT]);
   if (day.drill) L.push([10.5, 'Crew drill. Half the crew will be out on deck']);
   if (joins === n) L.push([15 + 2 / 3, `${N.n} ${S.flags.joined ? 'came' : 'comes'} aboard at ${day.port}`]);
   // What you've found out has its hours too. Whatever's open this minute goes at the top, with how long you've got.
