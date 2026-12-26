@@ -23,7 +23,7 @@ const keep = () => { gather(); store(PREFS, prefs); };
 
 const SPEED = [0, 2, 6, 18];                         // ship's minutes for each of yours in seconds
 const canvas = $('ship'), V = makeView(canvas), panel = $('panel'), sheet = $('sheet');
-let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, due = null, idle = false, hot = '', tab = 'people', open = null, allFolk = false, news = { tabs: [], tips: [] };      // waiting: how many minutes more, and due is what for, if it isn't just an hour. news: the pages of the Notebook with something you haven't seen, and which tips are new
+let feedTall = 0, G = null, view = 'title', speed = 1, paused = false, back = false, waiting = 0, due = null, ran = 0, ended = 0, idle = false, hot = '', tab = 'people', open = null, allFolk = false, news = { tabs: [], tips: [] };      // waiting: how many minutes more, and due is what for, if it isn't just an hour. ran: a button says “Stop waiting”, and ended is when that last stopped being so by itself. news: the pages of the Notebook with something you haven't seen, and which tips are new
 let last = 0, beat = 0, saved = 0, shown = '', wasScene = null, held = false, lifted = 0, toEnd = 0, follow = true, seed = +new URLSearchParams(location.search).get('seed') || 0, first = false, quiet = 0, early = false, row = {}, leaving = null, keys = false, glad = false, folded = false, asked = 0, flash = null, ticked = null, begun = 0;      // flash: what's just gone in your bag
 
 setSound(prefs.sound);
@@ -68,7 +68,7 @@ function frameTitle() {
 
 function begin(S) {
   shut(); away = false; canvas.classList.remove('wait');
-  G = S; G.few = prefs.hints === 'few'; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; slowed = null; minds = { sus: null, rang: {}, last: 0 }; thump = 0; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; V.leave = null; V.busy = false; glad = false; ticked = null; begun = performance.now();
+  G = S; G.few = prefs.hints === 'few'; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; slowed = null; minds = { sus: null, rang: {}, last: 0 }; thump = 0; waiting = ran = ended = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; V.leave = null; V.busy = false; glad = false; ticked = null; begun = performance.now();
   $('feed').innerHTML = $('aloud').textContent = ''; voice = { say: new Map(), at: 0, step: '', low: {} }; panel.scrollTop = 0; $('app').classList.remove('asking'); canvas.tabIndex = 0; canvas.removeAttribute('aria-hidden');
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
@@ -194,7 +194,8 @@ function refresh(force) {
   // Waiting for something further off, or with fewer hints, it also stops for anything urgent that's come up since.
   const s = G.scene || m.busy || m.asleep || S.over ? {} : hint(G); V.hint = s; if (!(waiting > 0)) due = null; else if (due && s.wait && !s.hot) idle = true; if (waiting > 0 && s.do && !s.wait && (idle || (due || G.few) && s.hot && s.id !== hot)) { waiting = 0; const why = stopped(G, s); if (why) feedLine(why, '', 0, true, false); }
   const done = onTour(G, s); if (done) ticked = { n: done, till: performance.now() + 2600 }; if (m.asleep && S.tour?.includes('sleep')) delete S.tour;      // one idea at a time, and the first night's the end of it
-  const going = waiting > 0, to = going && due || s.until || nextUp(G), w = $('wait'), u = $('until');
+  const going = waiting > 0; if (ran && !going) ended = performance.now(); ran = going;
+  const to = going && due || s.until || nextUp(G), w = $('wait'), u = $('until');
   text(w, going && !due ? 'Stop waiting' : 'Wait an hour'); w.classList.toggle('on', going && !due); w.classList.toggle('next', !!s.wait && !s.until && !going);
   u.hidden = !to || !!S.tour; u.parentElement.classList.toggle('four', !u.hidden); if (to) text(u, going && due ? 'Stop waiting' : untilLabel(to)); u.classList.toggle('on', going && !!due); u.classList.toggle('next', !!s.until && !going); w.disabled = u.disabled = !!m.asleep || !!G.scene;
   $('unread').hidden = !news.tabs.length;
@@ -277,11 +278,14 @@ function go(id) {
   const m = G.S.me;
   if (G.scene || G.S.over) return;
   if (m.asleep) { feedLine('You’re asleep. Get up first.'); return; }
-  goTo(G, id); follow = true; waiting = 0; paused = false; play('tap'); refresh(true);
+  goTo(G, id); follow = true; waiting = ran = 0; paused = false; play('tap'); refresh(true);
 }
 // Opens the Notebook at a page, which is then a page you've seen. With something new in it, that's the page the button opens.
 const book = t => { tab = t; news.tabs = news.tabs.filter(x => x !== t); show('notebook', notebook(G, tab, folded, news)); };
 const step = next => { if (G.S.over) { G.scene = null; } else G.scene = next || null; happened(); refresh(true); save(); };
+// When waiting stops by itself, often because somebody's on their way over, “Stop waiting” turns into something that would start it
+// again. A press that was meant for the one, and comes a moment late, doesn't do the other.
+const justEnded = () => ran && !(waiting > 0) || ended && performance.now() - ended < 500;
 const DO = {
   new: () => show('setup', setupSheet(prefs, voyage())), start: fresh, home: () => home(),
   continue: () => { const S = voyage(); if (!S) { home(); return; } begin(restore(S)); if (G.scene || S.over || S.waits) return; paused = back = true; refresh(true); if (keys) panel.querySelector('.big').focus(); },
@@ -292,9 +296,9 @@ const DO = {
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
   giveup: b => { if (!sure(b, 'Press again to hand yourself in')) return; shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
   pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; slowed = null; paused = false; refresh(); },
-  wait: () => { if (G.scene || $('wait').disabled) return; waiting = waiting > 0 && !due ? 0 : 60; due = null; const s = G.S.me.busy ? {} : hint(G); idle = !!s.wait; hot = s.hot ? s.id : ''; paused = false; refresh(); },
+  wait: () => { if (G.scene || $('wait').disabled || justEnded()) return; waiting = waiting > 0 && !due ? 0 : 60; ran = waiting > 0; due = null; const s = G.S.me.busy ? {} : hint(G); idle = !!s.wait; hot = s.hot ? s.id : ''; paused = false; refresh(); },
   // Until whatever's next. What the button says is what it does, so it goes by the box in the same way.
-  until: () => { if (G.scene || $('until').hidden || $('until').disabled) return; if (waiting > 0 && due) waiting = 0; else { const s = G.S.me.busy ? {} : hint(G); due = s.until || nextUp(G); if (!due) return; waiting = due.t - G.S.t; idle = !!s.wait; hot = s.hot ? s.id : ''; } paused = false; refresh(); }, findme: () => { follow = true; },
+  until: () => { if (G.scene || $('until').hidden || $('until').disabled || justEnded()) return; if (waiting > 0 && due) waiting = 0; else { const s = G.S.me.busy ? {} : hint(G); due = s.until || nextUp(G); if (!due) return; waiting = due.t - G.S.t; idle = !!s.wait; hot = s.hot ? s.id : ''; } ran = waiting > 0; paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (G.scene) return; show('places', placesSheet(G));
     // Opens at the room the box means, or the one you're in, or your deck: the list is three screens long.
     const m = G.S.me, b = sheet.querySelector('.body'), on = sheet.querySelector('.next') || sheet.querySelector('.here') || sheet.querySelector(`[data-arg="${m.at}"]`), at = on || b.querySelectorAll('h3')[7 - Math.round(m.d)], r = at.getBoundingClientRect(), o = b.getBoundingClientRect(); b.scrollTop = r.top - o.top - (on ? (b.clientHeight - r.height) / 2 : 0); if (keys) on?.focus({ preventScroll: true }); }, go: (b, arg) => { sheet.close(); go(arg); },
@@ -310,7 +314,7 @@ const DO = {
   // The way off you're going for, or not any more. The page stays where it is.
   aim: (b, id) => { const top = sheet.querySelector('.body').scrollTop; if (G.S.aim === id) delete G.S.aim; else G.S.aim = id; G.hint = G.lapsed = null; play('tap'); refresh(true); save(); book('why'); sheet.querySelector('.body').scrollTop = top; const go = sheet.querySelector(`.ways [data-arg="${id}"]`); go.closest('details').open = true; go.focus({ preventScroll: true }); },
   talk: (b, id) => speak(id), say: (b, i) => { const o = G.scene?.opts[+i]; if (o && !o.off || G.scene && !G.scene.opts.length) { play('tap'); step(o?.f()); } },
-  act: b => { waiting = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
+  act: b => { waiting = ran = 0; paused = false; const a = b.dataset.arg; start(G, b.dataset.id, a === '' ? undefined : /^\d+$/.test(a) ? +a : a); play('tap'); step(G.scene); },
   use: (b, i) => { const it = G.S.me.bag[+i]; if (it?.k === 'food') { paused = false; start(G, 'eatitem', +i); } else change(G, +i); happened(); refresh(true); },
   // The × is next to Eat or Wear, so it asks first, and a double tap isn't an answer.
   drop: (b, i) => {
@@ -327,7 +331,7 @@ const DO = {
 function started() { if (view !== 'game' || !G.S.waits || performance.now() - begun < 400) return false; delete G.S.waits; refresh(); save(); return true; }
 document.addEventListener('click', e => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'menu' || e.target.closest('.sheet') && what !== 'go') return; if (started() && what === 'pause') e.stopPropagation(); }, true);
 addEventListener('keydown', e => { if (sheet.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /^(Shift|CapsLock|Tab)$/.test(e.key)) return; const on = e.target.closest?.('button, a'); if (on && keys && /^( |Enter)$/.test(e.key)) return; if (started() && e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-function speak(id) { if (!canTalk(G, id)) return; paused = false; follow = true; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = 0; play('tap'); step(talk(G, id)); }
+function speak(id) { if (!canTalk(G, id)) return; paused = false; follow = true; if (G.S.me.busy) stopBusy(G); G.S.me.wp = []; G.S.me.goal = null; waiting = ran = 0; play('tap'); step(talk(G, id)); }
 // Whether you're getting about with Tab. If you are, the focus stays where you put it and Space presses what's there. If you
 // pressed something with a mouse or a finger, it lets go, so that Space goes on pausing the ship and not pressing it again.
 addEventListener('keydown', e => { if (e.key === 'Tab') keys = true; if (e.repeat && e.key === 'Enter' && e.target.closest?.('button')) e.preventDefault(); }, true);      // held down, Enter is one press
