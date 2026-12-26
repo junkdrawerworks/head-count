@@ -186,12 +186,12 @@ export function makeView(canvas) {
     }
     // sea behind the ship
     const s1 = mix(mix('#3aa3a8', '#4c7f8c', foul), '#1b2a55', .8 * (1 - dl)), s2 = mix('#12495f', '#0d1638', .75 * (1 - dl)), s3 = mix('#0a2a47', '#080c26', .7 * (1 - dl));
-    c.fillStyle = mix(s1, skyB, .28); c.fillRect(0, hor, W, Math.max(0, water - hor + 2));
+    const amp = 2.6 + 4.4 * foul, wave = (x, p) => Math.sin(x * .021 + w * 1.1 + p) * amp + Math.sin(x * .047 - w * .8) * amp * .5;
+    c.fillStyle = mix(s1, skyB, .28); c.fillRect(0, hor, W, Math.max(0, water - hor + amp * 1.5 * k + 2));      // to the bottom of the deepest trough, or there'd be a gap in it
     c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.3 * k; for (let i = 0; i < 26; i++) { const x = ((i * 173 + w * 3) % 1900) - 100, y = WATER - 54 + (i * 41 % 48); c.beginPath(); c.moveTo(ax(x), at(y)); c.lineTo(ax(x + 26 + i % 3 * 12), at(y)); c.stroke(); }
     if (foul) rain(foul, w, dl, W, water);
     // below the waterline
     g = c.createLinearGradient(0, water, 0, at(760)); g.addColorStop(0, s1); g.addColorStop(.35, s2); g.addColorStop(1, s3); c.fillStyle = g;
-    const amp = 2.6 + 4.4 * foul, wave = (x, p) => Math.sin(x * .021 + w * 1.1 + p) * amp + Math.sin(x * .047 - w * .8) * amp * .5;
     c.beginPath(); c.moveTo(0, Hh); for (let px = 0; px <= W + 8; px += 8 * V.dpr) { const x = (px - W / 2) / k + V.x; c.lineTo(px, at(WATER + wave(x, 0))); } c.lineTo(W, Hh); c.fill();
     c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2 * k; c.beginPath(); for (let px = 0; px <= W + 8; px += 8 * V.dpr) { const x = (px - W / 2) / k + V.x; px ? c.lineTo(px, at(WATER + wave(x, 0))) : c.moveTo(px, at(WATER + wave(x, 0))); } c.stroke();
     c.setTransform(k, 0, 0, k, W / 2 - V.x * k, Hh / 2 - V.y * k);

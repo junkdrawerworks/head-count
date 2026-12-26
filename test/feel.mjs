@@ -57,7 +57,15 @@ await sail(page, { t: 1440 + 700, room: 'bag', goal: 'passage', me: { hidden: tr
   for (const p of [page, calm]) { await sail(p, at); await p.click('#pause'); }
   const fine = await weather(page, false), foul = await weather(page, true), still = await weather(calm, true), says = JSON.stringify([fine, foul, still].map(({ hold, ...o }) => o));
   assert.ok(fine.streaks < 20 && foul.streaks > 150 && still.streaks > 150, `rain: ${says}`); assert.ok(foul.moving > 300 && still.moving < 20, `falling: ${says}`); assert.ok(foul.whites > fine.whites * 1.6, `white tops: ${says}`); assert.ok(fine.rope < 10 && foul.rope > 60 && still.rope > 60, `rope: ${says}`);
-  assert.ok(fine.swing < .5 && foul.swing > 6 && still.swing < .5 && Math.abs(still.hangs - fine.hangs) > 1, `lamps: ${says}`); assert.ok(foul.hold.every((v, i) => Math.abs(v - fine.hold[i]) < 8), 'the weather got into the Baggage Hold'); await calm.context().close(); }
+  assert.ok(fine.swing < .5 && foul.swing > 6 && still.swing < .5 && Math.abs(still.hangs - fine.hangs) > 1, `lamps: ${says}`); assert.ok(foul.hold.every((v, i) => Math.abs(v - fine.hold[i]) < 8), 'the weather got into the Baggage Hold');
+  // The sea's painted all the way down to its lowest trough, or whatever was there last shows through.
+  const near = (p, rough) => p.evaluate(([rough, WATER]) => {
+    const { G, V } = headcount, c = V.canvas.getContext('2d'), W = V.canvas.width, high = V.canvas.height, was = V.t; G.S.days[1].rough = rough; V.drag = true;
+    const draw = (z, x, y, t) => { Object.assign(V, { z, x, y, t }); V.clamp(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#f0f'; c.fillRect(0, 0, W, high); V.draw(G, 0); return c.getImageData(0, 0, W, high).data; };
+    let gap = 0; for (let i = 0; i < 12; i++) { const im = draw(2, 1690, 500, 10 + i * .7); for (let q = 0; q < im.length; q += 4) if (im[q] > 230 && im[q + 1] < 40 && im[q + 2] > 230) gap++; }
+    V.t = was; V.drag = false; return gap;
+  }, [rough, WATER]), gaps = [await near(page, false), await near(page, true)];
+  assert.deepEqual(gaps, [0, 0], 'a gap in the sea'); await calm.context().close(); }
 
 // Mr. Finch writes his page while you watch: a line at a time with a scratch of the pencil, a pause, and then his verdict as the counter
 // turns. A tap shows it all and closes nothing, the button works before he's finished, and if you'd rather things kept still it's all there.
