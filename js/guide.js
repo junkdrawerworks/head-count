@@ -412,7 +412,7 @@ function standing(G) {
 // you'll be sent to it, whatever comes after.
 function mealtime(G) {
   const S = G.S, h = hour(S), on = MEALS.find(m => m[0] === meal(h)), want = S.t + (S.me.food - 60) / HUNGER * 60, [name, t] = nextMeal(S);
-  if (on && want > S.t && want + walk(G, 'lido') * 1.2 < S.t + (on[2] - h) * 60 && !wary(G, 'lido') && table(G)) { const t = Math.ceil(want / 5) * 5; return [want, `about ${clock(t)}, when you’ll want ${on[0]}`, ahead(G, t, `you want ${on[0]}`, `You could eat. ${cap(on[0])} is on in the Lido Buffet.`)]; }
+  const due = Math.ceil(want / 5) * 5; if (on && want > S.t && due + 1 + walk(G, 'lido') * 1.2 < S.t + (on[2] - h) * 60 && !wary(G, 'lido') && table(G)) return [want, `about ${clock(due)}, when you’ll want ${on[0]}`, ahead(G, due, `you want ${on[0]}`, `You could eat. ${cap(on[0])} is on in the Lido Buffet.`)];
   return [t, `${name} at ${clock(t)}`, forMeal(G)];
 }
 // What's coming next: when, in a few words, and anything there is to say about it. by is when you'd have to be up for it, and u is
