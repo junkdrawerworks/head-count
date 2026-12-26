@@ -23,6 +23,19 @@ await sail(page, { t: 1440 + 700, room: 'bag', goal: 'passage', me: { hidden: tr
   PLACES.sky.forEach((at, i) => assert.ok(apart(before.sky[i], after.sky[i]) < 40, `the sky at ${at} went dark with the ship: ${before.sky[i]} to ${after.sky[i]}`)); PLACES.ship.forEach((at, i) => assert.ok(light(after.ship[i]) < 170, `a light left on at ${at}: ${after.ship[i]}`));
   await page.evaluate(() => { headcount.G.S.dark = 0; }); const again = await look(); PLACES.ship.forEach((at, i) => assert.ok(apart(before.ship[i], again.ship[i]) < 6, `${at} stayed dark`)); }
 
+// Every room has a sign with its name on it, as Go to has it, the same size however close you are. One that won't fit isn't there, and
+// you're always in front of it.
+{ await sail(page, { t: 1440 + 700, room: 'library', goal: 'passage', me: { x: 1273 } }); await page.click('#pause');
+  const r = await page.evaluate(async () => {
+    const { V, rooms, G } = headcount, turn = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), ctx = V.canvas.getContext('2d'), px = (x, y) => [...ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3), all = {}; V.drag = true;
+    for (const z of [.4, .5, .85, 1.3, 3]) { const seen = all[z] = {}; for (let x = 0; x <= 1700; x += 60) for (let y = -60; y <= 700; y += 60) { Object.assign(V, { z, x, y }); V.clamp(); for (const s of V.signs()) seen[s.r.id] = [s.n, s.w, s.h, Math.round((s.r.x1 - s.r.x0) * z * V.dpr)]; } }
+    Object.assign(V, { z: 1.3, x: 1273, y: floorOf(5) - 40 }); V.clamp(); await turn(); const s = V.signs().find(s => s.r.id === 'library'), [, foot] = V.toScreen(0, floorOf(5)), me = V.toScreen(G.S.me.x, 0)[0] * V.dpr, own = { edge: px(s.x + 5, s.top + s.h / 2), over: s.x < me && me < s.x + s.w, hung: s.top + s.h < foot * V.dpr, you: [...ctx.getImageData(Math.round(me), s.top, 1, s.h).data].filter((v, i, a) => i % 4 === 0 && v > 180 && a[i + 1] < 110).length };
+    function floorOf(d) { return 640 - d * 72; }
+    V.drag = false; document.querySelector('#places').click(); const go = Object.fromEntries([...document.querySelectorAll('.sheet [data-do=go]')].map(b => [b.dataset.arg, [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('')])); document.querySelector('.sheet .close').click(); return { all, own, go, n: Object.keys(rooms).length };
+  });
+  const many = [.4, .5, .85, 1.3, 3].map(z => Object.keys(r.all[z]).length); assert.ok(!many[0] && many[1] > 30 && many.every((n, i) => !i || n > many[i - 1]) && many[4] === r.n, `how many signs there are, from far off to close to: ${many} of ${r.n}`); for (const [z, o] of Object.entries(r.all)) for (const id in o) { const [n, w, h, wide] = o[id]; assert.equal(n, r.go[id], `${id} at ${z}`); assert.ok(w < wide && h === 30 && w === r.all[3][id][1], `${id} at ${z}: ${o[id]}`); }
+  assert.ok(apart(r.own.edge, [251, 249, 253]) < 14 && r.own.over && r.own.hung, `the Library’s sign: ${JSON.stringify(r.own)}`); assert.ok(r.own.you > 5, 'the sign’s in front of you'); }
+
 // The dolphins the Notebook promises are off the bow when it says: 5:00 to 6:30, at sea, and not in rough weather.
 { const leaps = (t, rough) => page.evaluate(async ([t, rough, WATER]) => {
     const { G, V } = headcount, S = G.S; S.t = t; S.days[1].rough = rough; V.drag = true; Object.assign(V, { z: 1.05, x: 1650, y: 560 }); V.clamp(); let most = 0;

@@ -1,5 +1,5 @@
 // The picture: sky, sea, the cut-open ship and everyone in it.
-import { ROOMS, ROOM_LIST, CABINS, DECKS, STAIRS, H, floorY, WATER, zoneAt } from './ship.js';
+import { ROOMS, ROOM_LIST, DECKS, STAIRS, H, floorY, WATER } from './ship.js';
 import { rooms, bones } from './rooms.js';
 import { figure, myLook, INK, shade } from './figure.js';
 import { hour, today, docked, nailed, darkRoom, awake, sees } from './world.js';
@@ -98,6 +98,7 @@ export function makeView(canvas) {
     if (V.key === key || (V.key && V.busy && layerQ)) return;
     // When the hours fly past, the light in the windows can be a moment behind: a slow phone stumbles each time she's drawn.
     if (V.key && V.fast && layerQ === q && performance.now() - drawn < 1500) return;
+    if (!V.key) plates = null;      // the lettering has only just arrived
     V.key = key; layerQ = q; drawn = performance.now();
     const L = V.layer; L.width = Math.round(LW * q); L.height = Math.round(LH * q);
     const g = L.getContext('2d'); g.scale(q, q); g.translate(-LX, -LY);
@@ -114,8 +115,38 @@ export function makeView(canvas) {
     for (let d = 0; d < 8; d++) { const f = floorY(d), [a, b] = DECKS[d]; g.fillStyle = d <= 3 ? '#efe9f4' : '#fbf9fd'; g.fillRect(a - 6, f, b - a + 12, 5); g.fillStyle = INK; g.fillRect(a - 6, f + 4.2, b - a + 12, .9); }
     // walls, seen edge on
     for (const r of ROOM_LIST) { if (r.out) continue; const f = floorY(r.d); g.fillStyle = '#fbf9fd'; g.fillRect(r.x0 - 2.2, f - 67, 2.6, 58); g.fillRect(r.x1 - .4, f - 67, 2.6, 58); g.fillStyle = 'rgba(43,27,51,.5)'; g.fillRect(r.x0 - 2.4, f - 67, .6, 58); g.fillRect(r.x1 + 2, f - 67, .6, 58); }
-    g.fillStyle = INK; g.font = '600 7px Jost, sans-serif'; g.textAlign = 'center';
-    for (const r of CABINS) { const f = floorY(r.d); g.fillStyle = '#fbf9fd'; g.beginPath(); g.roundRect(r.cx - 8, f - 65, 16, 9, 2); g.fill(); g.fillStyle = INK; g.fillText(r.num, r.cx, f - 58); }
+  }
+
+  // A sign in every room, along the top, with its name as Go to has it. They're the same size however far away you are, so one that's
+  // wider than its room, or would hang half way down it, isn't there until you're closer. They're painted once and put up where they go
+  // in each frame, on whole pixels, so the words stay sharp.
+  const TALL = 15; let plates = null;
+  function paint() {
+    const q = V.dpr, cv = document.createElement('canvas'), g = cv.getContext('2d'), font = `600 ${11 * q}px Jost, sans-serif`, h = Math.round(TALL * q); g.font = font;
+    const all = ROOM_LIST.map((r, i) => { const n = r.num ? String(r.num) : r.name.replace(/, [AB] Deck$/, ''); return { r, n, y: i * h, w: Math.ceil(g.measureText(n).width + 9 * q) }; });
+    cv.width = Math.max(...all.map(s => s.w)); cv.height = all.length * h; g.font = font; g.textAlign = 'center';
+    for (const s of all) { g.fillStyle = '#fbf9fd'; g.beginPath(); g.roundRect(0, s.y, s.w, h, 3 * q); g.fill(); g.fillStyle = INK; g.fillText(s.n, s.w / 2, s.y + 11.2 * q); }
+    return { q, cv, all, h };
+  }
+  V.signs = () => {
+    if (V.plain || TALL > V.z * 33) return [];
+    if (plates?.q !== V.dpr) plates = paint();
+    const k = V.z * V.dpr, h = plates.h, up = [];
+    for (const { r, n, y, w } of plates.all) {
+      if (w + 4 * V.dpr > (r.x1 - r.x0) * k) continue;
+      const x = Math.round(((r.sign ?? r.cx) - V.x) * k + canvas.width / 2 - w / 2), top = Math.round((floorY(r.d) - 67 - V.y) * k + canvas.height / 2 + 2 * V.dpr);
+      if (x < canvas.width && x + w > 0 && top < canvas.height && top + h > 0) up.push({ r, n, x, top, w, h, y });
+    }
+    return up;
+  };
+  // On the two decks with nothing overhead they're on posts.
+  function names(up, night) {
+    const k = V.z * V.dpr; c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (const { r, x, top, w, h, y } of up) {
+      if (r.d > 5 && r.out) { const foot = (floorY(r.d) - 19 - V.y) * k + canvas.height / 2; c.fillStyle = mix('#fbf9fd', '#6d6486', night); for (const px of [x + w * .2, x + w * .8]) c.fillRect(px - .8 * k, top + h, 1.6 * k, foot - top - h); }
+      c.drawImage(plates.cv, 0, y, w, h, x, top, w, h);
+    }
+    c.restore();
   }
 
   // With the lights out she's a dark shape: the outline, and whatever sticks up from it, like the funnel and the rails.
@@ -179,8 +210,9 @@ export function makeView(canvas) {
     // trays outside doors
     for (const n in S.trays) { const r = ROOMS['c' + n], f = floorY(r.d); c.fillStyle = '#cfc4da'; c.fillRect(r.cx - 16, f - 2.6, 11, 1.6); c.fillStyle = '#fbf9fd'; c.beginPath(); c.arc(r.cx - 10.5, f - 2.6, 3.6, Math.PI, 0); c.fill(); }
     if (docked(S)) gangway(!day.last || h >= OFF.gangway[0], dl, skyB);
+    const up = V.signs(); names(up, 1 - dl);
     const out = V.leave?.k > .5; if (out) leaving(G); people(G, t, dark); if (V.leave && !out) leaving(G);      // past whoever's on the gangway, and then beyond them
-    lights(G, h, dl, dark);
+    lights(G, h, dl, dark, up);
     marks(G, t, dark);
     // bow wave
     if (!docked(S) && S.t > 990) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 7; i++) { const p = (t * .8 + i / 7) % 1; c.beginPath(); c.arc(1606 + p * 40 + i * 2, WATER + 3 + wave(1610, 0) - Math.sin(p * 3.1) * 8, 4.4 * (1 - p) + 1, 0, 7); c.fill(); c.beginPath(); c.arc(84 - p * 70, WATER + 2 + wave(80, 0) + (i % 3) * 2, 4 * (1 - p) + 1, 0, 7); c.fill(); } }
@@ -237,8 +269,8 @@ export function makeView(canvas) {
     if (m) { c.beginPath(); c.ellipse(0, -5, 6, 2.8, 0, 0, 7); c.fill(); c.lineWidth = 1.5; for (const x of [-4, -2, 2.4, 4.4]) { c.beginPath(); c.moveTo(x, -4); c.lineTo(x + Math.sin(t * 14 + x) * 1.6, 0); c.stroke(); } c.beginPath(); c.moveTo(-5.6, -6); c.quadraticCurveTo(-10, -8, -9, -13); c.stroke(); c.beginPath(); c.arc(6.6, -8, 2.8, 0, 7); c.fill(); c.beginPath(); c.moveTo(4.6, -9.6); c.lineTo(5, -12.6); c.lineTo(6.6, -10.6); c.lineTo(8.4, -12.4); c.lineTo(8.8, -9.4); c.fill(); } else { c.beginPath(); c.ellipse(0, -4.4, 4, 4.6, 0, 0, 7); c.fill(); c.beginPath(); c.arc(1, -10.4, 3, 0, 7); c.fill(); c.beginPath(); c.moveTo(-1.6, -12); c.lineTo(-1.2, -15); c.lineTo(.8, -13); c.lineTo(3, -15); c.lineTo(3.4, -12); c.fill(); c.lineWidth = 1.5; c.beginPath(); c.moveTo(-3, -1); c.quadraticCurveTo(-8, 0, -8, -4 + Math.sin(t * 2)); c.stroke(); }
     c.restore();
   }
-  // How dark each room is, and what's lit.
-  function lights(G, h, dl, dark) {
+  // How dark each room is, and what's lit. The signs are never as dark as the room, so that you can read them.
+  function lights(G, h, dl, dark, up) {
     const S = G.S, night = 1 - dl, me = S.me;
     const lit = {};
     for (const id in S.npc) { const n = S.npc[id]; if (n.room && n.room !== 'ashore' && awake(S, n) && !(n.pose === 'lie' && n.what !== 'about')) lit[n.room] = 1; }
@@ -250,7 +282,10 @@ export function makeView(canvas) {
       if (r.out) { if (night > .5) for (let x = r.x0 + 30; x < r.x1; x += 76) { const q = c.createRadialGradient(x, f - 40, 2, x, f - 26, 44); q.addColorStop(0, `rgba(255,214,150,${night * .2})`); q.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = q; c.fillRect(x - 44, f - 66, 88, 66); } continue; }
       let a = r.id === 'theatre' ? (darkRoom(S, 'theatre') ? .5 : lit[r.id] ? .1 : .34) : lit[r.id] === 1 ? 0 : lit[r.id] ? .16 : below ? .46 : .1 + night * .5;
       const publicOpen = r.zone === 'pax' && h > 6.4 && h < 24.6; if (publicOpen && r.id !== 'theatre') a = Math.min(a, .06 + night * .06);
-      if (a > .02) { c.fillStyle = `rgba(24,16,52,${a})`; c.fillRect(r.x0, y, w, 67); }
+      if (a > .02) {
+        const s = up.find(s => s.r === r), k = V.z * V.dpr, sign = () => c.roundRect((s.x - canvas.width / 2) / k + V.x, (s.top - canvas.height / 2) / k + V.y, s.w / k, s.h / k, 3 / V.z);
+        c.beginPath(); c.rect(r.x0, y, w, 67); if (s) sign(); c.fillStyle = `rgba(24,16,52,${a})`; c.fill('evenodd'); if (s) { c.beginPath(); sign(); c.fillStyle = `rgba(24,16,52,${a * .45})`; c.fill(); }
+      }
       else if (night > .4 || below) { c.fillStyle = 'rgba(255,205,130,.10)'; c.fillRect(r.x0, y, w, 67); }
       if (r.id === 'theatre' && darkRoom(S, 'theatre')) { c.fillStyle = 'rgba(255,236,180,.34)'; c.beginPath(); c.moveTo(700, y + 2); c.lineTo(596, f - 20); c.lineTo(644, f - 20); c.fill(); }
       if (a > .28 && r.id === me.room && !me.hidden && !me.asleep) torch(me);
@@ -305,6 +340,6 @@ const aboard = o => ['paid', 'job', 'again', 'caught'].includes(o.kind) && !o.tr
 export function photo(G, w = 1160) {
   const cv = document.createElement('canvas'), c = cv.getContext('2d'), V = makeView(cv), o = G.S.over, h = w / 2; cv.width = w; cv.height = h;
   c.fillStyle = `rgb(${TRY})`; c.fillRect(0, 0, 1, 1); const got = c.getImageData(0, 0, 1, 1).data; if (TRY.some((v, i) => Math.abs(got[i] - v) > 8)) return '';
-  Object.assign(V, { demo: true, w, h, z: w / 1740, x: 850, y: 342, leave: aboard(o) ? null : { k: 1, who: o.was === 'family' ? o.who : null } });
+  Object.assign(V, { demo: true, plain: true, w, h, z: w / 1740, x: 850, y: 342, leave: aboard(o) ? null : { k: 1, who: o.was === 'family' ? o.who : null } });
   V.draw(G, 0); return cv.toDataURL('image/jpeg', .8);
 }

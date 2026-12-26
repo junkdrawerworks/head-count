@@ -16,17 +16,17 @@ export const STAIRS = [
 ];
 
 // zone says who belongs there: 'pax' (anyone with a ticket), 'cabin', or a crew department's own ground.
-// open: people inside can see the passage in front, and be seen from it.
+// open: people inside can see the passage in front, and be seen from it. sign: where its name goes, if not in the middle.
 const R = (id, name, d, x0, x1, zone, o = {}) => ({ id, name, d, x0, x1, zone, cx: (x0 + x1) / 2, ...o });
 const seats = (l, pose, ...xs) => xs.map(x => ({ x, l, pose }));
 
 const list = [
-  R('sun', 'Sun Deck', 7, 500, 795, 'pax', { open: 1, out: 1, spots: [...seats(.8, 'lie', 536, 582, 628), ...seats(.6, 'stand', 676, 708, 742, 772)] }),
+  R('sun', 'Sun Deck', 7, 500, 795, 'pax', { open: 1, out: 1, sign: 716, spots: [...seats(.8, 'lie', 536, 582, 628), ...seats(.6, 'stand', 676, 708, 742, 772)] }),
   R('capt', 'Captain’s Cabin', 7, 850, 982, 'bridge', { lock: 'keys', spots: [...seats(1, 'lie', 950), ...seats(.7, 'sit', 888), ...seats(.6, 'stand', 915)] }),
   R('ward', 'Wardroom', 7, 990, 1110, 'bridge', { spots: [...seats(.8, 'sit', 1012, 1040, 1072), ...seats(.6, 'stand', 1096)] }),
   R('bridge', 'Bridge', 7, 1160, 1292, 'bridge', { spots: seats(.8, 'stand', 1262, 1226, 1192, 1176) }),
 
-  R('pool', 'Pool', 6, 240, 432, 'pax', { open: 1, out: 1, spots: [...seats(.8, 'lie', 262, 302), ...seats(1, 'swim', 346, 372, 396), ...seats(.5, 'stand', 324, 420)] }),
+  R('pool', 'Pool', 6, 240, 432, 'pax', { open: 1, out: 1, sign: 370, spots: [...seats(.8, 'lie', 262, 302), ...seats(1, 'swim', 346, 372, 396), ...seats(.5, 'stand', 324, 420)] }),
   R('lido', 'Lido Buffet', 6, 490, 790, 'pax', { open: 1, spots: [...seats(.5, 'stand', 520, 548, 576), ...seats(1, 'sit', 616, 642, 676, 702, 736, 762), ...seats(.6, 'sit', 628, 654, 688, 714, 748, 774)], staff: seats(1, 'stand', 534, 562) }),
   R('spa', 'Spa', 6, 850, 972, 'pax', { spots: [...seats(1, 'sit', 872, 888), ...seats(.6, 'stand', 916, 936)] }),
   R('gym', 'Gym', 6, 980, 1110, 'pax', { spots: [...seats(.9, 'ride', 1002), ...seats(.9, 'run', 1044), ...seats(.6, 'stand', 1080, 1098)] }),
@@ -43,7 +43,7 @@ const list = [
   R('dining', 'Dining Room', 4, 108, 432, 'pax', { spots: [...seats(1, 'sit', 128, 154, 180, 206, 232, 258, 284, 310, 336, 362, 388, 414), ...seats(.55, 'sit', 140, 166, 192, 218, 244, 270, 296, 322, 348, 374, 400)], staff: seats(.4, 'stand', 424, 226) }),
   R('galley', 'Galley', 4, 490, 640, 'galley', { spots: seats(.7, 'stand', 520, 560, 604) }),
   R('medical', 'Sick Bay', 4, 648, 790, 'pax', { spots: [...seats(.8, 'sit', 762), ...seats(1, 'lie', 676, 716)] }),
-  R('lobby', 'Lobby', 4, 850, 998, 'pax', { open: 1, spots: seats(.6, 'stand', 926, 944, 962), staff: seats(1, 'stand', 880, 898), gate: { x: 993, l: .7, pose: 'stand' } }),
+  R('lobby', 'Lobby', 4, 850, 998, 'pax', { open: 1, sign: 900, spots: seats(.6, 'stand', 926, 944, 962), staff: seats(1, 'stand', 880, 898), gate: { x: 993, l: .7, pose: 'stand' } }),
   R('office', 'Purser’s Office', 4, 1006, 1110, 'office', { lock: 'keys', spots: [...seats(.8, 'sit', 1046), ...seats(.6, 'stand', 1080)] }),
 
   R('security', 'Security', 2, 850, 956, 'office', { spots: [...seats(.8, 'sit', 886), ...seats(.6, 'stand', 926)] }),
