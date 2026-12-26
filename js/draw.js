@@ -298,12 +298,13 @@ export function makeView(canvas) {
   return V;
 }
 // The picture on your postcard: the whole ship, wherever she was when it ended, in the light of that hour. If you've gone down the
-// gangway you aren't in it, and nor is a friend who walked you off. It's as wide as the page about it gets, twice over for a sharp
-// screen. Nothing, if the browser won't let a page read back what it has drawn: some hand over noise instead.
-const STAYED = ['paid', 'job', 'again'];
+// gangway you aren't in it, and nor is a friend who walked you off. If they caught you aboard, there you are. It's as wide as the page
+// about it gets, twice over for a sharp screen. Nothing, if the browser won't let a page read back what it has drawn: some hand over
+// noise instead.
+const aboard = o => ['paid', 'job', 'again', 'caught'].includes(o.kind) && !o.trunk;
 export function photo(G, w = 1160) {
   const cv = document.createElement('canvas'), c = cv.getContext('2d'), V = makeView(cv), o = G.S.over, h = w / 2; cv.width = w; cv.height = h;
   c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); if (c.getImageData(0, 0, 1, 1).data.some(v => v !== 255)) return '';
-  Object.assign(V, { demo: true, w, h, z: w / 1740, x: 850, y: 342, leave: STAYED.includes(o.kind) ? null : { k: 1, who: o.was === 'family' ? o.who : null } });
+  Object.assign(V, { demo: true, w, h, z: w / 1740, x: 850, y: 342, leave: aboard(o) ? null : { k: 1, who: o.was === 'family' ? o.who : null } });
   V.draw(G, 0); return cv.toDataURL('image/jpeg', .8);
 }
