@@ -373,7 +373,8 @@ function papers(G) {
 // Whatever the passengers have on, when there's nothing better to do than wait, and it would still tell you something.
 function joins(G) {
   const S = G.S; if (!pax(S) || !(finding(S) || pals(G) < 3)) return null;
-  const e = today(S).events.filter(e => !wary(G, e.room) && offer(G, e.room, 'join')).sort((a, b) => walk(G, a.room) - walk(G, b.room))[0];
+  const news = id => { const p = G.P[id], k = S.npc[id].know; return !p.crew && !p.kid && (!k.name || p.t.some((_, i) => !k['t' + i])); };
+  const e = today(S).events.filter(e => upIn(G, e.room).some(news) && !wary(G, e.room) && offer(G, e.room, 'join')).sort((a, b) => walk(G, a.room) - walk(G, b.room))[0];
   return e ? at(G, e.room, 'join', { why: `${S.id ? '' : 'The passengers there won’t wonder about you while you’re at it. '}You’ll learn a name or two, and something they like.` }) : null;
 }
 
@@ -640,7 +641,7 @@ export function onTour(G, s) {
 }
 // Why the box has stopped you waiting, for the line over the picture. A step can say so itself.
 export function stopped(G, s) {
-  const S = G.S, on = meal(hour(S)), m = nextMeal(S), why = s.stop || (['buffet', 'pocket'].includes(s.act) ? on ? `${on} is on` : `${m[0]} starts at ${clock(m[1])}` : { eat: 'you’re getting hungry', food: 'Food has nearly run out', sleep: 'Sleep has nearly run out', night: 'it’s late', neat: 'you look slept-in', muster: 'they’re about to count everybody', off: 'it’s time to get off', early: 'you can get off here', trunk: 'it’s time to go to the Baggage Hold', formal: 'it’s time to change', meet: 'there’s somebody to talk to', friend: 'there’s somebody to talk to' }[s.id]);
+  const S = G.S, on = meal(hour(S)), m = nextMeal(S), why = s.stop || (['buffet', 'pocket'].includes(s.act) ? on ? `${on} is on` : `${m[0]} starts at ${clock(m[1])}` : { eat: 'you’re getting hungry', food: 'Food has nearly run out', sleep: 'Sleep has nearly run out', night: 'it’s late', neat: 'you look slept-in', muster: 'they’re about to count everybody', off: 'it’s time to get off', early: 'you can get off here', trunk: 'it’s time to go to the Baggage Hold', formal: 'it’s time to change', meet: 'there’s somebody to talk to', friend: 'there’s somebody to talk to', join: 'there’s something on you can join in' }[s.id]);
   if (['coming', 'report', 'chase', 'search'].includes(s.id)) return '';      // they've been announced already
   return `You stop waiting: ${why ? why.replace(/^(Passengers|You)/, low).replace(/\.$/, '') : 'there’s something for you to do'}.`;
 }

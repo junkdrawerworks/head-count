@@ -1280,8 +1280,11 @@ test('with nothing better to do, the box sends you to whatever’s on, and not w
     const G = fresh({ seed, voyage: 'cruise' }), S = G.S, D = S.days.findIndex(d => d.events.length), e = S.days[D].events.at(-1), T = D * 1440 + e.h * 60 + 20; skip(G, T); put(G, 'library'); Object.assign(S.me, { food: 90, rest: 90, neat: 90, hidden: false }); Object.assign(S.flags, { passkey: 1, wire: 1, wired: 1, noshow: 1, nohome: 1 }); S.stats.met = 12; for (const id in S.npc) { S.npc[id].sus = 0; S.npc[id].know = { name: 1, home: 1 }; }
     G.hint = null; const s = guide(G); if (s.act !== 'join') continue; sent++; assert.match(s.do, /[Pp]ress “(Join|Sit) in/); assert.match(s.why, /You’ll learn a name or two, and something they like\.$/); assert.ok(S.days[D].events.some(e => e.room === s.room));
     put(G, s.room); G.hint = null; const there = guide(G); if (there.act === 'join') assert.ok(actsHere(G).some(a => a.id === 'join' && !a.off));
-    // Three friends and nobody to look for, or in a uniform, and it leaves you be.
-    put(G, 'library'); const f = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid).slice(0, 3); for (const id of f) S.npc[id].warm = 70; G.hint = null; assert.notEqual(guide(G).act, 'join');
+    // If that's what stops you waiting, it says so.
+    assert.equal(stopped(G, s), 'You stop waiting: there’s something on you can join in.');
+    // Nothing left to find out about anybody, or three friends and nobody to look for, or in a uniform, and it leaves you be.
+    const known = restore(JSON.parse(JSON.stringify(S))); for (const id in known.S.npc) known.S.npc[id].know = { name: 1, home: 1, job: 1, t0: 1, t1: 1 }; put(known, 'library'); assert.notEqual(guide(known).act, 'join'); put(G, 'library'); S.me.out = 'steward'; G.hint = null; assert.notEqual(guide(G).act, 'join'); S.me.out = 'casual';
+    const f = Object.keys(S.npc).filter(id => !G.P[id].crew && !G.P[id].kid).slice(0, 3); for (const id of f) S.npc[id].warm = 70; G.hint = null; assert.notEqual(guide(G).act, 'join');
   }
   assert.ok(sent > 4, `${sent}`);
 });
