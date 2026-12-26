@@ -6,14 +6,14 @@ import { ROOMS, ROOM_LIST, CABINS, STAIRS, route, the } from '../js/ship.js';
 import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, wakeTime, wakeCall, callFor, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, onGate, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
-import { advice, guide, gate, fits, cabins, aimed, tour, onTour, stopped, TOUR, nextUp, untilLabel } from '../js/guide.js';
+import { advice, guide, gate, fits, cabins, aimed, tour, onTour, stopped, TOUR, nextUp, untilLabel, hint } from '../js/guide.js';
 import { play } from './bots.mjs';
 import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
 import { deal } from '../js/rng.js';
 import { again, wake, nameOf, tag, stopBusy, keepsake, nailed, awake, clock, docked, LEVELS } from '../js/world.js';
-import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet } from '../js/ui.js';
+import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet, backPanel, menuSheet, aimLine } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
 const skip = (G, t) => { while (G.S.t < t) { Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, hidden: true, wp: [] }); G.S.count = 0; tick(G, Math.min(10, t - G.S.t)); G.scene = null; G.S.audit = false; } G.S.me.hidden = false; G.out.length = 0; };
@@ -1025,6 +1025,20 @@ test('“Wait until” names what’s next on the ship’s clock, the box names 
   for (const goal of ['passage', 'log']) { G = at(D + 1350, { goal }); const u = nextUp(G); put(G, 'bag'); Object.assign(G.S.me, { rest: 5, asleep: { q: 8.5, dirt: 0, from: G.S.t, until: G.S.t + 600 } }); assert.equal(wakeCall(G), u.t); assert.equal(callFor(u.t), u.now); }
   // On a first voyage's tour there's the one button for waiting, and it's what the box names.
   for (const tour of [undefined, []]) { G = at(1015, {}); if (tour) G.S.tour = tour; G.S.flags.trunk = 4; const s = guide(G); assert.equal(s.do, tour ? 'Press “Wait an hour”, and go at 17:00.' : 'Press “Wait until the drill, 17:00”.'); assert.equal(!!s.until, !tour); assert.equal(!!nextUp(G), !tour); }
+});
+
+test('with fewer hints the yellow box speaks up for danger, for food and sleep, and on the last day, and otherwise there’s none', () => {
+  const at = (t, o = {}, room = 'library') => { const G = fresh({ seed: 3, voyage: 'cruise' }); skip(G, t); G.scene = null; delete G.S.muster; G.S.count = 0; G.S.flags = { burnt: 2, trunk: 4 }; for (const id in G.S.npc) Object.assign(G.S.npc[id], { room: 'ashore', mode: null, sus: 0, wp: [] }); put(G, room); Object.assign(G.S.me, { food: 90, rest: 90, neat: 90, bag: [], ...o }); return G; }, D = 1440;
+  const shows = G => { G.hint = null; const s = hint(G), h = herePanel(G, {}); assert.equal(/class="step/.test(h), !!s.do); assert.equal(/class="[^"]*\bnext\b/.test(placesSheet(G)), !!s.room && !!ROOMS[s.room]); assert.equal(/class="lesson/.test(backPanel(G)), !!s.do); if (!s.do) assert.doesNotMatch(h, / next"/); return s.id || ''; };
+  // Nothing to do, something to eat, somebody to see: it's up to you. The line at the top about what you came for stays as it is.
+  for (const [t, o] of [[D + 700, {}], [D + 740, { food: 50 }], [D + 1110, {}], [D + 1400, { rest: 60 }], [D + 700, { neat: 20 }]]) { const G = at(t, o), all = shows(G), line = aimLine(G); assert.ok(all, clock(t)); G.few = true; assert.equal(shows(G), '', clock(t)); assert.equal(aimLine(G), line); G.S.tour = []; assert.ok(shows(G), 'the tour’s the same either way'); }
+  const urgent = (G, id) => { const was = JSON.stringify(guide(G)); G.few = true; assert.equal(shows(G), id); G.hint = null; assert.equal(JSON.stringify(hint(G)), was); };
+  urgent(at(D + 740, { food: 15 }), 'food'); urgent(at(D + 740, { rest: 15 }), 'sleep'); urgent(at(last(fresh({ voyage: 'cruise' })) + 430), 'off');
+  let G = at(D + 740, { food: 50 }); G.S.flags.fell = 'food'; G.S.flags.collapsed = 1; urgent(G, 'eat');
+  G = at(D + 740); beside(G, 'dragan', { mode: 'approach', since: G.S.t, sus: 100 }); urgent(G, 'coming'); G = at(D + 740); beside(G, 'dragan', { mode: 'chase', since: G.S.t }); G.S.chase = 'dragan'; urgent(G, 'chase');
+  G = at(D + 740); G.S.muster = { from: G.S.t + 20, to: G.S.t + 90 }; urgent(G, 'muster');
+  // The menu says which it is, in the words the question was put in.
+  for (const [few, says] of [[false, 'Hints: all'], [true, 'Hints: only when it’s urgent']]) assert.match(menuSheet(true, true, true, few), new RegExp(`data-do="sound"[^>]*>Sound is on</button><button[^>]* data-do="hints"[^>]*>${says}</button>`));
 });
 
 test('on the last morning, with a card, it’s the gangway from seven until it opens; without one, a friend is for walking you down it', () => {

@@ -576,7 +576,7 @@ function plan(G) {
   // Once you've collapsed, whatever ran out comes before a wash until there's enough of it, and it says why.
   if (S.flags.fell && me[S.flags.fell] <= 60) {
     const food = S.flags.fell === 'food', why = `You collapsed because ${food ? 'Food' : 'Sleep'} ran out. If it happens again they’ll hand you over.`; s = food ? !wary(G, 'lido') && table(G, why) || eatBag(G, why) : !oversleeps() && bed(G, why);
-    if (s) return step(food ? 'eat' : 'sleep', s.why === why ? s : { ...s, why: `${why} ${s.why}` });
+    if (s) return step(food ? 'eat' : 'sleep', { ...s, fell: 1, ...(s.why === why ? {} : { why: `${why} ${s.why}` }) });
   }
   if (me.neat < 45 && (s = wash(G))) return step('neat', s);
   if (me.food < 60 && !wary(G, 'lido') && (s = table(G, 'One full meal lasts you most of a day.'))) return step('eat', s);
@@ -636,6 +636,9 @@ export function guide(G) {
   if (now.who && now.id !== 'report') G.named = now.who;
   G.hint = { s: now, t: S.t, there: there(G, now) }; return now;
 }
+// What's shown of it. With “Hints: only when it's urgent” in the menu (G.few) the box speaks up for danger, for food or sleep running
+// out and getting over it, and on the last day. The tour on a first voyage is the same either way.
+export function hint(G) { const s = guide(G); return !G.few || G.S.tour || s.hot || s.fell || today(G.S).last ? s : {}; }
 // Whether you're where the box wants you, so that all that's left is the button.
 export const there = (G, s) => { const { me, npc } = G.S; return s.who ? canTalk(G, s.who) || !!me.room && npc[s.who].room === me.room : !s.room || me.room === s.room || me.at === s.room; };
 // The first voyage's tour: six ideas, each hung on the first of the box's own steps that needs it. S.tour is the ones

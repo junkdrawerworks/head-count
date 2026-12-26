@@ -4,19 +4,19 @@ import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy
 import { won, GOT } from './goals.js';
 import { START_PORT } from './cast.js';
 import { start, change, drop, wakeCall, itsTime } from './acts.js';
-import { guide, there, onTour, stopped, nextUp, untilLabel } from './guide.js';
+import { hint, there, onTour, stopped, nextUp, untilLabel } from './guide.js';
 import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
 import { HEAR, heard, play, setSound, wakeSound, ambience, piano } from './sound.js';
 import { guardEdges } from './edge-guard.js';
-import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, below, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, titleHTML } from './ui.js';
+import { esc, tally, added, around, steady, namedHere, herePanel, backPanel, leavePanel, scenePanel, below, needsBar, aimLine, dayAndTime, placesSheet, notebook, auditSheet, levelLine, setupSheet, overLine, awaySheet, albumSheet, howSheet, endSheet, shareText, menuSheet, hintsLabel, hintsLine, titleHTML } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'head-count.v1', PREFS = 'head-count.prefs';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 // Whether it worked. In a private window it may not: the game still plays, it just won't be here tomorrow.
 const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return v !== null; } catch { return false; } };
-const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, ...load(PREFS) }; prefs.found = { ...prefs.found }; prefs.seen = { ...prefs.seen };
+const prefs = { face: 0, voyage: 'weekend', goal: 'passage', sound: true, hints: 'all', ...load(PREFS) }; prefs.found = { ...prefs.found }; prefs.seen = { ...prefs.seen };
 // Postcards are all that outlasts a voyage, and another tab may have some of its own: the higher count of each is kept.
 const gather = () => { const found = load(PREFS)?.found; for (const k in found) prefs.found[k] = Math.max(prefs.found[k] || 0, +found[k] || 0); };
 const keep = () => { gather(); store(PREFS, prefs); };
@@ -68,7 +68,7 @@ function frameTitle() {
 
 function begin(S) {
   shut(); away = false; canvas.classList.remove('wait');
-  G = S; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; slowed = null; minds = { sus: null, rang: {}, last: 0 }; thump = 0; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; V.leave = null; V.busy = false; glad = false; ticked = null; begun = performance.now();
+  G = S; G.few = prefs.hints === 'few'; view = 'game'; $('app').dataset.view = 'game'; V.demo = false; paused = false; speed = 1; slowed = null; minds = { sus: null, rang: {}, last: 0 }; thump = 0; waiting = 0; news = { tabs: [], tips: [] }; shown = ''; wasScene = null; allFolk = false; follow = true; saved = G.S.t; toEnd = 0; V.leave = null; V.busy = false; glad = false; ticked = null; begun = performance.now();
   $('feed').innerHTML = $('aloud').textContent = ''; voice = { say: new Map(), at: 0, step: '', low: {} }; panel.scrollTop = 0; $('app').classList.remove('asking'); canvas.tabIndex = 0; canvas.removeAttribute('aria-hidden');
   V.size(); V.z = V.w < 700 ? Math.max(V.fit(), Math.min(1.05, V.h / 400)) : Math.max(V.fit(), Math.min(1.25, V.h / 700)); V.x = G.S.me.x; V.y = floorY(G.S.me.d) - 60; V.clamp();
   refresh(true); wasScene = null; save({ claim: true });
@@ -81,6 +81,7 @@ function fresh(b) {
   const N = newGame({ seed: seed || Math.floor(Math.random() * 2 ** 31), voyage: prefs.voyage, goal: prefs.goal }); N.S.me.face = prefs.face;
   if (!prefs.seen.tour && !Object.keys(prefs.found).length) { N.S.tour = []; N.S.waits = 1; } prefs.seen.tour = 1; keep();      // the first voyage has a tour, and only the first, and its clock waits for you
   begin(N); banner('Day 1', `${START_PORT}. She sails at half past four`); play('hide');
+  if (!G.few && Object.values(prefs.found).reduce((n, k) => n + k, 0) >= 3) once('hints', 'You know the ship by now. If you’d rather work things out yourself, you can have fewer hints: it’s in the menu.');
 }
 
 // ---------- what just happened ----------
@@ -190,8 +191,8 @@ function refresh(force) {
   put($('pause'), paused ? ICON.play : ICON.pause); $('pause').classList.toggle('on', paused); $('pause').setAttribute('aria-label', paused ? 'Carry on' : 'Pause');
   text($('speed'), ['', '1×', '3×', '9×'][speed]); $('speed').classList.toggle('on', speed > 1); $('speed').setAttribute('aria-label', `Speed ${['', '1×', '3×', '9×'][speed]}`);
   // Where the box is pointing. If it said to wait, waiting stops as soon as it has something better.
-  // Waiting for something further off, it also stops for anything urgent that's come up since.
-  const s = G.scene || m.busy || m.asleep || S.over ? {} : guide(G); V.hint = s; if (!(waiting > 0)) due = null; else if (due && s.wait && !s.hot) idle = true; if (waiting > 0 && s.do && !s.wait && (idle || due && s.hot && s.id !== hot)) { waiting = 0; const why = stopped(G, s); if (why) feedLine(why, '', 0, true, false); }
+  // Waiting for something further off, or with fewer hints, it also stops for anything urgent that's come up since.
+  const s = G.scene || m.busy || m.asleep || S.over ? {} : hint(G); V.hint = s; if (!(waiting > 0)) due = null; else if (due && s.wait && !s.hot) idle = true; if (waiting > 0 && s.do && !s.wait && (idle || (due || G.few) && s.hot && s.id !== hot)) { waiting = 0; const why = stopped(G, s); if (why) feedLine(why, '', 0, true, false); }
   const done = onTour(G, s); if (done) ticked = { n: done, till: performance.now() + 2600 }; if (m.asleep && S.tour?.includes('sleep')) delete S.tour;      // one idea at a time, and the first night's the end of it
   const going = waiting > 0, to = going && due || s.until || nextUp(G), w = $('wait'), u = $('until');
   text(w, going && !due ? 'Stop waiting' : 'Wait an hour'); w.classList.toggle('on', going && !due); w.classList.toggle('next', !!s.wait && !s.until && !going);
@@ -286,20 +287,21 @@ const DO = {
   continue: () => { const S = voyage(); if (!S) { home(); return; } begin(restore(S)); if (G.scene || S.over || S.waits) return; paused = back = true; refresh(true); if (keys) panel.querySelector('.big').focus(); },
   resume: () => { paused = false; refresh(true); },
   how: () => show('how', howSheet()), album: () => { gather(); show('album', albumSheet(prefs.found)); }, close: () => sheet.close(),
-  menu: () => show('menu', menuSheet(prefs.sound, true, kept)),
+  menu: () => show('menu', menuSheet(prefs.sound, true, kept, G.few, G.S.tour)),
+  hints: b => { G.few = !G.few; prefs.hints = G.few ? 'few' : 'all'; keep(); b.textContent = hintsLabel(G.few); $('hints-are').textContent = hintsLine(G.few, G.S.tour); play('tap'); refresh(true); },
   sound: b => { prefs.sound = !prefs.sound; keep(); setSound(prefs.sound); b.textContent = `Sound is ${prefs.sound ? 'on' : 'off'}`; b.setAttribute('aria-pressed', prefs.sound); },
   giveup: b => { if (!sure(b, 'Press again to hand yourself in')) return; shut(); if (G.S.over) return; G.scene = null; end(G, 'caught'); happened(); },
   pause: () => { if (G.scene) return; paused = !paused; refresh(); }, speed: () => { speed = speed % 3 + 1; slowed = null; paused = false; refresh(); },
-  wait: () => { if (G.scene || $('wait').disabled) return; waiting = waiting > 0 && !due ? 0 : 60; due = null; idle = !G.S.me.busy && !!guide(G).wait; paused = false; refresh(); },
+  wait: () => { if (G.scene || $('wait').disabled) return; waiting = waiting > 0 && !due ? 0 : 60; due = null; const s = G.S.me.busy ? {} : hint(G); idle = !!s.wait; hot = s.hot ? s.id : ''; paused = false; refresh(); },
   // Until whatever's next. What the button says is what it does, so it goes by the box in the same way.
-  until: () => { if (G.scene || $('until').hidden || $('until').disabled) return; if (waiting > 0 && due) waiting = 0; else { const s = G.S.me.busy ? {} : guide(G); due = s.until || nextUp(G); if (!due) return; waiting = due.t - G.S.t; idle = !!s.wait; hot = s.hot ? s.id : ''; } paused = false; refresh(); }, findme: () => { follow = true; },
+  until: () => { if (G.scene || $('until').hidden || $('until').disabled) return; if (waiting > 0 && due) waiting = 0; else { const s = G.S.me.busy ? {} : hint(G); due = s.until || nextUp(G); if (!due) return; waiting = due.t - G.S.t; idle = !!s.wait; hot = s.hot ? s.id : ''; } paused = false; refresh(); }, findme: () => { follow = true; },
   places: () => { if (G.scene) return; show('places', placesSheet(G));
     // Opens at the room the box means, or the one you're in, or your deck: the list is three screens long.
     const m = G.S.me, b = sheet.querySelector('.body'), on = sheet.querySelector('.next') || sheet.querySelector('.here') || sheet.querySelector(`[data-arg="${m.at}"]`), at = on || b.querySelectorAll('h3')[7 - Math.round(m.d)], r = at.getBoundingClientRect(), o = b.getBoundingClientRect(); b.scrollTop = r.top - o.top - (on ? (b.clientHeight - r.height) / 2 : 0); if (keys) on?.focus({ preventScroll: true }); }, go: (b, arg) => { sheet.close(); go(arg); },
   // The yellow box: to the room or the person, and once you're there, to the button it names. Pressing that is up to you.
   step: () => {
     const m = G.S.me; if (G.scene || G.S.over || m.busy || m.asleep) return;
-    const s = guide(G); if (!there(G, s)) { if (m.goal === s.room && m.wp.length) { follow = true; paused = false; } else go(s.room); return; }
+    const s = hint(G); if (!there(G, s)) { if (m.goal === s.room && m.wp.length) { follow = true; paused = false; } else go(s.room); return; }
     if (s.tab) { book(s.tab); return; }
     const b = s.wait ? $(s.until ? 'until' : 'wait') : panel.querySelector('.next'); if (!b) return; play('tap'); b.scrollIntoView({ block: 'nearest' }); b.classList.remove('look'); void b.offsetWidth; b.classList.add('look');
   },
