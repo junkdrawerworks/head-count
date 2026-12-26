@@ -973,6 +973,33 @@ test('you get one go a day at “I’ll only be a minute”, whoever has the gan
   assert.ok(waits > 8 && bags > 8, `${waits} ${bags}`);
 });
 
+test('carrying a case down is one go a day too, a separate one, and after that the box has something else for you', () => {
+  const minute = /only be a minute/, bag = /^Pick up a case and carry it down$/, eye = /^(He|She)’s got (his|her) eye on you now$/, friendless = G => { for (const id in G.S.npc) Object.assign(G.S.npc[id], { warm: 0, ally: 0 }); }, calm = G => { G.S.chase = null; G.scene = null; for (const id in G.S.npc) Object.assign(G.S.npc[id], { mode: null, sus: 0, wp: [] }); };
+  const on = (G, who, out) => { const { npc } = G.S; npc.gil.room = npc.dragan.room = 'prom'; Object.assign(npc[who], { room: 'lobby', what: 'gate' }); put(G, 'lobby'); G.S.me.out = out; return gangwayScene(G).opts; }, row = (G, who, out) => { const o = on(G, who, out).filter(o => !o.bye); assert.equal(o.length, 1); return o[0]; };
+  // Pressed until it doesn't come off, on a copy each time, so that it's the first go.
+  const refused = (G, who, out, re) => { for (let k = 0; k < 90; k++) { const was = JSON.stringify(G.S), o = row(G, who, out); assert.match(o.t, re); o.f(); if (!G.S.over) { calm(G); return; } G.S = JSON.parse(was); G.S.r += 977; } assert.fail('he let you off every time'); };
+  for (const who of ['gil', 'dragan']) for (const other of ['gil', 'dragan']) {
+    const G = fresh({ voyage: 'long', seed: 5 }), S0 = G.S, port = S0.days.findIndex(d => d.port && !d.last), said = other === 'gil' ? 'He’s got his eye on you now' : 'She’s got her eye on you now'; skip(G, port * 1440 + 700); friendless(G); S0.goal.id = 'letter'; S0.goal.done = true;
+    assert.equal(row(G, who, 'steward').s, 'As if it’s your job, and you get one go a day'); const then = JSON.stringify(G.S);
+    refused(G, who, 'steward', bag); let o = row(G, other, 'steward'); assert.deepEqual([o.t, o.s, o.off], [said, 'You get one go a day at that. Come back in your own clothes, with a card or a friend', 1]); assert.equal(row(G, other, 'boiler').off, 1, 'another uniform is another go'); assert.deepEqual(gate(G), { t: '', p: 0, open: false });
+    // That leaves you the other one, and the other way about, and both of them again tomorrow.
+    refused(G, who, 'casual', minute); assert.ok(eye.test(row(G, other, 'casual').t) && eye.test(row(G, other, 'steward').t)); skip(G, port * 1440 + 1690); friendless(G); assert.ok(bag.test(row(G, 'gil', 'steward').t) && minute.test(row(G, 'gil', 'casual').t));
+    G.S = JSON.parse(then); refused(G, who, 'casual', minute); assert.ok(bag.test(row(G, other, 'steward').t));
+  }
+  // However often you press it, it comes off about six times in ten, and not every time.
+  let off = 0; { const G = fresh(); skip(G, last(G) + 860); friendless(G); const then = JSON.stringify(G.S); for (let i = 1; i <= 60; i++) { G.S = JSON.parse(then); G.S.r = i * 7919; for (let k = 0; k < 9 && !G.S.over; k++) { row(G, 'gil', 'steward').f(); if (!G.S.over) calm(G); } off += !!G.S.over; } assert.ok(off > 24 && off < 48, `${off} of 60 got off`); }
+  // The box doesn't spend it while there's still the bosun's lunch to come, says it's one go when it does, and never sends you back.
+  let sent = 0; for (let seed = 1; seed <= 3; seed++) for (const min of [540, 620, 800, 860, 930]) {
+    const G = fresh({ seed }), own = { k: 'outfit', o: 'casual', n: 'Your own clothes' }, says = (room = 'library') => { put(G, room); Object.assign(G.S.me, { food: 80, rest: 80, neat: 80, hidden: false }); Object.assign(G.S.npc.gil, { room: 'lobby', what: 'gate' }); G.hint = null; return advice(G); }; skip(G, last(G) + min); friendless(G); calm(G); Object.assign(G.S.me, { out: 'steward', bag: [own] });
+    if (min < 690) { assert.match(says(), /The bosun won’t stand there all day/); assert.doesNotMatch(says(), /case/); } else { assert.match(says(), /Then “Pick up a case and carry it down”\. It’s better than even, and you get one go\. She sails at 16:00\./); sent++; }
+    refused(G, 'gil', 'steward', bag); if (min < 690) { assert.match(says(), /The bosun’s got his eye on you now, and you’ve no card and no friend to walk off with/); assert.doesNotMatch(says(), /own clothes|case/); continue; }
+    assert.match(says(), /Wear Your own clothes”, from your bag\. In your own clothes you could still try “I’ll only be a minute”\. It’s a long shot, and you get one go\./); Object.assign(G.S.me, { out: 'casual', bag: [{ k: 'outfit', o: 'steward', n: 'Steward’s jacket' }] }); assert.match(says(), /Then “I’ll only be a minute”\. It’s a long shot, and you get one go\./);
+    refused(G, 'gil', 'casual', minute); assert.match(says(), /You’ve nothing that will get you past the bosun/); assert.doesNotMatch(says(), /gangway|case|minute/);
+    end(G, 'caught', { how: 'gate', who: 'gil', port: null }); assert.match(lesson(G), /^Next time, get a key card, make a friend/);
+  }
+  assert.equal(sent, 9); assert.match(notebook(fresh(), 'why'), /one go a day at “I’ll only be a minute”, and one at carrying a case down in a uniform\./);
+});
+
 test('being caught is one of the twelve postcards, and not a way of leaving', () => {
   const says = n => albumSheet(Object.fromEntries(Object.keys(ENDINGS).reverse().slice(0, n).map(k => [k, 1]))).match(/<p>([^<]*)/)[1];
   assert.equal(says(0), 'There are 12 ways a voyage can end. You get a postcard for each.'); assert.equal(says(1), 'You’ve 1 of the 12 postcards. There’s one for every way a voyage can end.'); assert.equal(says(3), 'You’ve 3 of the 12 postcards. There’s one for every way a voyage can end.'); assert.equal(says(12), 'You’ve all 12 postcards. There’s one for every way a voyage can end.');

@@ -357,6 +357,8 @@ export function deskScene(G, id) {
 }
 // Who has the gangway: the bosun, or Ms. Dragan when she's in the Lobby at a port of call, or nobody.
 export function onGate(G) { const S = G.S, gil = S.npc.gil, on = gil.room === 'lobby' && gil.what === 'gate', dragan = S.npc.dragan.room === 'lobby'; return dragan && !today(S).last ? 'dragan' : on || dragan ? 'gil' : null; }
+// What you get one go a day at, and where it's kept that you've had it. Being turned away with one leaves you the other.
+const ONCE = { bluff: 'minute', porter: 'suitcase' };
 export function gangwayScene(G) {
   const S = G.S, me = S.me, day = today(S), lv = level(S), who = onGate(G), opts = [], last = day.last;
   const fin = (kind, extra = {}) => end(G, last || goalDone(S) && S.goal.id !== 'passage' ? kind : 'early', { port: day.port, was: kind, gate: who, ...extra });
@@ -366,20 +368,22 @@ export function gangwayScene(G) {
     return { who: null, text: `There’s a gangway, a clipboard and an empty stool. Nobody’s on it.${desk ? ` ${desk === 'finch' ? 'Mr. Finch' : 'Bea'} is at the desk behind you, writing something down.` : ''}`, tense: desk ? 1 : 0, opts: [{ t: 'Walk off', s: [desk ? 'Don’t hurry' : '', note].filter(Boolean).join('. '), ...(desk ? { p: pp } : {}), f: () => { if (!desk || chance(S, pp)) return fin('lunch'); S.npc[desk].sus = 80; return challenge(G, desk, 'gate'); } }, { t: 'Not yet', bye: 1, f() {} }] };
   }
   const he = G.P[who].p, He = he === 'she' ? 'She' : 'He', him = he === 'she' ? 'her' : 'him', his = he === 'she' ? 'her' : 'his';
-  const fail = (text, o) => { if (o.kind === 'bluff') S.used.minute = S.t; S.tried = { kind: o.kind, p: o.p, who: o.who, better: better(o) }; S.npc[who].sus = 100; S.npc[who].odd = odd(G, who, 'gate'); if (who === 'dragan') return caughtScene(G, who, 'gate', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
+  const fail = (text, o) => { if (ONCE[o.kind]) S.used[ONCE[o.kind]] = S.t; S.tried = { kind: o.kind, p: o.p, who: o.who, better: better(o) }; S.npc[who].sus = 100; S.npc[who].odd = odd(G, who, 'gate'); if (who === 'dragan') return caughtScene(G, who, 'gate', text); startReport(G, who); return { who, text, opts: [{ t: 'Step back inside', f() {} }] }; };
   // What you had to show and didn't, if it was likelier than what you tried, for the last page. In a uniform, that's what you'd have had out of it.
   const better = tried => { const out = me.out; me.out = 'casual'; const o = gangwayScene(G).opts.filter(o => ['card', 'borrowed', 'family'].includes(o.kind) && o.kind !== tried.kind && o.p >= .5 && o.p > tried.p).sort((a, b) => b.p - a.p)[0]; me.out = out; return o && { kind: o.kind, p: o.p, who: o.who }; };
   const add = (t, s, pp, kind, extra, no) => { pp = clamp(pp - (me.neat < 40 ? .12 : 0)); const o = { t, s: [s, note].filter(Boolean).join('. '), p: pp, kind, who: extra.who, f: () => chance(S, pp) ? fin(kind, extra) : fail(no, o) }; opts.push(o); };
+  // What takes nothing but nerve is one go a day each, whoever's there to see it: they tell each other.
+  const spent = then => opts.push({ t: `${He}’s got ${his} eye on you now`, s: ['You get one go a day at that', then].filter(Boolean).join('. '), off: 1, f() {} });
   if (OUTFITS[me.out].k === 'pax') {
     if (S.id) add('Hand over your key card', `${S.id.n}, ${S.id.cabin}`, .98, 'card', {}, '');
     const card = me.bag.find(b => b.k === 'card');
     if (card) add('Hand over the card you borrowed', card.n, .8 - lv * .07, 'borrowed', { who: card.who }, `“You’ve gone ashore already,” ${he} says. “Ten minutes ago. Taller.”`);
     const f = Object.keys(S.npc).filter(o => !G.P[o].crew && !G.P[o].kid && (S.npc[o].ally || S.npc[o].warm >= 60)).sort((a, b) => (S.npc[b].ally ? 100 : 0) + S.npc[b].warm - (S.npc[a].ally ? 100 : 0) - S.npc[a].warm)[0];
     if (f) add(`Walk down with ${G.P[f].n}`, S.npc[f].room === 'ashore' ? `They’ve come back up for you${S.npc[f].ally ? '' : ', and think you’ve got a ticket'}` : S.npc[f].ally ? 'They’ve been waiting for you' : 'They think you’ve got a ticket', S.npc[f].ally ? .93 - lv * .04 : .66 - lv * .08, 'family', { who: f }, `“One card, two people,” ${he} says. “I can count to two.”`);
-    // One go a day, whoever's there to hear it: they tell each other.
-    if (S.used.minute !== undefined) opts.push({ t: `${He}’s got ${his} eye on you now`, s: `You get one go a day at that${opts.length ? '' : '. Come back with a card or a friend'}`, off: 1, f() {} });
+    if (S.used.minute !== undefined) spent(opts.length ? '' : 'Come back with a card or a friend');
     else add('“I’ll only be a minute.”', `${opts.length ? `${He}’ll want to see a card` : 'It’s all you’ve got'}, and you get one go a day`, .16 - lv * .04 + (S.npc.gil.warm > 40 ? .4 : 0), 'bluff', {}, `“Card,” ${he} says. You haven’t got one. ${He} can see you haven’t got one.`);
-  } else add('Pick up a case and carry it down', 'As if it’s your job', .6 - lv * .1, 'porter', {}, `“Bags go off from the hold,” ${he} says. “Everyone knows that. Who are you?”`);
+  } else if (S.used.suitcase !== undefined) spent('Come back in your own clothes, with a card or a friend');
+  else add('Pick up a case and carry it down', 'As if it’s your job, and you get one go a day', .6 - lv * .1, 'porter', {}, `“Bags go off from the hold,” ${he} says. “Everyone knows that. Who are you?”`);
   opts.push({ t: 'Not yet', bye: 1, f() {} });
   return { who, text: who === 'dragan' ? 'Ms. Dragan has the gangway. She looks at every face, and then at every card, and then at the face again.' : 'The bosun has a stool, a clipboard and a machine that beeps. “Card, please. Mind the step.”', opts, tense: 1 };
 }
