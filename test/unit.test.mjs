@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inside, newGame, restore, tick, goTo, startReport, canEnter, evidence, end, end as end_, level, hour, odd, oddness, watchers, VOYAGES, OUTFITS } from '../js/world.js';
 import { ROOMS, ROOM_LIST, CABINS, STAIRS, route, the } from '../js/ship.js';
-import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
+import { start, actsHere, ACTS, drop, MEALS, give, wakesAt, wakeTime, wakeCall, trunkOdds, porterOdds, gossipTip } from '../js/acts.js';
 import { challenge, gangwayScene, onGate, collapseScene, caughtScene, canTalk, talk, deskScene, foundScene, telegramScene, feeling } from '../js/talk.js';
 import { ENDINGS, GOALS, endingText, won, goalSteps, goalLine, tipText, tipTimes, tipsKept, gaveAway, lesson, waysOff, TIPS } from '../js/goals.js';
 import { advice, guide, gate, fits, cabins, aimed, tour, onTour, stopped, TOUR } from '../js/guide.js';
@@ -12,7 +12,7 @@ import { PORTS, START_PORT, HOME_PORT, TOPICS, LOST } from '../js/cast.js';
 import { reason, was, next, KEYS } from '../js/noticed.js';
 import { HEAR } from '../js/sound.js';
 import { deal } from '../js/rng.js';
-import { again, nameOf, tag, stopBusy, keepsake, nailed, awake, clock, docked, LEVELS } from '../js/world.js';
+import { again, wake, nameOf, tag, stopBusy, keepsake, nailed, awake, clock, docked, LEVELS } from '../js/world.js';
 import { notebook, herePanel, placesSheet, endSheet, dayAndTime, titleHTML, setupSheet, shareText, steady, scenePanel, albumSheet, howSheet, auditSheet } from '../js/ui.js';
 
 // Runs the clock on with you out of the way, fed and rested.
@@ -553,6 +553,25 @@ test('the ship’s horn wakes you on the last morning, and everything that says 
   // At a port on the way she lets you sleep, and awake on the last morning you're told the same as ever.
   let G = fresh({ voyage: 'cruise' }); skip(G, 2 * 1440 + 420); put(G, 'bag'); alone(G); Object.assign(G.S.me, { rest: 20, food: 90 }); start(G, 'sleep'); run(G, 2 * 1440 + 500); assert.ok(G.S.me.asleep && G.S.t >= 2 * 1440 + 500);
   G = fresh(); skip(G, last(G) + 460); tick(G, 10); assert.ok(G.out.some(e => /^Tied up at Port Amity, the last port\./.test(e.text)));
+});
+
+test('asleep, “Wake me at” gets you up for the Bridge or for breakfast, and nothing changes unless you press it', () => {
+  const alone = G => { for (const id in G.S.npc) Object.assign(G.S.npc[id], { room: 'ashore', mode: null, sus: 0, hold: 1e9 }); }, button = h => h.match(/data-do="call" aria-pressed="(true|false)">Wake me at (\d+:\d\d)</), run = G => { for (let i = 0; i < 700 && G.S.me.asleep; i++) { alone(G); tick(G, 1); G.scene = null; G.S.audit = false; } return clock(G.S.t); };
+  const lie = (goal, t, o = {}) => { const G = fresh({ voyage: 'cruise', goal }); skip(G, t); put(G, 'bag'); alone(G); Object.assign(G.S.me, { hidden: true, food: 90, rest: 5, ...o }); start(G, 'sleep'); G.out.length = 0; return G; }, says = G => G.out.filter(e => e.type === 'say').map(e => e.text);
+  const DAY = 1440;
+  for (const [goal, t, at, line, o] of [['passage', DAY + 1350, '7:00', 'It’s 7:00. Breakfast is on in the Lido Buffet.'], ['log', DAY + 1350, '4:45', 'It’s 4:45. Old Pell shuts his eyes on the Bridge just after five.'], ['log', 2 * DAY + 60, '4:45', 'It’s 4:45. Old Pell shuts his eyes on the Bridge just after five.'], ['log', 2 * DAY + 290, '7:00', 'It’s 7:00. Breakfast is on in the Lido Buffet.']]) {
+    // Left alone you sleep as long as you ever did, and the button says what it'll do and that it's done it.
+    let G = lie(goal, t, o); const me = G.S.me, longer = wakeTime(G); assert.deepEqual(button(herePanel(G, {})).slice(1), ['false', at]); run(G); assert.ok(Math.abs(G.S.t - longer) <= 2, `${G.S.t}, not ${longer}`); assert.doesNotMatch(says(G).join(), /It’s/);
+    G = lie(goal, t, o); G.S.me.asleep.call = wakeCall(G); let h = herePanel(G, {}); assert.deepEqual(button(h).slice(1), ['true', at]); assert.match(h, new RegExp(`You’ll wake at ${at}, or if somebody finds you\\.`));
+    // It's kept if you leave the page.
+    G = restore(JSON.parse(JSON.stringify(keepsake(G)))); assert.equal(run(G), at); assert.equal(says(G).at(-1), line);
+  }
+  // With the picture taken it's breakfast. Once you'd be up by yourself anyway, there's nothing to offer.
+  let G = lie('log', DAY + 1350); G.S.goal.shots.bridge = 1; assert.equal(button(herePanel(G, {}))[2], '7:00');
+  for (const [t, o] of [[DAY + 1350, { rest: 90 }], [DAY + 780, {}], [last(G) + 480, {}]]) assert.equal(button(herePanel(lie('passage', t, o), {})), null, clock(t));
+  // Hunger, being found and Get up all come first.
+  G = lie('passage', DAY + 1350, { food: 12 }); G.S.me.asleep.call = 2 * DAY + 420; run(G); assert.ok(G.S.t < 2 * DAY + 420); assert.equal(says(G).at(-1), 'You wake up hungry.');
+  G = lie('passage', DAY + 1350); G.S.me.asleep.call = 2 * DAY + 420; wake(G); start(G, 'sleep'); assert.equal(button(herePanel(G, {}))[1], 'false', 'last time’s call');
 });
 
 test('the box keeps to one thing while you walk to it, and looking at it changes nothing', () => {

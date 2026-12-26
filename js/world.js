@@ -6,7 +6,7 @@ import { ROOMS, CABINS, cabinId, route, zoneAt, STAIRS, the, inThe } from './shi
 import { PARTIES, CREW, NOSHOWS, PORTS, HOME_PORT, LOST } from './cast.js';
 import { DAY, HORN, calendar, crewPlan, partyPlan, stewardOf } from './plan.js';
 import { challenge, foundScene, caughtScene, collapseScene, telegramScene } from './talk.js';
-import { ACTS, SHOW } from './acts.js';
+import { ACTS, SHOW, callFor, itsTime } from './acts.js';
 import { setGoal, goalDone, tooLate } from './goals.js';
 import { reason, was, next } from './noticed.js';
 
@@ -513,7 +513,8 @@ function needs(G, dt) {
   if (me.asleep) {
     if (NEST[me.room]) usedBed(S, me.room, h);
     me.rest = Math.min(100, me.rest + me.asleep.q * h); me.food = Math.max(0, me.food - 1.5 * h); me.neat = Math.max(0, me.neat - me.asleep.dirt * h);
-    if (S.t >= me.asleep.until || (me.rest >= 100 && !me.asleep.lie)) wake(G, me.rest > 85 ? 'You wake up properly rested.' : 'You wake up.');
+    if (S.t >= me.asleep.call) wake(G, itsTime(me.asleep.call, callFor(me.asleep.call)));
+    else if (S.t >= me.asleep.until || (me.rest >= 100 && !me.asleep.lie)) wake(G, me.rest > 85 ? 'You wake up properly rested.' : 'You wake up.');
     else if (me.food < 6) wake(G, 'You wake up hungry.');
   } else {
     me.rest = Math.max(0, me.rest - 4.6 * h * (S.chase ? 4 : 1)); me.food = Math.max(me.busy?.asked ? Math.min(me.food, .1) : 0, me.food - HUNGER * h);      // nobody starves with their dinner in front of them

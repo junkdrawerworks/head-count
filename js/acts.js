@@ -217,8 +217,19 @@ export const horn = S => (S.days.length - 1) * 1440 + HORN;
 // When you'd wake if you lay down now: rested, hungry, ten hours on, when they want their sofa back, or when the horn goes on the
 // last morning, whichever comes first.
 export function wakesAt(G, q = bed(G)?.[0] ?? 8.5) { const { t, me, sofa } = G.S, goes = horn(G.S), till = sofa && ROOMS[me.room]?.num === sofa.cabin && G.S.id?.cabin !== sofa.cabin ? sofa.until - t : 600; return Math.min(goes > t ? goes : Infinity, t + Math.max(0, Math.min(600, till, (100 - me.rest) / q * 60, (me.food - 6) / 1.5 * 60))); }
-// Once you're asleep there's a longest you'll sleep for, as well.
-export const wakeTime = G => Math.min(wakesAt(G, G.S.me.asleep.q), G.S.me.asleep.until);
+// Once you're asleep there's a longest you'll sleep for, as well, and there's whatever you've asked to be woken at.
+const byYourself = G => Math.min(wakesAt(G, G.S.me.asleep.q), G.S.me.asleep.until);
+export const wakeTime = G => Math.min(byYourself(G), G.S.me.asleep.call ?? Infinity);
+// “Wake me at”, while you're asleep: a quarter to five if you've still to photograph the Bridge, or seven, for breakfast. Nothing, if
+// you'd be awake by then anyway.
+export const BRIDGE_CALL = 285;
+export function wakeCall(G) {
+  const S = G.S, on = m => { const t = Math.floor(S.t / 1440) * 1440 + m; return t > S.t ? t : t + 1440; }, t = Math.min(on(MEALS[0][1] * 60), S.goal.id === 'log' && !S.goal.shots.bridge ? on(BRIDGE_CALL) : Infinity);
+  return S.me.asleep.call ?? (t < byYourself(G) ? t : null);
+}
+export const callFor = t => t % 1440 === BRIDGE_CALL ? 'Old Pell shuts his eyes on the Bridge just after five.' : 'Breakfast is on in the Lido Buffet.';
+// What you're told at a time you've slept or waited until.
+export const itsTime = (t, now) => `It’s ${clock(t)}. ${now}`;
 function wakeLine(G) {
   const S = G.S, t = wakesAt(G), last = (S.days.length - 1) * 1440, at = at5(t);
   return t > last + 960 ? 'You’d sleep past 16:00, and she sails' : t === horn(S) ? `Until the ship’s horn, at ${at}` : t > last + 510 ? `Until about ${at}, after the gangway opens` : `Until about ${at}`;

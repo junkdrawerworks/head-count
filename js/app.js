@@ -3,7 +3,7 @@ import { ROOMS, floorY } from './ship.js';
 import { newGame, restore, opens, keepsake, tick, goTo, evidence, wake, stopBusy, end, hour, level, tag as called, awake, docked, today } from './world.js';
 import { won, GOT } from './goals.js';
 import { START_PORT } from './cast.js';
-import { start, change, drop } from './acts.js';
+import { start, change, drop, wakeCall } from './acts.js';
 import { guide, there, onTour, stopped } from './guide.js';
 import { talk, canTalk, feeling, challenge, caughtScene } from './talk.js';
 import { makeView } from './draw.js';
@@ -311,7 +311,7 @@ const DO = {
     if (leaving?.it !== it || now - leaving.t > 4000) { leaving = { it, t: now }; setTimeout(() => { if (leaving?.it === it && performance.now() - leaving.t > 3900) { leaving = null; if (view === 'game') refresh(true); } }, 4000); refresh(true); return; }
     if (now - leaving.t < 350) return; leaving = null; drop(G, +i); happened(); refresh(true);
   },
-  rest: () => { const o = hid()[0][0]; if (o) panel.scrollBy({ top: o.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8, behavior: still.matches ? 'auto' : 'smooth' }); }, stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
+  rest: () => { const o = hid()[0][0]; if (o) panel.scrollBy({ top: o.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8, behavior: still.matches ? 'auto' : 'smooth' }); }, stop: () => { stopBusy(G); refresh(true); }, getup: () => { wake(G); refresh(true); }, call: () => { const a = G.S.me.asleep; if (!a) return; if (a.call) delete a.call; else a.call = wakeCall(G) || undefined; play('tap'); refresh(true); }, allfolk: () => { allFolk = true; refresh(true); },
   share: async () => { const t = shareText(G), out = $('shared'); try { await navigator.clipboard.writeText(t); out.innerHTML = '<p class="got" style="margin-top:12px">Copied. Paste it wherever you like.</p>'; } catch { out.innerHTML = `<textarea rows="4" readonly aria-label="The result">${esc(t)}</textarea>`; const box = out.firstChild; box.style.height = `${box.scrollHeight + 4}px`; box.select(); } out.scrollIntoView({ block: 'nearest' }); },
 };
 // A first voyage's clock starts with the first thing you tap, or the first key: not with opening the menu to leave, and not

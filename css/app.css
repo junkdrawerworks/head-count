@@ -113,6 +113,7 @@ canvas.drag { cursor: grabbing; }
 :is(.act, .person, .dock button).next { box-shadow: inset 0 0 0 2.5px var(--brass), 0 2px 0 var(--brass); scroll-margin-bottom: 24px; }
 .look { animation: look .9s ease-out; } @keyframes look { 0%, 50% { outline: 3px solid var(--brass); outline-offset: 0; } 25%, 75% { outline: 3px solid var(--brass); outline-offset: 5px; } 100% { outline: 3px solid transparent; outline-offset: 0; } }
 @media (hover: hover) { .act:hover:not(:disabled), .person:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--ink), 0 2px 0 var(--ink); } }
+.act[aria-pressed=true] { background: var(--brass); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .act.main { background: var(--ink); color: #fff; box-shadow: 0 2px 0 #0f0713; } .act.main small { color: #d9cbe2; }
 .person { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line), 0 2px 0 var(--line); font-size: 14.5px; font-weight: 600; line-height: 1.17; }
 .person:disabled { box-shadow: inset 0 0 0 1.5px var(--line); background: transparent; }
@@ -122,7 +123,7 @@ canvas.drag { cursor: grabbing; }
 .person.wary small { color: #8a5a00; font-weight: 600; } .person.hot small { color: var(--red); font-weight: 700; } .person.friend small { color: var(--teal); font-weight: 600; }
 .more { grid-column: 1 / -1; min-height: 44px; padding: 6px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
 .doing { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; }
-.doing p { font-size: 14.5px; font-weight: 500; line-height: 1.3; } .doing .act { margin-top: 8px; } .doing .act + p { margin-top: 9px; }
+.doing p { font-size: 14.5px; font-weight: 500; line-height: 1.3; } .doing .act { margin-top: 8px; } .doing .acts + p { margin-top: 9px; } .doing .acts .act { text-align: center; } .doing .act:only-child { grid-column: 1 / -1; }
 .doing i { display: block; height: 9px; margin: 8px 0 10px; border-radius: 5px; background: #e2d7e8; overflow: hidden; } .doing i::before { content: ''; display: block; height: 100%; width: calc(var(--v) * 1%); background: var(--teallite); }
 .bag { display: flex; flex-wrap: wrap; gap: 6px; }
 .bag li { display: flex; align-items: stretch; min-height: 44px; border-radius: 9px; background: #e4d9eb; font-size: 14.5px; font-weight: 600; overflow: hidden; }
@@ -261,7 +262,7 @@ textarea { width: 100%; margin-top: 10px; padding: 9px 11px; border: 1.5px solid
   .sheet { border: 2px solid; }
   :is(.act, .person, .opt, .big, .step, .key, .tally, .findme, .more, .close, .dock button, .deck button, .bag li, .tabs button, .pick span, .doing, .fold, .clue, .lesson, .cards li, .stats li, .feed p, kbd) { border: 1px solid; } .feed p { border-left-width: 5px; }
   :is(.need, .doing) i { height: 11px; border: 1px solid CanvasText; background: Canvas; } .dock i, .tabs .new { border: 5px solid Highlight; } :is(.act, .person, .dock button).next { border: 3px solid Highlight; }
-  :is(.need, .doing) i::before { forced-color-adjust: none; background: Highlight !important; } :is(.key.on, .dock button.on, .tabs [aria-selected=true], .deck .here, .pick input:checked + span) { forced-color-adjust: none; background: Highlight; color: HighlightText; } :is(.deck .here, .pick input:checked + span) small { color: inherit !important; }
+  :is(.need, .doing) i::before { forced-color-adjust: none; background: Highlight !important; } :is(.key.on, .dock button.on, .act[aria-pressed=true], .tabs [aria-selected=true], .deck .here, .pick input:checked + span) { forced-color-adjust: none; background: Highlight; color: HighlightText; } :is(.deck .here, .pick input:checked + span) small { color: inherit !important; }
   .steps li::before { border: 2px solid; } .steps li:is(.done, .have)::before { forced-color-adjust: none; background: Highlight; } .panel::after { display: none; } .chased .stage { outline: 4px solid Highlight; outline-offset: -4px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } .banner { animation-duration: 4.2s !important; animation-timing-function: step-end; } .panel.fresh .opts, .sheet.fresh > footer { animation-duration: .45s !important; animation-timing-function: step-end; } }

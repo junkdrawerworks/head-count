@@ -4,7 +4,7 @@ import { TOPICS, START_PORT, lostThing } from './cast.js';
 import { portrait, myLook, YOU } from './figure.js';
 import { VOYAGES, OUTFITS, LEVELS, level, dayOf, dayNo, dayName, hour, today, clock, at5, docked, canEnter, inside, watchers, awake, tag, darkRoom, odd, outOfPlace, lookingUntil } from './world.js';
 import { GOALS, ENDINGS, goalSteps, goalLine, clueHints, waysOff, OFF, whose, GROUPS, groupOf, tipText, tipTimes, tipsKept, endingText, won, gaveAway, lesson } from './goals.js';
-import { actsHere, full, BAG, MEALS, wakeTime, horn, shut, serving, whatsOn, EVENT, SHOW } from './acts.js';
+import { actsHere, full, BAG, MEALS, wakeTime, wakeCall, horn, shut, serving, whatsOn, EVENT, SHOW } from './acts.js';
 import { guide, there, tour, aimed } from './guide.js';
 import { reason } from './noticed.js';
 import { canTalk, feeling, met, oddsWord, wouldDo, LIKES } from './talk.js';
@@ -97,7 +97,7 @@ function sleeping(G) {
   const m = h >= 21 || h < 10 ? MEALS[0] : MEALS.find(m => m[2] > h), up = S.goal.id === 'log' && !S.goal.shots.bridge && (h >= 20 || h < 5.8) ? 'Old Pell shuts his eyes on the Bridge from just after 5:00 until 6:00.'
     : S.t > last - 240 && S.t < last + 540 && S.aim === 'porter' && aimed(G)?.have ? 'Porters carry the bags ashore from 7:45 to 9:00.' : S.t > last - 240 ? S.t < last + 510 ? S.goal.clues && !S.goal.done ? `${S.goal.id === 'letter' ? 'Birdie' : 'Whoever has the ring'} goes ashore ${h < 12 ? 'this morning' : 'tomorrow'}, any time from 8:30.` : 'The gangway opens at 8:30.' : 'The gangway’s open until 16:00.' : r?.num && r.num === S.sofa?.cabin && r.num !== S.id?.cabin ? 'The sofa’s yours until 9:00.'
     : m && `${cap(m[0])} is on in the Lido Buffet ${h >= m[1] && h < m[2] ? '' : `from ${five(m[1])} `}until ${five(m[2])}.`;
-  return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake ${wakes === horn(S) ? `at ${at5(wakes)}, when the ship’s horn goes` : `about ${at5(wakes)}`}${safe ? '' : ', or if somebody finds you'}.`, up];
+  return [wakes > last + 960 ? 'You’ll sleep past 16:00, when she sails. Get up before then.' : `You’ll wake ${wakes === horn(S) ? `at ${at5(wakes)}, when the ship’s horn goes` : wakes === S.me.asleep.call ? `at ${clock(wakes)}` : `about ${at5(wakes)}`}${safe ? '' : ', or if somebody finds you'}.`, up];
 }
 // While you walk down the gangway there's nothing else to press.
 export function leavePanel(G) {
@@ -124,7 +124,7 @@ export function herePanel(G, ui) {
   const locked = me.at && !canEnter(G, me.at) ? `It’s locked. ${ROOMS[me.at].num ? 'You’d need a pass key, or their card.' : `An officer’s key ring opens it. ${S.tips.includes('sauna') ? 'Staff Captain Vane leaves his in the Spa from about 17:15 to 18:00.' : 'Officers carry them.'}`}` : '';
   let h = `<h2>${esc(whereName(G))}</h2>${locked ? `<p class="state locked">${locked}</p>` : ''}<p class="state ${cls}" data-live="seen">${lead ? `<span class="lead">${lead}</span>` : ''}${esc(st)}</p>${no ? `<p class="state">${esc(no)}</p>` : ''}`;
   if (me.busy) h += `<div class="doing">${esc(me.busy.label)}<i style="--v:${((1 - me.busy.left / me.busy.total) * 100).toFixed(0)}"></i>${me.busy.id === 'talked' ? '' : '<button type="button" class="act" data-do="stop">Stop</button>'}</div>`;
-  else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><p>${esc(sleeping(G)[0])}</p><button type="button" class="act" data-do="getup">Get up</button>${sleeping(G)[1] ? `<p>${esc(sleeping(G)[1])}</p>` : ''}</div>`;
+  else if (me.asleep) h += `<div class="doing">${ROOMS[me.room]?.id === 'medical' ? 'In a real bed, with the curtain round it' : 'Getting some sleep'}<i style="--v:${me.rest.toFixed(0)}"></i><p>${esc(sleeping(G)[0])}</p><div class="acts"><button type="button" class="act" data-do="getup">Get up</button>${wakeCall(G) ? `<button type="button" class="act" data-do="call" aria-pressed="${!!me.asleep.call}">Wake me at ${clock(wakeCall(G))}</button>` : ''}</div>${sleeping(G)[1] ? `<p>${esc(sleeping(G)[1])}</p>` : ''}</div>`;
   else h += stepBox(G, s, named, ui.ticked);
   if (acts.length) h += `<h3>What you could do</h3><div class="acts">${acts.map(actRow).join('')}</div>`;
   // The first six. Somebody who was in the list and is under the box now keeps their place in it.
