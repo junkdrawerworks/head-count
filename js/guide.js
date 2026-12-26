@@ -152,7 +152,7 @@ function bed(G, why, lent) {                                               // le
   const slept = Object.keys(S.nest).some(r => nightsIn(S, r) || S.hot[r] > S.t), free = ['bag', 'linen3', 'linen2', 'stores', 'laundry', 'boat', 'engine'].filter(r => empty(G, r, 10) && !(r === 'boat' && (today(S).rough || bosunDue(S, 600)))), dry = free.filter(r => r !== 'boat'), all = level(S) > 1 && dry.length ? dry : free, fresh = all.filter(r => !(S.hot[r] > S.t) && !again(S, r));
   const ok = fresh.length ? fresh : all.sort((a, b) => (S.hot[a] > S.t) - (S.hot[b] > S.t) || nightsIn(S, a) - nightsIn(S, b) || (S.nest[a] || 0) - (S.nest[b] || 0)).slice(0, 1);   // you've slept in all of them: the one they'd least notice
   const here = ok.includes(me.room) ? me.room : ok.length && near(G, ok.length > 1 ? ok.filter(r => r !== 'engine') : ok);
-  return here ? at(G, here, 'sleep', { why: why || (slept ? fresh.length ? 'Nobody notices where you’ve slept for one night. A second in the same place can give you away, until you’ve left it alone for two.' : 'There’s nowhere free that you haven’t slept in lately. This is the best of them.' : 'After 22:00 the night guard questions anyone still up.') }) : null;
+  return here ? at(G, here, 'sleep', { why: why || (slept ? fresh.length ? 'One night in a hiding place doesn’t show. A second in the same one can give you away, until you’ve left it alone for two.' : 'There’s nowhere free that you haven’t slept in lately. This is the best of them.' : 'After 22:00 the night guard questions anyone still up.') }) : null;
 }
 function wash(G) {
   const S = G.S, why = 'You look slept-in, and it makes people wonder about you.', own = [S.id && cabinId(S.id.cabin), S.sofa && cabinId(S.sofa.cabin)].find(r => r && canEnter(G, r));

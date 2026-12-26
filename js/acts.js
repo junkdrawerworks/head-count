@@ -29,7 +29,7 @@ const whoMinds = G => {
   if (!here.length) return 'Nobody’s in here';
   if (!up.length) return here.length > 1 ? 'They’re all asleep' : `${nameOf(G, here[0])}’s asleep`;
   if (S.dark > S.t) return 'It’s dark. They won’t see you';
-  return no.length ? `${no.length > 1 ? 'The crew in here' : nameOf(G, no[0])} would stop you. Wait until ${no.length > 1 ? 'they’re' : `${G.P[no[0]].p === 'she' ? 'she' : 'he'}’s`} out, or asleep` : 'They like you. They won’t say anything';
+  return no.length ? `${no.length > 1 ? 'The crew in here' : nameOf(G, no[0])} would stop you. Wait until ${no.length > 1 ? 'they’re' : `${G.P[no[0]].p === 'she' ? 'she' : 'he'}’s`} out, or asleep` : up.every(id => S.npc[id].ally || S.npc[id].warm >= 60) ? 'They like you. They won’t say anything' : 'Nobody in here would stop you';
 };
 // You've done what you came for. The good news goes first, before anything it adds to the ledger, and there's a banner.
 const got = (G, text) => { G.S.goal.done = true; emit(G, 'goal', {}); emit(G, 'say', { text, tone: 'good', loud: 1 }); };

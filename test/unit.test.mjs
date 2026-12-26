@@ -761,6 +761,8 @@ test('the photograph button says who’s in the room, and what they’ll do abou
   // Somebody who's on your side doesn't come over, and it doesn't say they will.
   const G = fresh({ goal: 'log', voyage: 'cruise' }), S = G.S; skip(G, 1440 + 570); put(G, 'bridge'); const up = inside(G, 'bridge'); for (const id of up) Object.assign(S.npc[id], { ally: 1, sus: 0 }); assert.equal(ACTS.shoot.sub(G), 'They like you. They won’t say anything'); ACTS.shoot.done(G); assert.ok(up.length && up.every(id => S.npc[id].sus === 0)); assert.equal(S.goal.shots.bridge, 1);
   S.goal.shots.bridge = 0; S.npc[up[0]].ally = 0; S.npc[up[0]].warm = 0; assert.equal(ACTS.shoot.off(G), true, 'one friend doesn’t speak for the rest');
+  // A passenger who followed you in isn't crew, so they don't stop you, and it doesn't say that they like you.
+  { const p = Object.keys(G.P).find(id => !G.P[id].crew && !G.P[id].kid); for (const id of up) Object.assign(S.npc[id], { room: 'dining' }); Object.assign(S.npc[p], { room: 'bridge', what: 'about', pose: 'stand', warm: 0, ally: 0, sus: 0 }); assert.equal(ACTS.shoot.off(G), false); assert.equal(ACTS.shoot.sub(G), 'Nobody in here would stop you'); }
 });
 
 test('all three photographs are there to be had at the times the Notebook gives, on every voyage', () => {
@@ -1354,6 +1356,8 @@ test('one night in a hiding place never gives you away, a second can, and two ni
     // An afternoon and the night after it are one night. Two nights somewhere else and it's as if you'd never been.
     G = fresh({ seed, voyage: 'long' }); night(G, 1, r, 850); night(G, 1, r); assert.deepEqual(visits(G, r), [], 'an afternoon and a night'); skip(G, 3 * 1440 + 1300); assert.equal(again(G.S, r), true, 'one night away'); skip(G, 4 * 1440 + 1300); assert.equal(again(G.S, r), false); assert.doesNotMatch(print(G, r), /second night/); night(G, 4, r); assert.deepEqual(visits(G, r), [], 'two nights away');
   }
+  // Lie down at five in the morning and get up after noon, and that's one night too.
+  { const G = fresh({ voyage: 'long' }); night(G, 2, 'linen3', 300); assert.ok(G.S.t > 2 * 1440 + 760); assert.deepEqual(G.S.beds.linen3, { n: 1, last: 1 }); assert.deepEqual(visits(G, 'linen3'), [], 'a late night'); }
   // A voyage kept from before the nights were counted still loads and sleeps.
   { const G = fresh({ voyage: 'cruise' }); delete G.S.beds; G.S.nest = { bag: 7 }; const B = restore(JSON.parse(JSON.stringify(G.S))); assert.equal(again(B.S, 'bag'), false); night(B, 1, 'bag'); assert.deepEqual(B.S.beds.bag, { n: 1, last: 1 }); }
 });
@@ -1361,7 +1365,7 @@ test('one night in a hiding place never gives you away, a second can, and two ni
 test('the yellow box sends you to a hiding place you haven’t slept in lately, and says why', () => {
   const G = fresh({ voyage: 'long' }), S = G.S; skip(G, 2 * 1440 + 1380); put(G, 'prom'); const box = () => { Object.assign(S.me, { food: 90, rest: 40, neat: 90 }); G.hint = null; const s = guide(G); assert.equal(s.act, 'sleep'); return s; };
   const first = box(); assert.equal(first.why, 'After 22:00 the night guard questions anyone still up.'); S.beds[first.room] = { n: 1, last: 1 }; S.nest[first.room] = 8;
-  const next = box(); assert.notEqual(next.room, first.room); assert.equal(next.why, 'Nobody notices where you’ve slept for one night. A second in the same place can give you away, until you’ve left it alone for two.'); S.beds[first.room].last = -1; assert.equal(box().room, first.room, 'it’s been left alone for two nights');
+  const next = box(); assert.notEqual(next.room, first.room); assert.equal(next.why, 'One night in a hiding place doesn’t show. A second in the same one can give you away, until you’ve left it alone for two.'); S.beds[first.room].last = -1; assert.equal(box().room, first.room, 'it’s been left alone for two nights');
   for (const r of ['bag', 'linen3', 'linen2', 'stores', 'laundry', 'boat', 'engine']) { S.beds[r] = { n: 2, last: 1 }; S.nest[r] = 15; } S.beds.linen3.n = 1; S.hot.linen2 = S.t + 999; delete S.beds.linen2; const last = box(); assert.equal(last.room, 'linen3'); assert.match(last.why, /^There’s nowhere free that you haven’t slept in lately/);
   // Under the cover is the first place a search looks, so once they're searching it's anywhere else, even somewhere you've slept.
   S.beds = {}; S.nest = {}; S.hot = {}; const near = () => { put(G, 'prom'); return box().room; }; S.days[2].boats = 0; S.days[3].boats = 0; S.days[2].rough = false; S.count = 0; assert.equal(near(), 'boat'); S.count = 60; assert.notEqual(near(), 'boat'); for (const r of ['bag', 'linen3', 'linen2', 'stores', 'laundry', 'engine']) S.beds[r] = { n: 1, last: 1 }; assert.notEqual(near(), 'boat');
