@@ -34,6 +34,7 @@ function hiss(d, g, f, t = 0, q = 1) {
 const S = {
   tap: () => tone(620, { d: .05, g: .05, type: 'triangle' }),
   click: () => { hiss(.03, .5, 2600, 0, 2); tone(190, { d: .06, g: .16, type: 'square' }); hiss(.03, .35, 1700, .07, 2); },
+  pencil: () => { hiss(.09, .07, 4300, 0, 1.4); hiss(.06, .05, 3500, .08, 1.4); },
   good: () => { tone(523, { d: .16, g: .1, type: 'triangle' }); tone(784, { t: .09, d: .28, g: .1, type: 'triangle' }); },
   warn: () => { tone(392, { d: .13, g: .11, type: 'triangle' }); tone(370, { t: .12, d: .22, g: .11, type: 'triangle' }); },
   bad: () => { tone(233, { d: .2, g: .14, type: 'sawtooth' }); tone(196, { t: .16, d: .42, g: .14, type: 'sawtooth' }); },

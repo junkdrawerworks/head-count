@@ -158,12 +158,24 @@ function listen(s) {
 // Something that comes up by itself can land under a thumb that was on its way to something else. So for a moment it takes
 // no taps, and its buttons fade in over that moment. Number keys wait twice as long, as 3 is also a speed. early is a finger that was already down.
 const hush = () => { quiet = performance.now() + 450; asked = quiet + 450; early = held; }, hushed = () => early || performance.now() < quiet;
-function show(name, html, itself) { if (itself) hush(); else quiet = early = 0; open = name; sheet.className = 'sheet' + (itself ? ' fresh' : ''); sheet.innerHTML = html; const h = sheet.querySelector('h2'); h.id = 'sheet-name'; h.tabIndex = -1; if (!sheet.open) sheet.showModal(); if (!keys) sheet.focus({ preventScroll: true }); else if (itself) h.focus(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
+function show(name, html, itself) { written(); if (itself) hush(); else quiet = early = 0; open = name; sheet.className = 'sheet' + (itself ? ' fresh' : ''); sheet.innerHTML = html; const h = sheet.querySelector('h2'); h.id = 'sheet-name'; h.tabIndex = -1; if (!sheet.open) sheet.showModal(); if (!keys) sheet.focus({ preventScroll: true }); else if (itself) h.focus(); const b = sheet.querySelector('.body'); if (b) b.scrollTop = 0; $('label').hidden = true; }
+// Mr. Finch's page. He writes it a line at a time, however many there are, thinks about it, and then says what he makes of it while the
+// counter turns. It's all there from the start for anybody having it read to them, and for the button. A tap anywhere else shows the lot.
+let pens = [], unsaid = false;
+const written = () => { pens.forEach(clearTimeout); pens = []; sheet.classList.remove('writing'); };
+const verdict = () => { unsaid = false; play('click'); };
+function write() {
+  if (still.matches) return verdict();
+  const lines = [...sheet.querySelectorAll('.ledger li')], step = Math.min(270, 750 / lines.length), at = Math.round(400 + step * lines.length); let last = -200; unsaid = true;
+  lines.forEach((li, i) => { const t = Math.round(150 + step * i); li.style.animationDelay = `${t}ms`; li.style.animationDuration = `${Math.round(step)}ms`; if (t - last >= 130) { last = t; pens.push(setTimeout(play, t, 'pencil')); } });
+  sheet.querySelector('footer').style.setProperty('--at', `${at}ms`); sheet.classList.add('writing'); pens.push(setTimeout(verdict, at), setTimeout(written, at + 700));
+}
 // Closes it because something else is happening, so nothing follows from its being closed.
 function shut() { open = null; if (sheet.open) sheet.close(); }
 sheet.addEventListener('cancel', e => { if (hushed()) e.preventDefault(); });
 sheet.addEventListener('close', () => {
   if (sheet.open) return;                                        // another one is up already
+  written();
   const was = open; open = null; sheet.innerHTML = ''; if (was === 'notebook' && !news.tabs.includes('today')) news.tips = [];
   if (was === 'audit') { Object.assign(G.S, { audit: false, lastAudit: G.S.t, auditNote: null }); save(); } else if (was === 'away' || was === 'end') home();      // there's no ship to go back to
   if (keys && document.activeElement === document.body) if (view === 'game') heading(); else $('title').querySelector('button').focus();
@@ -174,7 +186,7 @@ sheet.addEventListener('keydown', e => {
   const on = e.target.closest('[role=tab]'); if (!on) return; const all = [...on.parentElement.children], i = all.indexOf(on), to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: all.length - 1 }[e.key]; if (to === undefined) return;
   e.preventDefault(); DO.tab(on, all[(to + all.length) % all.length].dataset.arg);
 });
-sheet.addEventListener('click', e => { if (e.target === sheet && open !== 'end' && open !== 'away' && !hushed()) sheet.close(); });
+sheet.addEventListener('click', e => { if (hushed()) return; if (sheet.matches('.writing') && !e.target.closest('[data-do]')) { written(); if (unsaid) verdict(); } else if (e.target === sheet && open !== 'end' && open !== 'away') sheet.close(); });
 
 const ICON = { pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3.6v14H5zM11.4 3H15v14h-3.6z"/></svg>', play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.8 16.6 10 5 17.2z"/></svg>' };
 const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
@@ -257,7 +269,7 @@ function frame(now) {
     }
     if (G.scene && G.scene !== wasScene) { waiting = 0; if (G.scene.tense && !wasScene) play('warn'); hush(); follow = true; paused = false; refresh(true); save(); }
     if (!prefs.seen.mark && !G.scene && Object.values(S.npc).some(n => n.sees && n.sus > 14 && !n.ally && !n.mode)) once('mark', 'A question mark over someone means they’re wondering about you. If it fills up, they come and ask. Leave, and it fades.', 'warn');
-    if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G, !prefs.seen.page), true); prefs.seen.page = prefs.seen.count = 1; keep(); play('click'); save(); }
+    if (S.audit && !G.scene && !S.over && !sheet.open) { waiting = 0; show('audit', auditSheet(G, !prefs.seen.page), true); prefs.seen.page = prefs.seen.count = 1; keep(); write(); save(); }
     if (V.leave) { V.leave.k = Math.max(0, Math.min(1, (now - V.leave.from) / WALK)); V.busy = true; V.z += (Math.max(V.z, 1.7) - V.z) * (1 - Math.exp(-dt * 3.2)); }      // a little closer, without drawing her again for each step of the way
     if (follow && !V.drag) { const k = 1 - Math.exp(-dt * 3.2); V.x += ((V.leave ? V.door : m.x + (m.wp.length ? m.f * 40 : 0)) - V.x) * k; V.y += (floorY(m.d) - 44 + (small() ? feedTall / 2 / V.z : 0) - V.y) * k; V.clamp(); }      // clear of the captions
   }

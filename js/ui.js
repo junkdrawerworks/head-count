@@ -17,9 +17,11 @@ const ground = id => GROUND[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % G
 export const added = n => { const r = Math.round(n || 0); return r ? `${r > 0 ? '+' : '−'}${Math.abs(r)}` : ''; };
 export const face = (G, id, size) => portrait(G.P[id].look, ground(id), size || 126);
 
+// How far round the last wheel is, from the 4 to the 5.
+const wheelAt = n => `${(-Math.min(100, Math.max(0, n)) / 2).toFixed(1)}%`;
 export const tally = n => {
-  const k = Math.min(100, Math.max(0, n)) / 100, w = d => `<span class="wheel"><b>${d}</b></span>`;
-  return `${w(0)}${w(0)}${w(5)}<span class="wheel last"><span class="strip" style="display:block;transform:translateY(${(-50 * k).toFixed(1)}%)"><b>4</b><b>5</b></span></span>`;
+  const w = d => `<span class="wheel"><b>${d}</b></span>`;
+  return `${w(0)}${w(0)}${w(5)}<span class="wheel last"><span class="strip" style="display:block;transform:translateY(${wheelAt(n)})"><b>4</b><b>5</b></span></span>`;
 };
 
 export function whereName(G) {
@@ -154,7 +156,7 @@ export function needsBar(G) {
 }
 
 // ---------- sheets ----------
-export const sheetHead = t => `<header><h2>${t}</h2><button type="button" class="close" data-do="close" aria-label="Close">×</button></header>`;
+export const sheetHead = (t, pic = '') => `<header>${pic}<h2>${t}</h2><button type="button" class="close" data-do="close" aria-label="Close">×</button></header>`;
 
 // The room the yellow box means is marked, the way the button it names is.
 export function placesSheet(G) {
@@ -242,13 +244,14 @@ function countTab(G) {
   return `<h3>${LEVELS[lv].n}</h3><p>${LEVELS[lv > 2 && !S.wanted ? 2 : lv].d}</p>${S.wanted ? `<p style="margin-top:6px">The crew are looking for someone in ${esc(OUTFITS[S.wanted.out].a)} ${lookingUntil(S)}.</p>` : ''}<p class="quiet" style="margin-top:6px">The purser is ${Math.round(S.count)}% sure there’s one more person aboard than there should be. At 100% he musters the ship and searches it. It fades a little on nights when nothing new turns up.</p>${S.ledger.length ? Object.keys(byDay).sort((a, b) => b - a).map(d => `<h3>Day ${+d + 1}</h3><ul class="lines">${byDay[d].slice().reverse().map(e => `<li class="${e.n < 0 ? 'off' : ''}"><time>${clock(e.t)}</time><span>${esc(e.text)}</span><b>${added(e.n)}</b></li>`).join('')}</ul>`).join('') : '<p style="margin-top:12px">Nothing in his ledger so far.</p>'}`;
 }
 
-// The purser's page, last thing at night. The list scrolls if it's been a busy day; what he makes of it is always in view.
 // How sure he is, in the strip along the top: in port, that and the port, as short as they'll go.
 export const levelLine = S => { const lv = level(S), port = docked(S); return !port ? LEVELS[lv].n : lv ? `Port: ${LEVELS[lv].port}` : `In port: ${port}`; };
+// The purser's page, last thing at night. The list scrolls if it's been a busy day; what he makes of it is always in view, with the counter
+// as it is now. --was is where the counter was before today's entries, for when it turns.
 export function auditSheet(G, first) {
   const S = G.S, es = S.ledger.filter(e => e.t > (S.lastAudit ?? 0) && e.t <= S.t), sum = es.reduce((n, e) => n + e.n, 0);
   const verdict = ['“Fifty-four,” he writes, and underlines it.', '“Fifty-four,” he writes. Then he counts it again.', '“Fifty-four,” he writes. Then, in pencil, very small: “55?”', '“FIFTY-FIVE,” he writes, and presses so hard that it goes through to tomorrow.'][level(S)];
-  return `${sheetHead('Meanwhile, in the Purser’s Office')}<div class="page"><ul class="ledger body">${es.length ? es.map(e => `<li><span>${esc(e.text)}</span><b>${added(e.n)}</b></li>${/passengers mention someone/.test(e.text) ? `<li><span class="note">${first ? 'They noticed you because you spent a long time among them without a friend or a key card. ' : ''}Spend less time in crowded rooms until you have a key card.</span><b></b></li>` : ''}`).join('') : '<li><span>Day ' + dayNo(S) + '. Nothing out of place.</span><b>0</b></li>'}${S.auditNote ? `<li><span class="note">${esc(S.auditNote)}</span><b></b></li>` : ''}</ul></div><footer><p class="sum">${verdict}</p><p class="sure"><b>${Math.round(S.count)}%</b> sure there’s one too many.${first ? ' At 100% he counts everyone and searches every room.' : ''}</p><button type="button" class="big" data-do="close">Good night, Mr. Finch</button></footer>`;
+  return `${sheetHead('Meanwhile, in the Purser’s Office', `<img alt="" src="${face(G, 'finch')}">`)}<div class="page"><ul class="ledger body">${es.length ? es.map(e => `<li><span>${esc(e.text)}</span><b>${added(e.n)}</b></li>${/passengers mention someone/.test(e.text) ? `<li><span class="note">${first ? 'They noticed you because you spent a long time among them without a friend or a key card. ' : ''}Spend less time in crowded rooms until you have a key card.</span><b></b></li>` : ''}`).join('') : '<li><span>Day ' + dayNo(S) + '. Nothing out of place.</span><b>0</b></li>'}${S.auditNote ? `<li><span class="note">${esc(S.auditNote)}</span><b></b></li>` : ''}</ul></div><footer><div class="tally" aria-hidden="true" style="--was:${wheelAt(S.count - sum)}">${tally(S.count)}</div><p class="sum">${verdict}</p><p class="sure"><b>${Math.round(S.count)}%</b> sure there’s one too many.${first ? ' At 100% he counts everyone and searches every room.' : ''}</p><button type="button" class="big" data-do="close">Good night, Mr. Finch</button></footer>`;
 }
 
 export const overLine = old => `You have a voyage on day ${dayNo(old)}. Slipping aboard again ends it.`;

@@ -213,6 +213,10 @@ canvas.drag { cursor: grabbing; }
   background: linear-gradient(transparent, #fbf6e4 60%) bottom / 100% 30px no-repeat local, linear-gradient(transparent, rgba(110, 70, 30, .34)) bottom / 100% 18px no-repeat scroll, #fbf6e4 repeating-linear-gradient(transparent 0 31px, #d5dfe8 31px 32px) local; }
 .page .body { padding: 0; overflow: visible; }
 .page + footer { background: #fbf6e4; border-color: #d9b9ad; } .sum { font-size: 16.5px; font-weight: 700; line-height: 1.3; } .sure { margin: 2px 0 11px; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; } .ledger { font-size: 16.5px; line-height: 32px; } .ledger li { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 14px; } .ledger b { text-align: right; font-variant-numeric: tabular-nums; } .ledger .note { display: block; color: #8a2b3a; }
+.sheet > header img { flex: none; width: 42px; height: 42px; border-radius: 8px; } .sheet > header img + h2 { font-size: clamp(17px, 5vw, 25px); } @media (max-width: 480px) { .sheet > header img { width: 36px; height: 36px; } } .page + footer .tally { float: right; margin: 0 0 8px 12px; padding: 3px 4px; } .page + footer .wheel { width: 14px; height: 22px; font-size: 16px; line-height: 22px; } .page + footer .wheel b { height: 22px; } .page + footer .big { clear: both; }
+/* He writes it while you watch: app.js says when each line starts and how long it takes, and --at is when he's made up his mind. */
+.writing .ledger li { animation: write linear backwards; } .writing .sum, .writing .sure { animation: write .3s linear var(--at) backwards; } .writing footer .strip { animation: turn .5s cubic-bezier(.3, 1.6, .5, 1) var(--at) backwards; }
+@keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } } @keyframes turn { from { transform: translateY(var(--was)); } }
 
 /* ---- the front page ---- */
 .title { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden auto; padding: max(26px, 6vh) 22px calc(14px + env(safe-area-inset-bottom)); pointer-events: none; color: var(--cream); }

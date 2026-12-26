@@ -33,7 +33,7 @@ await Promise.all([
   make('purser', async page => {
     await sail(page, { t: 1440 + 1377, room: 'bag' });
     await page.evaluate(() => { const h = headcount, { G } = h; G.S.lastAudit = 1440 + 300; for (const [t, n, x] of [[1440 + 480, 5, 'Lido, breakfast: 41 plates out, 42 back.'], [1440 + 800, 9, 'Laundry: a steward’s jacket short.'], [1440 + 1160, 4, 'Dining Room: 55 covers. Who?']]) { h.evidence(G, n, x); G.S.ledger[G.S.ledger.length - 1].t = t; } G.S.count = 31; G.S.me.hidden = true; });
-    await page.waitForSelector('.ledger'); await page.waitForTimeout(500);
+    await page.waitForSelector('.ledger'); await page.waitForTimeout(2300);      // once he's finished writing
   }),
   // The link preview: the front page itself, without its buttons.
   (async () => { const page = await open({ width: 1200, height: 630 }, 1); await page.addStyleTag({ content: '.gates, .foot { visibility: hidden } .title { padding-top: 24px !important } .name h1 { font-size: 100px !important }' }); await page.setViewportSize({ width: 1200, height: 631 }); await page.setViewportSize({ width: 1200, height: 630 }); await page.waitForTimeout(1900); await page.screenshot({ path: join(root, 'og.png') }); })(),
