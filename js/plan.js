@@ -125,7 +125,7 @@ export function partyPlan(G, party, D) {
       add(Math.max(7, up + .3), 'lido', 'eat');
       if (day.last) {
         add(up + .9, home, 'off');
-        add(between(S, 8.6, 10.6), 'ashore', 'ashore');
+        add(Math.max(up + .9, between(S, 8.6, 10.6)), 'ashore', 'ashore');      // never before they've had breakfast, or a search that morning would bring them back for it
         plans[id] = out; return;
       }
       if (goesAshore) {

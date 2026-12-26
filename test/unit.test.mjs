@@ -691,6 +691,8 @@ test('the ring’s in the cabin until its owner sets off for the gangway on the 
     skip(G0, last(G0) + 670); for (const r of CABINS) { put(G0, r.id); const a = actsHere(G0).find(a => a.id === 'ransack'); if (a) assert.equal(/^They’ve packed and gone ashore\. So has the ring, if it was here$/.test(a.sub), !!G0.S.cabins[r.num].party?.length, a.sub); }
   }
   assert.ok(left > 5, `${left}`);
+  // A muster that morning holds everybody up, but they still all go, and nobody comes back up for the breakfast they missed.
+  for (let seed = 1; seed <= 6; seed++) { const G = fresh({ seed, goal: 'ring' }), S = G.S; skip(G, last(G) - 60); S.count = 99; evidence(G, 10, 'One too many.'); assert.equal(S.muster.from, last(G) + 450); skip(G, last(G) + 700); assert.deepEqual(Object.keys(S.npc).filter(id => !G.P[id].crew && S.npc[id].room !== 'ashore'), [], `seed ${seed}: still aboard`); assert.equal(goalLine(G), 'The ring’s gone ashore. Get off by 16:00'); }
   // Nobody who isn't after a ring is told about one.
   const G = fresh(); skip(G, last(G) + 670); put(G, CABINS.find(r => G.S.cabins[r.num].party?.length).id); assert.doesNotMatch(actsHere(G).find(a => a.id === 'ransack').sub, /ring/);
 });
