@@ -114,6 +114,7 @@ export const opens = S => S?.v === 1 && Number.isFinite(S.t) && !!(S.days?.lengt
 export function restore(S) {
   const G = { S, P: people(S), scene: null, out: [] }, k = S.talking, n = k && S.npc[k.id]; delete S.talking;
   for (const a of [S.me, ...Object.values(S.npc)]) if (!a.wp.length) a.d = Math.round(a.d);       // nobody stands between two decks
+  if (S.wanted) S.wanted.until ??= S.t + DAY;       // kept from when they never stopped looking
   if (!n) return G;
   n.hold = S.t;
   if (typeof k.ask === 'string') G.scene = caughtScene(G, k.id, k.ask);
@@ -375,7 +376,8 @@ export function startReport(G, id, k) {
 // Once you've been reported, they look for what you had on for a whole day. Being reported again starts the day again.
 export const lookFor = (S, out) => { S.wanted = { out, until: S.t + DAY }; };
 const sails = S => S.wanted.until >= (S.days.length - 1) * DAY + 960 && 'until she sails';
-export const lookingUntil = S => sails(S) || `until ${at5(S.wanted.until)} ${Math.floor((S.wanted.until - 240) / DAY) > dayOf(S) ? 'tomorrow' : 'today'}`;
+// The small hours belong to the night before, so half past midnight is tonight, not today.
+export const lookingUntil = S => { const t = S.wanted.until, late = t % DAY < 240; return sails(S) || `until ${at5(t)} ${Math.floor((t - 240) / DAY) > dayOf(S) ? late ? 'tomorrow night' : 'tomorrow' : late ? 'tonight' : 'today'}`; };
 const aDay = S => sails(S) || 'until this time tomorrow';
 function file(G, id) {
   const S = G.S, n = S.npc[id], p = G.P[id];
@@ -383,7 +385,7 @@ function file(G, id) {
   lookFor(S, n.lastOut || S.me.out);
   const on = OUTFITS[S.wanted.out].a, told = p.sec || id === 'finch' ? 'has written down' : n.dest === 'security' ? 'has told Security about' : 'has told the purser about';
   const who = p.crew ? inBook(p) : `${p.n}, ${p.cabin}`, o = n.odd || odd(G, id), same = S.wanted.out === S.me.out;
-  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${on} who couldn’t say where they belonged.`, `${nameOf(G, id)} ${told} someone in ${on}. They’ll look for those clothes ${aDay(S)}. ${was(o)} ${same ? o.k === 'wanted' ? 'Wear something else.' : `Wear something else, and next time ${next(o)}.` : `You’ve changed since. Good. Next time, ${next(o)}.`}`);
+  evidence(G, p.crew ? 11 + Math.round(p.rank * 1.5) : 10, `${who}: a person in ${on} who couldn’t say where they belonged.`, `${nameOf(G, id)} ${told} someone in ${on}. ${was(o)} The crew will look for those clothes ${aDay(S)}. ${same ? o.k === 'wanted' ? 'Wear something else.' : `Wear something else, and next time ${next(o)}.` : `You’ve changed since. Good. Next time, ${next(o)}.`}`);
 }
 // What goes in the purser's ledger. The line you see at the time can say more than he'd write down.
 export function evidence(G, n, text, line = text) {
@@ -654,7 +656,7 @@ function step(G, dt) {
   for (const id in S.npc) { think(G, id, dt); if (G.scene || S.over) return; }
   catStep(G, dt);
   if (S.dark && S.dark < S.t) S.dark = 0;
-  if (S.wanted && S.t >= (S.wanted.until ??= S.t + DAY)) { say(G, `The crew have stopped looking for someone in ${OUTFITS[S.wanted.out].a}.`, 'good'); S.wanted = null; }
+  if (S.wanted && S.t >= S.wanted.until) { say(G, `The crew have stopped looking for someone in ${OUTFITS[S.wanted.out].a}.`, 'good'); S.wanted = null; }
 }
 // Runs the ship for some minutes, stopping when somebody speaks to you.
 export function tick(G, mins) {
