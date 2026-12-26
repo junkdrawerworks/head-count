@@ -688,7 +688,7 @@ test('the ring’s in the cabin until its owner sets off for the gangway on the 
     if (n.room !== 'ashore') { left++; const [got, says] = look(G0); assert.ok(!got, 'they left it behind'); assert.match(says, new RegExp(`${w.n} is on the way to the gangway, and so is the ring\\.$`)); }
     skip(G0, G0.S.t + 30); assert.equal(n.room, 'ashore'); const [got, says, B] = look(G0); assert.ok(!got, 'they left it behind'); assert.match(says, new RegExp(`${w.n} has gone ashore, and so has the ring\\.$`)); assert.ok(B.S.goal.found && !/No ring\./.test(says)); assert.match(goalSteps(B)[0].t, /Work out who/); assert.ok(goalSteps(B)[0].done && goalSteps(B)[1].gone);
     // The button in a cabin they've all left says so before you've spent the time, whoever's it was.
-    skip(G0, last(G0) + 670); for (const r of CABINS) { put(G0, r.id); const a = actsHere(G0).find(a => a.id === 'ransack'); if (a) assert.equal(/^They’ve packed and gone ashore\. So has the ring, if it was here$/.test(a.sub), !!G0.S.cabins[r.num].party?.length, a.sub); }
+    skip(G0, last(G0) + 670); for (const r of CABINS) { put(G0, r.id); const a = actsHere(G0).find(a => a.id === 'ransack'); if (a) assert.equal(/^They’ve gone ashore for good\. So has the ring, if it was here$/.test(a.sub), !!G0.S.cabins[r.num].party?.length, a.sub); }
   }
   assert.ok(left > 5, `${left}`);
   // A muster that morning holds everybody up, but they still all go, and nobody comes back up for the breakfast they missed.
